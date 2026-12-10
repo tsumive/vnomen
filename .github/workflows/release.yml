@@ -1,0 +1,101 @@
+# Builds vNomen for Windows and Linux when a version tag (v0.1.1, …) is
+# pushed, and attaches the downloads to that tag's GitHub release.
+# Run it by hand (Actions → Release → Run workflow) to build without releasing.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --release
+      - run: cargo build --release -p app -p cli
+      - name: Package
+        shell: pwsh
+        run: |
+          $v = (cargo pkgid -p app).Split('#')[-1].Split('@')[-1]
+          $dir = "vnomen-$v-windows-x64"
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item target/release/vnomen.exe, target/release/vnomen-cli.exe, README.md $dir
+          Copy-Item -Recurse examples $dir
+          Compress-Archive $dir "$dir.zip"
+          "ASSET=$dir.zip" | Out-File -Append $env:GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: ${{ env.ASSET }}
+
+  linux:
+    # an older Ubuntu: the program then runs on Fedora and other newer distributions too
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libfontconfig1-dev
+      - run: cargo test --workspace --release
+      - run: cargo build --release -p app -p cli
+      - name: Package
+        run: |
+          v=$(cargo pkgid -p app | sed 's/.*[#@]//')
+          dir="vnomen-$v-linux-x86_64"
+          mkdir "$dir"
+          cp target/release/vnomen target/release/vnomen-cli README.md "$dir/"
+          cp packaging/linux/vnomen.desktop packaging/linux/install.sh "$dir/"
+          cp assets/icon_256.png "$dir/vnomen.png"
+          cp -r examples "$dir/"
+          chmod +x "$dir/install.sh"
+          tar czf "$dir.tar.gz" "$dir"
+          echo "ASSET=$dir.tar.gz" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: ${{ env.ASSET }}
+
+  # the Linux build, started on Fedora: the command-line program runs and calculates
+  fedora-check:
+    needs: linux
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+      - run: |
+          tar xzf vnomen-*-linux-x86_64.tar.gz
+          cd vnomen-*-linux-x86_64
+          ./vnomen-cli eval "F := 12 kN; L := 5 m; M := F*L/4; M = kN*m" | tee out.txt
+          grep -q "15 kN" out.txt
+          ./vnomen-cli run examples/rc_beam_smf.vnomen > /dev/null
+          ldd ./vnomen | grep "not found" && exit 1 || echo "all libraries of the app are present"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, linux, fedora-check]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "vNomen ${tag#v}" --notes-file .github/release-notes.md
+          gh release upload "$tag" dist/* --clobber

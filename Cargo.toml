@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["engine", "cli", "app"]
+
+[workspace.package]
+version = "0.1.1"
+edition = "2024"
+
+[workspace.dependencies]
+engine = { path = "engine" }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+
+# Libraries (image decoding, PNG, compression) run optimized even in debug builds:
+# pasting or showing a large picture is otherwise very slow.
+[profile.dev.package."*"]
+opt-level = 3

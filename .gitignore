@@ -1,0 +1,4 @@
+/target
+# machine-specific: points at this PC's build of vnomen-cli
+.mcp.json
+*.tmp~

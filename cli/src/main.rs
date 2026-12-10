@@ -1,0 +1,420 @@
+//! `vnomen-cli` — command-line front-end for the vNomen engine.
+//! Designed to be easy for scripts and LLM agents to call. See docs/CLI.md.
+
+#[path = "../../app/src/svg_png.rs"]
+mod svg_png;
+mod serve;
+
+use engine::worksheet::evaluate_one;
+use engine::{Env, FormatOptions, RegionResult, ResultKind, Worksheet};
+use std::io::{self, BufRead, IsTerminal, Read, Write};
+use std::process::ExitCode;
+
+const HELP: &str = "\
+vnomen-cli — vNomen calculator CLI
+
+USAGE:
+    vnomen-cli eval <STATEMENTS> [--json] [--all] [--decimals N]
+    vnomen-cli eval -            read statements from stdin
+    vnomen-cli run <FILE>        evaluate a worksheet: a .vnomen file or a text script
+                            (one statement per line)
+    vnomen-cli export <IN> <OUT> convert a worksheet (.vnomen, text script, or '-' for
+                            stdin) to OUT.html (web page with 2-D math and
+                            plots), OUT.docx (Word document with equations)
+                            or OUT.vnomen (worksheet file for the app)
+    vnomen-cli plot <TRACES...> [--from A] [--to B] [--ymin C] [--ymax D]
+               [--size WxH] [--svg FILE] [--json]
+                            plot expressions in x; arguments with ':=' are
+                            definitions run first (e.g. 'f(x) := x^2')
+    vnomen-cli repl              interactive session
+    vnomen-cli serve --stdio [--plot-points]
+                            JSON-lines protocol for programs and AI agents: one
+                            request per line, e.g. {\"id\":1,\"cmd\":\"eval\",\"expr\":\"2+3\"};
+                            {\"cmd\":\"commands\"} lists the commands (docs/CLI.md)
+    vnomen-cli serve --mcp       Model Context Protocol server (JSON-RPC over stdio), so
+                            AI assistants can use vNomen as a tool
+    vnomen-cli functions         list built-in functions
+    vnomen-cli units [--json]    metric <-> US customary conversion table
+    vnomen-cli help
+
+STATEMENTS are separated by newlines or ';'.
+    x := 5              define a variable
+    f(x) := x^2 + 1     define a function
+    f(x) =              evaluate and show (also 'f(x) = ?' or just 'f(x)')
+    # comment           ignored text line
+    @plot sin(x); cos(x) | -5, 5    a plot region (traces | x range [, y range])
+
+OUTPUT:
+    text (default): one line per evaluated expression, e.g. 'f(x) = 26'
+    --all:  also print definitions
+    --json: JSON array of results: {id, input, kind, name?, value?, display?, error?}
+            kind is one of define | function | eval | symbolic | plot | empty | error
+EXIT CODE: 0 = all ok, 1 = some statement had an error, 2 = usage error
+";
+
+struct Opts {
+    json: bool,
+    all: bool,
+    format: FormatOptions,
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(args) {
+        Ok(code) => code,
+        Err(msg) => {
+            // file problems (missing, damaged, not a worksheet) need no usage text
+            match msg.strip_prefix(FILE_ERROR) {
+                Some(m) => eprintln!("vnomen-cli: {m}"),
+                None => eprintln!("vnomen-cli: {msg}\n\n{HELP}"),
+            }
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Marks an error about a file rather than about how vnomen-cli was called.
+const FILE_ERROR: &str = "\u{1}file:";
+
+fn load(path: &str) -> Result<Worksheet, String> {
+    engine::document::load(std::path::Path::new(path)).map_err(|e| format!("{FILE_ERROR}{e}"))
+}
+
+fn run(args: Vec<String>) -> Result<ExitCode, String> {
+    let mut opts = Opts { json: false, all: false, format: FormatOptions::default() };
+    let mut positional = Vec::new();
+    let mut it = args.into_iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--json" => opts.json = true,
+            "--all" => opts.all = true,
+            "--decimals" => {
+                let n = it.next().ok_or("--decimals needs a number")?;
+                opts.format.decimals = n.parse().map_err(|_| format!("bad --decimals value '{n}'"))?;
+            }
+            "-h" | "--help" => positional.insert(0, "help".to_string()),
+            _ => positional.push(a),
+        }
+    }
+
+    let cmd = positional.first().map(String::as_str).unwrap_or("help");
+    match cmd {
+        "help" => {
+            print!("{HELP}");
+            Ok(ExitCode::SUCCESS)
+        }
+        "units" => {
+            let table = engine::conversions();
+            if opts.json {
+                println!("{}", serde_json::to_string_pretty(&table).map_err(|e| e.to_string())?);
+            } else {
+                let mut last = "";
+                for c in &table {
+                    if c.quantity != last {
+                        println!("{}", c.quantity);
+                        last = c.quantity;
+                    }
+                    println!("  1 {:<8} = {:<14} {:<8}  1 {:<8} = {:<14} {}", c.metric, fmt_factor(c.factor), c.us, c.us, fmt_factor(1.0 / c.factor), c.metric);
+                }
+                println!("Temperature
+  °F = °C·9/5 + 32  (fahrenheit(c));  °C = (°F − 32)·5/9  (celsius(f))");
+                println!("Convert in a worksheet by naming the unit after '=': 'M := 25 kip*ft' then 'M = kN*m'");
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        "functions" => {
+            for b in engine::builtins::BUILTINS {
+                println!("{:<24} {}", b.signature, b.description);
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        "eval" => {
+            let src = match positional.get(1).map(String::as_str) {
+                None => return Err("eval needs statements (or '-' for stdin)".into()),
+                Some("-") => read_stdin()?,
+                Some(_) => positional[1..].join(" "),
+            };
+            Ok(report(&Worksheet::from_script(&src), &opts))
+        }
+        "run" => {
+            let path = positional.get(1).ok_or("run needs a file path")?;
+            let ws = load(path)?;
+            Ok(report(&ws, &opts))
+        }
+        "export" => {
+            let (Some(input), Some(output)) = (positional.get(1), positional.get(2)) else {
+                return Err("export needs an input and an output file, e.g. vnomen-cli export beam.vnomen beam.html".into());
+            };
+            let mut ws = if input == "-" {
+                engine::document::parse(&read_stdin()?)?
+            } else {
+                load(input)?
+            };
+            ws.format = opts.format;
+            export(&ws, input, output)
+        }
+        "plot" => plot_command(&positional[1..], &opts),
+        "repl" => {
+            repl(&opts);
+            Ok(ExitCode::SUCCESS)
+        }
+        "serve" => match positional.get(1).map(String::as_str) {
+            Some("--stdio") => {
+                let points = positional[2..].iter().any(|a| a == "--plot-points");
+                serve::serve_stdio(points);
+                Ok(ExitCode::SUCCESS)
+            }
+            Some("--mcp") => {
+                serve::serve_mcp();
+                Ok(ExitCode::SUCCESS)
+            }
+            _ => Err("serve needs --stdio (JSON lines) or --mcp (Model Context Protocol)".into()),
+        },
+        other => Err(format!("unknown command '{other}'")),
+    }
+}
+
+/// `vnomen-cli plot sin(x) "x^2/10" --from -5 --to 5 --svg out.svg`
+fn plot_command(args: &[String], opts: &Opts) -> Result<ExitCode, String> {
+    let mut spec = engine::PlotSpec::default();
+    let mut defs = Vec::new();
+    let mut svg_path = None;
+    let mut it = args.iter();
+    let num = |flag: &str, v: Option<&String>| -> Result<f64, String> {
+        let v = v.ok_or(format!("{flag} needs a value"))?;
+        let e = engine::parse_expression(v).map_err(|e| format!("{flag} {v}: {}", e.message))?;
+        let x = Env::new().eval(&e).map_err(|e| format!("{flag} {v}: {}", e.message))?.as_f64();
+        if x.is_finite() { Ok(x) } else { Err(format!("{flag} {v}: not a number")) }
+    };
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--from" => spec.x_min = num("--from", it.next())?,
+            "--to" => spec.x_max = num("--to", it.next())?,
+            "--ymin" => spec.y_min = Some(num("--ymin", it.next())?),
+            "--ymax" => spec.y_max = Some(num("--ymax", it.next())?),
+            "--svg" => svg_path = Some(it.next().ok_or("--svg needs a file name")?.clone()),
+            "--size" => {
+                let v = it.next().ok_or("--size needs WxH, e.g. 600x400")?;
+                let (w, h) = v.split_once('x').ok_or("--size needs WxH, e.g. 600x400")?;
+                spec.width = w.parse().map_err(|_| format!("bad --size '{v}'"))?;
+                spec.height = h.parse().map_err(|_| format!("bad --size '{v}'"))?;
+            }
+            t if t.contains(":=") => defs.push(t.to_string()),
+            t => spec.traces.extend(engine::worksheet::split_statements(t).into_iter().map(|p| p.trim().to_string())),
+        }
+    }
+    spec.traces.retain(|t| !t.is_empty());
+    if spec.traces.is_empty() {
+        return Err("plot needs at least one expression in x, e.g. vnomen-cli plot \"sin(x)\"".into());
+    }
+    if spec.x_max <= spec.x_min {
+        return Err("--to must be greater than --from".into());
+    }
+    let mut ws = Worksheet::from_script(&defs.join("
+"));
+    let below = ws.regions.len() as f32 * engine::worksheet::LINE_HEIGHT;
+    let id = ws.add_plot(0.0, below + 10.0, spec.clone());
+    let results = ws.recalculate();
+    let mut failed = false;
+    for r in &results {
+        if r.kind == ResultKind::Error {
+            failed = true;
+            if let Some(line) = text_line(r, false) {
+                eprintln!("{line}");
+            }
+        }
+    }
+    let r = results.iter().find(|r| r.id == id).ok_or("plot was not evaluated")?;
+    let data = r.plot.as_ref().ok_or("plot was not evaluated")?;
+    failed |= data.traces.iter().any(|t| t.error.is_some());
+    if let Some(path) = &svg_path {
+        std::fs::write(path, engine::plot::to_svg(&spec, data)).map_err(|e| format!("cannot write {path}: {e}"))?;
+    }
+    if opts.json {
+        println!("{}", serde_json::to_string_pretty(data).expect("plot serializes"));
+    } else {
+        for t in &data.traces {
+            match &t.error {
+                Some(e) => println!("{}: error: {e}", t.label),
+                None => {
+                    let n: usize = t.segments.iter().map(Vec::len).sum();
+                    println!("{}: {n} points in {} piece(s)", t.label, t.segments.len());
+                }
+            }
+        }
+        let [x0, x1] = data.x_range;
+        let [y0, y1] = data.y_range;
+        println!("x from {x0} to {x1}, y from {y0:.6} to {y1:.6}");
+        match &svg_path {
+            Some(p) => println!("wrote {p}"),
+            None => println!("(use --svg FILE to save the picture, --json for the points)"),
+        }
+    }
+    Ok(if failed { ExitCode::from(1) } else { ExitCode::SUCCESS })
+}
+
+fn export(ws: &Worksheet, input: &str, output: &str) -> Result<ExitCode, String> {
+    let out = std::path::Path::new(output);
+    let ext = out.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    let results = ws.recalculate();
+    let content = match ext.as_str() {
+        "html" | "htm" => {
+            let title = std::path::Path::new(input).file_stem().and_then(|s| s.to_str()).unwrap_or("Worksheet");
+            engine::export::to_html(ws, &results, if input == "-" { "Worksheet" } else { title })
+        }
+        "vnomen" | "rmath" | "json" => engine::document::to_json(ws),
+        "docx" => {
+            let title = std::path::Path::new(input).file_stem().and_then(|s| s.to_str()).unwrap_or("Worksheet");
+            let bytes = engine::docx::to_docx(ws, &results, title, &svg_png::svg_to_png);
+            engine::document::write_atomic(out, &bytes).map_err(|e| format!("{FILE_ERROR}{e}"))?;
+            String::new()
+        }
+        _ => return Err(format!("cannot export to '.{ext}': use .html, .docx or .vnomen")),
+    };
+    if ext != "docx" {
+        engine::document::write_atomic(out, &content).map_err(|e| format!("{FILE_ERROR}{e}"))?;
+    }
+    let errors = results.iter().filter(|r| r.kind == ResultKind::Error || r.error.is_some()).count();
+    println!("wrote {output} ({} regions, {errors} with errors)", ws.regions.len());
+    Ok(if errors > 0 { ExitCode::from(1) } else { ExitCode::SUCCESS })
+}
+
+fn read_stdin() -> Result<String, String> {
+    let mut s = String::new();
+    io::stdin().read_to_string(&mut s).map_err(|e| e.to_string())?;
+    Ok(s)
+}
+
+fn report(ws: &Worksheet, opts: &Opts) -> ExitCode {
+    let mut ws = ws.clone();
+    ws.format = opts.format;
+    let results = ws.recalculate();
+    // a plot with a failing trace counts as an error too
+    let failed = results.iter().any(|r| r.kind == ResultKind::Error || r.error.is_some());
+    if opts.json {
+        println!("{}", serde_json::to_string_pretty(&results).expect("results serialize"));
+    } else {
+        for r in &results {
+            if let Some(line) = text_line(r, opts.all) {
+                println!("{line}");
+            }
+        }
+    }
+    if failed { ExitCode::from(1) } else { ExitCode::SUCCESS }
+}
+
+/// Text form of one result; `None` when it should not be printed.
+pub(crate) fn text_line(r: &RegionResult, all: bool) -> Option<String> {
+    match r.kind {
+        ResultKind::Eval | ResultKind::Symbolic => r.text.clone(),
+        ResultKind::Plot => {
+            let warn = r.error.as_ref().map(|e| format!("   ⚠ {}", e.message)).unwrap_or_default();
+            r.text.as_ref().map(|t| format!("{t}{warn}"))
+        }
+        ResultKind::Define | ResultKind::Function if all => r.text.clone(),
+        ResultKind::Error => {
+            let e = r.error.as_ref()?;
+            let col = e.span.map(|s| format!(" (column {})", s.start + 1)).unwrap_or_default();
+            Some(format!("error in '{}': {}{col}", r.input.trim(), e.message))
+        }
+        _ => None,
+    }
+}
+
+fn repl(opts: &Opts) {
+    let interactive = io::stdin().is_terminal();
+    if interactive {
+        println!("vNomen REPL — type statements, 'help' for syntax, 'quit' to exit.");
+    }
+    let mut env = Env::new();
+    let mut id = 0;
+    let stdin = io::stdin();
+    loop {
+        if interactive {
+            print!("> ");
+            let _ = io::stdout().flush();
+        }
+        let mut line = String::new();
+        if stdin.lock().read_line(&mut line).unwrap_or(0) == 0 {
+            break;
+        }
+        match line.trim() {
+            "quit" | "exit" => break,
+            "help" => {
+                print!("{HELP}");
+                continue;
+            }
+            "reset" => {
+                env = Env::new();
+                continue;
+            }
+            _ => {}
+        }
+        for stmt in engine::worksheet::split_statements(&line) {
+            let r = evaluate_one(&mut env, id, stmt.trim(), &opts.format);
+            id += 1;
+            if opts.json {
+                println!("{}", serde_json::to_string(&r).expect("result serializes"));
+            } else if let Some(text) = text_line(&r, true) {
+                println!("{text}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_lines() {
+        let ws = Worksheet::from_script("x := 2\nf(t) := t^2\nf(x) = ?\n1/0 =");
+        let res = ws.recalculate();
+        let lines: Vec<String> = res.iter().filter_map(|r| text_line(r, false)).collect();
+        assert_eq!(lines[0], "f(x) = 4");
+        assert!(lines[1].starts_with("error in '1/0 =': division by zero"));
+    }
+
+    #[test]
+    fn units_in_text_output() {
+        let ws = Worksheet::from_script("F := 12 kN; L := 5 m; F*L/4 = kN*m; 1 m + 1 s");
+        let lines: Vec<String> = ws.recalculate().iter().filter_map(|r| text_line(r, false)).collect();
+        assert_eq!(lines[0], "F*L/4 = 15 kN*m");
+        assert!(lines[1].contains("units do not match"), "{}", lines[1]);
+    }
+
+    #[test]
+    fn plots_in_scripts() {
+        let ws = Worksheet::from_script("a := 2; @plot a*x; sqrt(x) | -1, 4
+b := 1");
+        let res = ws.recalculate();
+        let p = res.iter().find(|r| r.kind == ResultKind::Plot).expect("a plot");
+        let data = p.plot.as_ref().unwrap();
+        assert_eq!(data.x_range, [-1.0, 4.0]);
+        assert!((data.traces[0].segments[0].last().unwrap()[1] - 8.0).abs() < 1e-9);
+        assert_eq!(text_line(p, false).unwrap(), "plot of a*x, sqrt(x) for x in [-1, 4]");
+        // the region survives a save/load
+        let json = serde_json::to_string(&ws).unwrap();
+        assert!(json.contains("\"type\":\"plot\""));
+        let back: Worksheet = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.recalculate(), res);
+    }
+
+    #[test]
+    fn json_roundtrip() {
+        let mut ws = Worksheet::from_script("x := 3\nx^2 =");
+        ws.add_text(10.0, 100.0, "note");
+        let json = serde_json::to_string(&ws).unwrap();
+        assert!(json.contains("\"type\":\"math\""));
+        let back: Worksheet = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.recalculate(), ws.recalculate());
+        let res = serde_json::to_value(ws.recalculate()).unwrap();
+        assert_eq!(res[1]["kind"], "eval");
+        assert_eq!(res[1]["value"], 9.0);
+    }
+}
+
+/// A conversion factor with 6 significant digits.
+fn fmt_factor(x: f64) -> String {
+    engine::units::format_factor(x)
+}

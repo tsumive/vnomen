@@ -1,0 +1,16 @@
+[package]
+name = "cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "vnomen-cli"
+path = "src/main.rs"
+
+[dependencies]
+engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# plots as PNG in Word documents
+resvg = { version = "0.45.1", default-features = false, features = ["text", "system-fonts"] }
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "png-format"] }

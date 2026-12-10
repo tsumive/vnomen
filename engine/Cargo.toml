@@ -1,0 +1,9 @@
+[package]
+name = "engine"
+version.workspace = true
+edition.workspace = true
+description = "vNomen calculation engine (no GUI dependencies)"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

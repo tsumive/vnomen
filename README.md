@@ -1,0 +1,99 @@
+<p align="center"><img src="assets/icon_256.png" width="96" alt="vNomen icon"></p>
+
+<h1 align="center">vNomen</h1>
+
+<p align="center"><b>Engineering calculations on a worksheet</b>: write formulas anywhere on the page, with units, and see the results update as you type.</p>
+
+---
+
+vNomen is a desktop calculator laid out like a sheet of paper. You click anywhere on the
+page and type `F := 12 kN`, `L := 5 m`, `M := F*L/4`, then `M = kN*m`, and the page shows
+**M = 15 kN·m** as proper 2-D math: fractions, roots, powers, matrices and subscripts.
+Change `F` and everything below it recalculates. The page you work on is the report you hand in.
+
+Everything is written in Rust, including the math engine: the parser, units,
+matrices, symbolic algebra and plotting are all part of this project.
+
+## What it does
+
+- **Formulas where you put them.** Regions sit freely on the page and are evaluated in reading
+  order (top to bottom, then left to right). A name must be defined above or to the left of where it is used,
+  just as on paper.
+- **Units that check your work.** Every quantity carries its dimension: `5 kN / 2 m^2` gives
+  `2.5 kPa`, adding metres to seconds is an error, and you choose the unit a result is shown in
+  (`M = kN*m`). SI and US customary units, prefixes, and a conversion table are built in.
+- **Formula – Substitution – Answer.** One click shows a calculation the way a checker wants it:
+  `M := F·L/4 = 12 kN·5 m/4 = 15 kN·m`, with the `=` signs lined up.
+- **Matrices, complex numbers, functions.** `A := [1, 2; 3, 4]`, `A^-1`, `det(A)`, user functions
+  (`f(x) := x^2 + 1`), recursion, `if`, ranges, sums, numeric solvers and integrals.
+- **Symbolic math.** `diff(x^3, x) →` gives `3·x^2`; also simplify, expand and solve.
+- **Plots** of one or more functions, with zoom and pan.
+- **Text and pictures** between the math, with fonts, bold/italic, sub/superscript and alignment.
+- **Sections** that fold away or are left out of the calculation, page view with paper size and
+  margins, and Ctrl+F search.
+- **Ready for reports:**
+  - **PDF**: pages as they print, with searchable text.
+  - **Word (.docx)**: every formula becomes a real, editable Word equation, and plots become images.
+  - **Copy and paste into Word**: copied regions arrive as Word equations, not pictures.
+  - **Web page**: one HTML file with 2-D math and plots.
+- **A command line and an AI tool.** `vnomen-cli` runs the same engine without a window: evaluate
+  formulas, recalculate a worksheet, export it, or serve it to scripts and AI assistants
+  (JSON lines or MCP). See [docs/CLI.md](docs/CLI.md).
+
+## Try it
+
+Download the latest build from the
+**[Releases page](https://github.com/tsumive/vnomen/releases/latest)**.
+
+### Windows (10 or 11, 64-bit)
+
+1. Download `vnomen-<version>-windows-x64.zip` and unzip it anywhere.
+2. Run `vnomen.exe`. There is nothing to install.
+3. Open `examples/rc_beam_smf.vnomen` for a full reinforced-concrete beam design, or click **New**.
+
+Windows SmartScreen may warn about an unknown publisher, because the build is not code-signed.
+Choose *More info → Run anyway*.
+
+### Linux (Fedora and other x86-64 distributions)
+
+```sh
+tar xf vnomen-<version>-linux-x86_64.tar.gz
+cd vnomen-<version>-linux-x86_64
+./vnomen
+```
+
+To add vNomen to your application menu, run `./install.sh` from the same folder. It copies the
+app to `~/.local/bin` and adds a menu entry with the icon; nothing needs root.
+vNomen runs on Wayland and X11. File dialogs use your desktop's portal (GNOME, KDE and
+others), so they look native.
+
+## Build from source
+
+You need [Rust](https://rustup.rs) (stable, 2024 edition).
+
+```sh
+git clone https://github.com/tsumive/vnomen.git
+cd vnomen
+cargo run --release -p app          # the desktop app
+cargo run --release -p cli -- eval "F := 12 kN; L := 5 m; M := F*L/4; M = kN*m"
+cargo test --workspace
+```
+
+On Fedora, install the build tools first:
+`sudo dnf install gcc pkg-config libxkbcommon-devel wayland-devel libX11-devel fontconfig-devel`.
+
+## How it is built
+
+| Crate | What it holds |
+|---|---|
+| `engine` | The math: lexer, parser, evaluator, units, matrices, symbolic algebra, plots, worksheet model, file format, and the HTML and Word export. No GUI code, fully unit-tested. |
+| `app` | The desktop app (egui): page canvas, structured math editor, ribbon, PDF output, clipboard. |
+| `cli` | `vnomen-cli`: the engine from the command line, as a JSON-lines server and as an MCP server. |
+
+Worksheets are saved as `.vnomen` files (JSON), which are easy to diff, script and generate.
+
+## Why "vNomen"?
+
+**nomen** */ˈnoʊ.mən/* (*noun*, Latin, literally "a name"). It is the label that turns a lonely
+`42` into `load_max = 42`, giving a number an identity, a paper trail, and a reason to behave.
+Naming quantities is what a calculation sheet is for.

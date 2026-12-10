@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=vNomen
+GenericName=Engineering Calculation Worksheet
+Comment=Formulas with units on a worksheet, recalculated as you type
+Exec=vnomen %f
+Icon=vnomen
+Terminal=false
+Categories=Education;Science;Math;Engineering;
+MimeType=application/x-vnomen;
+Keywords=calculator;engineering;units;worksheet;math;

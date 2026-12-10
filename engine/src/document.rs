@@ -1,0 +1,141 @@
+//! Worksheet files.
+//!
+//! A `.vnomen` file is JSON: a small header (`"app": "vNomen"`, `"file_version"`)
+//! followed by the worksheet itself (regions with their positions and source
+//! text, plots, number format). Results are not stored; they are recalculated
+//! on load, so a file is always consistent with the engine that opens it.
+//! Plain-text scripts (one statement per line, as `vnomen-cli run` takes) load too.
+
+use crate::worksheet::Worksheet;
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+/// Bumped when a change would make older versions misread a file.
+pub const FILE_VERSION: u32 = 1;
+pub const EXTENSION: &str = "vnomen";
+/// Extension of worksheets saved before the app was named vNomen (RustMath).
+pub const OLD_EXTENSION: &str = "rmath";
+/// The `"app"` tag older files carry.
+const OLD_APP: &str = "RustMath";
+
+/// A worksheet file (by its extension), as opposed to a plain-text script.
+pub fn is_sheet_file(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION) || e.eq_ignore_ascii_case(OLD_EXTENSION))
+}
+
+#[derive(Serialize)]
+struct FileOut<'a> {
+    app: &'static str,
+    file_version: u32,
+    #[serde(flatten)]
+    sheet: &'a Worksheet,
+}
+
+#[derive(Deserialize)]
+struct Header {
+    #[serde(default)]
+    app: Option<String>,
+    #[serde(default)]
+    file_version: Option<u32>,
+}
+
+/// The worksheet as `.vnomen` JSON (pretty-printed, so files diff well in git).
+pub fn to_json(ws: &Worksheet) -> String {
+    let out = FileOut { app: "vNomen", file_version: FILE_VERSION, sheet: ws };
+    serde_json::to_string_pretty(&out).expect("a worksheet always serializes")
+}
+
+/// Read `.vnomen` JSON.
+pub fn from_json(text: &str) -> Result<Worksheet, String> {
+    let header: Header = serde_json::from_str(text).map_err(|e| format!("not a vNomen file: {e}"))?;
+    if let Some(app) = &header.app
+        && app != "vNomen"
+        && app != OLD_APP
+    {
+        return Err(format!("this file was made by '{app}', not vNomen"));
+    }
+    if let Some(v) = header.file_version
+        && v > FILE_VERSION
+    {
+        return Err(format!("this file needs a newer vNomen (file version {v}, this one reads {FILE_VERSION})"));
+    }
+    serde_json::from_str(text).map_err(|e| format!("the file is damaged: {e}"))
+}
+
+/// A worksheet from file text: `.vnomen` JSON, or a plain-text script.
+pub fn parse(text: &str) -> Result<Worksheet, String> {
+    if text.trim_start().starts_with('{') { from_json(text) } else { Ok(Worksheet::from_script(text)) }
+}
+
+pub fn load(path: &Path) -> Result<Worksheet, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Write `content` to `path` through a temporary file, so a failed write never
+/// leaves a half-written file behind.
+pub fn write_atomic(path: &Path, content: impl AsRef<[u8]>) -> Result<(), String> {
+    let content = content.as_ref();
+    let tmp = path.with_extension("tmp~");
+    std::fs::write(&tmp, content).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("cannot write {}: {e}", path.display())
+    })
+}
+
+pub fn save(path: &Path, ws: &Worksheet) -> Result<(), String> {
+    write_atomic(path, to_json(ws))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plot::PlotSpec;
+
+    #[test]
+    fn roundtrip() {
+        let mut ws = Worksheet::from_script("a := 2 m\nf(x) := x^2\nf(a) =\ndiff(x^3, x) ->");
+        ws.add_text(0.0, 200.0, "note");
+        ws.add_plot(0.0, 240.0, PlotSpec::new(&["f(x)"], -1.0, 1.0));
+        ws.format.decimals = 3;
+        let json = to_json(&ws);
+        assert!(json.contains("\"app\": \"vNomen\"") && json.contains("\"file_version\": 1"));
+        let back = from_json(&json).unwrap();
+        assert_eq!(back.regions, ws.regions);
+        assert_eq!(back.format, ws.format);
+        assert_eq!(back.recalculate(), ws.recalculate());
+        // ids keep growing after a load
+        let mut back = back;
+        let id = back.add_math(0.0, 0.0, "1");
+        assert!(ws.regions.iter().all(|r| r.id < id));
+    }
+
+    #[test]
+    fn rejects_other_files() {
+        assert!(from_json("{\"app\": \"Other\"}").unwrap_err().contains("Other"));
+        assert!(from_json("{\"app\": \"vNomen\", \"file_version\": 99, \"regions\": []}").unwrap_err().contains("newer"));
+        assert!(from_json("[1, 2]").is_err());
+        // a plain script is a worksheet too; a minimal JSON file needs only regions
+        assert_eq!(parse("x := 1\nx =").unwrap().regions.len(), 2);
+        assert_eq!(parse("{\"regions\": []}").unwrap().regions.len(), 0);
+    }
+
+    #[test]
+    fn atomic_write() {
+        let dir = std::env::temp_dir().join(format!("vnomen-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sheet.vnomen");
+        let ws = Worksheet::from_script("x := 5\nx^2 =");
+        save(&path, &ws).unwrap();
+        assert_eq!(load(&path).unwrap().regions, ws.regions);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn opens_files_from_before_the_rename() {
+        let ws = from_json("{\"app\": \"RustMath\", \"file_version\": 1, \"regions\": []}").unwrap();
+        assert!(ws.regions.is_empty());
+        assert!(is_sheet_file(Path::new("old.rmath")) && is_sheet_file(Path::new("new.vnomen")) && !is_sheet_file(Path::new("s.txt")));
+    }
+}
