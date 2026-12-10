@@ -332,6 +332,11 @@ impl Editor {
         ok.then(|| name.to_string())
     }
 
+    /// Nothing typed yet.
+    pub fn is_blank(&self) -> bool {
+        self.row.is_empty() && self.cursor.path.is_empty()
+    }
+
     /// The row is one plain word (letters only, caret at its end) that is not a
     /// name in use: a space after it starts a sentence, so the region becomes text.
     pub fn plain_word(&self) -> Option<String> {

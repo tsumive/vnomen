@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The vNomen Windows installer (WiX 3). Built by packaging/windows/build-msi.ps1:
+    candle -arch x64 -dVersion=0.1.3 -dBinDir=target\release -dRoot=. vnomen.wxs
+    light -ext WixUIExtension vnomen.wixobj -o vnomen.msi
+  Installs for all users into Program Files\vNomen, adds a Start menu entry, opens
+  .vnomen files with vNomen and puts vnomen-cli on the PATH. A newer version
+  replaces an older one in place; uninstall from Settings → Apps.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- UpgradeCode never changes: it is what makes a new version replace the old one -->
+  <Product Id="*" Name="vNomen" Language="1033" Version="$(var.Version)"
+           Manufacturer="vNomen" UpgradeCode="6E1B3D0A-6E2F-4C5B-9A61-3F0B9D2E7C41">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"
+             Description="vNomen: engineering calculations on a worksheet" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of vNomen is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="vnomen.ico" SourceFile="$(var.Root)\assets\vnomen.ico" />
+    <Property Id="ARPPRODUCTICON" Value="vnomen.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/tsumive/vnomen" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="vNomen">
+          <Directory Id="EXAMPLES" Name="examples" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="App" Guid="*">
+        <File Id="vnomen.exe" Source="$(var.BinDir)\vnomen.exe" KeyPath="yes">
+          <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="vNomen"
+                    Description="Engineering calculations on a worksheet"
+                    WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="vnomen.ico" />
+        </File>
+        <!-- .vnomen files open in vNomen and show its icon -->
+        <ProgId Id="vNomen.Worksheet" Description="vNomen worksheet" Icon="vnomen.exe" IconIndex="0" Advertise="no">
+          <Extension Id="vnomen" ContentType="application/x-vnomen">
+            <Verb Id="open" Command="Open" TargetFile="vnomen.exe" Argument="&quot;%1&quot;" />
+          </Extension>
+        </ProgId>
+      </Component>
+      <Component Id="Cli" Guid="*">
+        <File Id="vnomen_cli.exe" Source="$(var.BinDir)\vnomen-cli.exe" KeyPath="yes" />
+        <!-- vnomen-cli runs from any terminal (and AI tools find it) -->
+        <Environment Id="Path" Name="PATH" Value="[INSTALLFOLDER]" Part="last" Action="set"
+                     System="yes" Permanent="no" />
+      </Component>
+      <Component Id="Readme" Guid="*">
+        <File Id="README.md" Source="$(var.Root)\README.md" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="EXAMPLES">
+      <Component Id="ExBeam" Guid="*">
+        <File Id="beam.vnomen" Source="$(var.Root)\examples\beam.vnomen" KeyPath="yes" />
+      </Component>
+      <Component Id="ExRcBeam" Guid="*">
+        <File Id="rc_beam_smf.vnomen" Source="$(var.Root)\examples\rc_beam_smf.vnomen" KeyPath="yes" />
+      </Component>
+      <Component Id="ExRcColumn" Guid="*">
+        <File Id="rc_column_aci.vnomen" Source="$(var.Root)\examples\rc_column_aci.vnomen" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Title="vNomen" Level="1">
+      <ComponentRef Id="App" />
+      <ComponentRef Id="Cli" />
+      <ComponentRef Id="Readme" />
+      <ComponentRef Id="ExBeam" />
+      <ComponentRef Id="ExRcBeam" />
+      <ComponentRef Id="ExRcColumn" />
+    </Feature>
+
+    <!-- Welcome → choose folder → install (no licence page) -->
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <UI>
+      <UIRef Id="WixUI_InstallDir" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2">1</Publish>
+    </UI>
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.Root)\packaging\windows\banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.Root)\packaging\windows\dialog.bmp" />
+  </Product>
+</Wix>

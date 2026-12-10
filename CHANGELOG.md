@@ -3,6 +3,34 @@
 All notable changes to vNomen. Downloads for each version are on the
 [Releases page](https://github.com/tsumive/vnomen/releases).
 
+## 0.1.3
+
+### New
+- **User guide**, built into the app: Help → **User guide** or **F1** opens it in your browser,
+  offline. It covers:
+  - typing math, units, functions and matrices;
+  - text, sections and pages, plots and export;
+  - every shortcut, the settings, and scripts and AI agents (CLI, JSON, MCP).
+
+  It has a chapter list, links between chapters, a search box that filters and highlights as you type, and
+  short animations of the essentials. The chapters are also in `docs/manual`.
+- **Windows installer** (`vnomen-…-windows-x64.msi`):
+  - installs for all users into Program Files, with a Start menu entry;
+  - opens `.vnomen` files with vNomen and shows its icon on them;
+  - puts `vnomen-cli` on the PATH;
+  - a newer MSI upgrades in place, and Settings → Apps uninstalls it.
+
+  The zip stays as the portable build.
+- **Plus Jakarta Sans is built in**: text regions look the same on every computer, with nothing to
+  install. A Word export still names the font, so Word uses a similar font where it is not
+  installed.
+- Typing `"` in a new region makes it a text region, as the Insert → Text tooltip says.
+
+### Changed
+- The Syntax panel moved to **Shift+F1**. Help → **CLI / AI** opens the user guide's chapter on
+  scripts and AI agents.
+- Windows shows the app as **vNomen** in Task Manager and in file properties (it was "app").
+
 ## 0.1.2
 
 ### New

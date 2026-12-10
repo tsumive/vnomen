@@ -4,6 +4,7 @@ Name=vNomen
 GenericName=Engineering Calculation Worksheet
 Comment=Formulas with units on a worksheet, recalculated as you type
 Exec=vnomen %f
+StartupWMClass=vnomen
 Icon=vnomen
 Terminal=false
 Categories=Education;Science;Math;Engineering;

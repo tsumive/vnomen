@@ -539,6 +539,32 @@ impl VnomenApp {
     }
 }
 
+/// The user guide, built from docs/manual by build.rs.
+static GUIDE: &str = include_str!(concat!(env!("OUT_DIR"), "/guide.html"));
+
+/// Write the user guide to the temp folder (once per version) and open it in
+/// the browser, at `chapter` when given.
+pub(crate) fn open_guide(chapter: Option<&str>) -> std::io::Result<()> {
+    let dir = std::env::temp_dir().join("vNomen");
+    std::fs::create_dir_all(&dir)?;
+    let name = format!("user-guide-{}.html", env!("CARGO_PKG_VERSION"));
+    let page = dir.join(&name);
+    if std::fs::metadata(&page).map(|m| m.len()).ok() != Some(GUIDE.len() as u64) {
+        std::fs::write(&page, GUIDE)?;
+    }
+    let target = match chapter {
+        // a file name cannot carry "#chapter" to the browser: a tiny page that goes there
+        Some(c) => {
+            let jump = dir.join(format!("user-guide-{c}.html"));
+            std::fs::write(&jump, format!(r#"<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url={name}#{c}"><a href="{name}#{c}">User guide</a>"#))?;
+            jump
+        }
+        None => page,
+    };
+    open_file(&target);
+    Ok(())
+}
+
 fn open_file(path: &std::path::Path) {
     #[cfg(windows)]
     {

@@ -308,7 +308,7 @@ impl VnomenApp {
             let (lib, ctx2, fam, name) = (self.font_library.clone(), ctx.clone(), family.clone(), name.to_string());
             let (bold, italic) = (style.bold, style.italic);
             std::thread::spawn(move || {
-                match lib.load_face(&name, bold, italic) {
+                match fonts::bundled_text_face(&name, bold, italic).or_else(|| lib.load_face(&name, bold, italic)) {
                     Some(data) => fonts::add_text_face(&ctx2, &fam, data),
                     None => {
                         if let Ok(mut m) = MISSING.lock() {

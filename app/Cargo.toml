@@ -1,5 +1,6 @@
 [package]
 name = "app"
+description = "vNomen: engineering calculations on a worksheet"
 version.workspace = true
 edition.workspace = true
 
@@ -29,6 +30,8 @@ tiny-skia = { version = "0.11", default-features = false, features = ["std", "pn
 [build-dependencies]
 # the app icon inside the Windows .exe
 winresource = "0.1"
+# the user guide: docs/manual/*.md to one web page (see guide.rs)
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 
 [target.'cfg(windows)'.dependencies]
 # several formats on the clipboard at once (equations for Word, text, regions)

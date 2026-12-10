@@ -30,10 +30,21 @@ jobs:
           Copy-Item -Recurse examples $dir
           Compress-Archive $dir "$dir.zip"
           "ASSET=$dir.zip" | Out-File -Append $env:GITHUB_ENV
+      - name: Installer (MSI)
+        shell: pwsh
+        run: |
+          # WiX 3.14 toolset (MS-RL licence), the same one used to test the installer locally
+          Invoke-WebRequest https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip -OutFile wix.zip
+          Expand-Archive wix.zip wix
+          ./packaging/windows/build-msi.ps1 -Wix wix
+          $msi = Get-ChildItem vnomen-*-windows-x64.msi
+          "MSI=$($msi.Name)" | Out-File -Append $env:GITHUB_ENV
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: ${{ env.ASSET }}
+          path: |
+            ${{ env.ASSET }}
+            ${{ env.MSI }}
 
   linux:
     # an older Ubuntu: the program then runs on Fedora and other newer distributions too

@@ -47,9 +47,13 @@ Download the latest build from the
 
 ### Windows (10 or 11, 64-bit)
 
-1. Download `vnomen-<version>-windows-x64.zip` and unzip it anywhere.
-2. Run `vnomen.exe`. There is nothing to install.
-3. Click **New**, or open one of the examples in the `examples` folder:
+1. Download one of:
+   - `vnomen-<version>-windows-x64.msi`, the **installer**. It installs vNomen for all users, adds
+     it to the Start menu, opens `.vnomen` files and puts `vnomen-cli` on the PATH. A newer MSI
+     upgrades it in place; uninstall from Settings → Apps.
+   - `vnomen-<version>-windows-x64.zip`, the **portable** build: unzip it anywhere and run
+     `vnomen.exe`. There is nothing to install.
+2. Click **New**, or open one of the examples in the `examples` folder:
    - `rc_beam_smf.vnomen`: a reinforced-concrete beam of a special moment frame (ACI 318-19), from
      flexure to hoop spacing, with drawings;
    - `rc_column_aci.vnomen`: a reinforced-concrete column (ACI 318-19) with its P–M interaction
@@ -57,6 +61,14 @@ Download the latest build from the
 
 Windows SmartScreen may warn about an unknown publisher, because the build is not code-signed.
 Choose *More info → Run anyway*.
+
+### Learning vNomen
+
+Press **F1** (or Help → **User guide**) for the user guide. It opens in your browser and works
+offline. It covers typing math, units, functions and matrices, text and pages, plots, export,
+every shortcut, the settings and the AI-agent integration, with short animations of the
+essentials. You can search it as you type. The same chapters are in
+[docs/manual](docs/manual/index.md).
 
 ### Linux (Fedora and other x86-64 distributions)
 

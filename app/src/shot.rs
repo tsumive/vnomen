@@ -4,12 +4,34 @@
 //!
 //! Optional: `VNOMEN_ZOOM=2.0`, `VNOMEN_TAB=math`, `VNOMEN_EDIT=1`,
 //! `VNOMEN_DARK=1`, `VNOMEN_KEYS="x^2{right}+1/2{left}"` (types into a new
-//! math region; `{left}` `{right}` `{up}` `{down}` `{bs}` `{del}` `{home}` `{end}`).
+//! math region; `{left}` `{right}` `{up}` `{down}` `{bs}` `{del}` `{home}` `{end}`
+//! `{enter}` `{esc}` `{tab}`, `{ctrl+f}`, `{shift+enter}`).
+//!
+//! `VNOMEN_GIF=dir`: record instead of one screenshot. The keys are typed one
+//! step at a time (a character or a `{…}` token) and the window is saved as
+//! `dir/f0000.png`, `f0001.png`, … after each step; `tools/make_gifs.py` turns
+//! them into the GIFs of the user guide. Extra tokens: `{wait}` (one more
+//! frame of the same picture), `{new:x,y}` (a math region at page x, y,
+//! instead of the automatic one) and `{!name}` (a ribbon command, see
+//! `script_action` in main.rs).
 
 use crate::ribbon::Tab;
 use eframe::egui::{self, ColorImage, ViewportCommand};
+use std::collections::VecDeque;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
+
+/// One step of a key script.
+pub enum Step {
+    Events(Vec<egui::Event>),
+    /// A ribbon command by name.
+    Action(String),
+    /// A new math region at this page position.
+    NewRegion(f32, f32),
+}
+
+/// Frames a recording step is given to settle before its picture is taken.
+const SETTLE: u32 = 3;
 
 pub struct ShotRequest {
     path: String,
@@ -26,11 +48,17 @@ pub struct ShotRequest {
     frame: u32,
     image: Arc<Mutex<Option<Arc<ColorImage>>>>,
     requested: bool,
+    /// `VNOMEN_GIF`: the folder frames are recorded to.
+    gif: Option<String>,
+    steps: VecDeque<Step>,
+    settle: u32,
+    shots: u32,
 }
 
 impl ShotRequest {
     pub fn from_env() -> Option<Self> {
-        let path = std::env::var("VNOMEN_SCREENSHOT").ok()?;
+        let gif = std::env::var("VNOMEN_GIF").ok();
+        let path = std::env::var("VNOMEN_SCREENSHOT").ok().or_else(|| gif.clone())?;
         let tab = std::env::var("VNOMEN_TAB").ok().and_then(|t| match t.to_lowercase().as_str() {
             "home" => Some(Tab::Home),
             "insert" => Some(Tab::Insert),
@@ -55,48 +83,44 @@ impl ShotRequest {
             frame: 0,
             image: Arc::default(),
             requested: false,
+            gif,
+            steps: VecDeque::new(),
+            settle: 0,
+            shots: 0,
         })
     }
 
-    /// On frame 4, returns the scripted key events to type (once).
-    pub fn take_key_events(&mut self) -> Option<Vec<egui::Event>> {
-        if self.frame != 4 {
-            return None;
-        }
-        let keys = self.keys.take()?;
-        let mut events = Vec::new();
-        let mut rest = keys.as_str();
-        while !rest.is_empty() {
-            if let Some(after) = rest.strip_prefix('{')
-                && let Some(end) = after.find('}')
-            {
-                let key = match &after[..end] {
-                    "left" => egui::Key::ArrowLeft,
-                    "right" => egui::Key::ArrowRight,
-                    "up" => egui::Key::ArrowUp,
-                    "down" => egui::Key::ArrowDown,
-                    "bs" => egui::Key::Backspace,
-                    "del" => egui::Key::Delete,
-                    "home" => egui::Key::Home,
-                    "end" => egui::Key::End,
-                    "enter" => egui::Key::Enter,
-                    _ => egui::Key::Escape,
-                };
-                events.push(egui::Event::Key {
-                    key,
-                    physical_key: None,
-                    pressed: true,
-                    repeat: false,
-                    modifiers: egui::Modifiers::NONE,
-                });
-                rest = &after[end + 1..];
-            } else {
-                let c = rest.chars().next().unwrap();
-                events.push(egui::Event::Text(c.to_string()));
-                rest = &rest[c.len_utf8()..];
+    /// The scripted steps for this frame (see the module notes).
+    pub fn take_steps(&mut self) -> Vec<Step> {
+        if self.gif.is_none() {
+            // all at once on frame 4, typed into a new region
+            if self.frame != 4 {
+                return Vec::new();
             }
+            let Some(keys) = self.keys.take() else { return Vec::new() };
+            let mut events = Vec::new();
+            for step in parse(&keys) {
+                if let Step::Events(e) = step {
+                    events.extend(e);
+                }
+            }
+            return vec![Step::NewRegion(420.0, 40.0), Step::Events(events)];
         }
-        Some(events)
+        if self.frame == 6 {
+            // the first picture: the starting state
+            self.steps = self.keys.take().map(|k| parse(&k)).unwrap_or_default().into();
+            self.steps.push_front(Step::Events(Vec::new()));
+        }
+        if self.frame < 6 || self.settle > 0 || self.requested {
+            return Vec::new();
+        }
+        match self.steps.pop_front() {
+            Some(step) => {
+                self.settle = SETTLE;
+                vec![step]
+            }
+            None => Vec::new(),
+        }
     }
 
     /// Call once per frame.
@@ -104,6 +128,11 @@ impl ShotRequest {
         self.frame += 1;
         if self.frame == 2 && self.dark {
             ctx.set_visuals(egui::Visuals::dark());
+        }
+        if let Some(dir) = self.gif.clone() {
+            self.record(ctx, &dir);
+            ctx.request_repaint();
+            return;
         }
         // Give SVG loaders and layout a few frames to settle.
         // VNOMEN_SHOT_FRAME=n: take it at frame n instead (to wait for slow work)
@@ -125,6 +154,96 @@ impl ShotRequest {
         }
         ctx.request_repaint();
     }
+}
+
+impl ShotRequest {
+    /// Recording: a picture once each step has settled; close after the last.
+    fn record(&mut self, ctx: &egui::Context, dir: &str) {
+        if self.settle > 0 {
+            self.settle -= 1;
+            if self.settle == 0 && !self.requested {
+                self.requested = true;
+                let slot = self.image.clone();
+                ctx.send_viewport_cmd(ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
+                    *slot.lock().unwrap() = Some(img);
+                })));
+            }
+        }
+        if let Some(img) = self.image.lock().unwrap().take() {
+            let rgba: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
+            let path = format!("{dir}/f{:04}.png", self.shots);
+            if let Err(e) = write_png(&path, img.size[0] as u32, img.size[1] as u32, &rgba) {
+                eprintln!("frame {path} failed: {e}");
+            }
+            self.shots += 1;
+            self.requested = false;
+            if self.steps.is_empty() {
+                println!("recorded {} frames to {dir}", self.shots);
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
+        }
+    }
+}
+
+/// A key script as steps: one per character or `{…}` token.
+fn parse(keys: &str) -> Vec<Step> {
+    let mut steps = Vec::new();
+    let mut rest = keys;
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix('{')
+            && let Some(end) = after.find('}')
+        {
+            let token = &after[..end];
+            rest = &after[end + 1..];
+            if token == "wait" {
+                steps.push(Step::Events(Vec::new()));
+                continue;
+            }
+            if let Some(name) = token.strip_prefix('!') {
+                steps.push(Step::Action(name.to_string()));
+                continue;
+            }
+            if let Some(at) = token.strip_prefix("new:") {
+                let mut xy = at.split(',').filter_map(|v| v.trim().parse::<f32>().ok());
+                if let (Some(x), Some(y)) = (xy.next(), xy.next()) {
+                    steps.push(Step::NewRegion(x, y));
+                }
+                continue;
+            }
+            let (mods, name) = match token.rsplit_once('+') {
+                Some((m, k)) if !k.is_empty() => (m, k),
+                _ => ("", token),
+            };
+            let mut modifiers = egui::Modifiers::NONE;
+            for m in mods.split('+') {
+                match m {
+                    "ctrl" => modifiers |= egui::Modifiers::COMMAND,
+                    "shift" => modifiers |= egui::Modifiers::SHIFT,
+                    "alt" => modifiers |= egui::Modifiers::ALT,
+                    _ => {}
+                }
+            }
+            let key = match name {
+                "left" => egui::Key::ArrowLeft,
+                "right" => egui::Key::ArrowRight,
+                "up" => egui::Key::ArrowUp,
+                "down" => egui::Key::ArrowDown,
+                "bs" => egui::Key::Backspace,
+                "del" => egui::Key::Delete,
+                "home" => egui::Key::Home,
+                "end" => egui::Key::End,
+                "enter" => egui::Key::Enter,
+                "tab" => egui::Key::Tab,
+                other => egui::Key::from_name(other).unwrap_or(egui::Key::Escape),
+            };
+            steps.push(Step::Events(vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }]));
+        } else {
+            let c = rest.chars().next().unwrap();
+            steps.push(Step::Events(vec![egui::Event::Text(c.to_string())]));
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    steps
 }
 
 /// Minimal PNG writer (uncompressed deflate), so no image crate is needed.

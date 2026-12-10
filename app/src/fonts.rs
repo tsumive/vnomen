@@ -1,5 +1,6 @@
 //! Fonts for math: Libertinus Math is built in (SIL Open Font License, see
-//! `assets/fonts/OFL-Libertinus.txt`); any font installed in the system can be
+//! `assets/fonts/OFL-Libertinus.txt`), and so is the text font Plus Jakarta
+//! Sans (same license, `assets/fonts/OFL-PlusJakartaSans.txt`). Any font installed in the system can be
 //! chosen instead from the Home tab. Math text uses the egui font family
 //! [`math_family`]: the chosen font first, then Libertinus Math and the
 //! interface fonts for any glyph it lacks.
@@ -106,6 +107,19 @@ static INSTALLED: Mutex<LoadedFonts> = Mutex::new((None, Vec::new()));
 /// The default font of text regions (has bold and italic faces).
 pub const TEXT_DEFAULT: &str = engine::richtext::DEFAULT_FONT;
 
+static JAKARTA: [&[u8]; 4] = [
+    include_bytes!("../assets/fonts/PlusJakartaSans-Regular.ttf"),
+    include_bytes!("../assets/fonts/PlusJakartaSans-Bold.ttf"),
+    include_bytes!("../assets/fonts/PlusJakartaSans-Italic.ttf"),
+    include_bytes!("../assets/fonts/PlusJakartaSans-BoldItalic.ttf"),
+];
+
+/// A face of a font built into the app (the default text font), so text looks
+/// the same on every computer whether or not the font is installed there.
+pub fn bundled_text_face(family: &str, bold: bool, italic: bool) -> Option<FontData> {
+    (family == TEXT_DEFAULT).then(|| FontData::from_static(JAKARTA[usize::from(bold) + 2 * usize::from(italic)]))
+}
+
 /// The egui family of a text face: `family`, bold and/or italic.
 pub fn text_family(family: &str, bold: bool, italic: bool) -> FontFamily {
     FontFamily::Name(format!("text:{family}|{}{}", if bold { "b" } else { "" }, if italic { "i" } else { "" }).into())
@@ -164,6 +178,14 @@ pub fn text_face_ready(ctx: &egui::Context, family: &FontFamily) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn text_font_is_built_in() {
+        for (b, i) in [(false, false), (true, false), (false, true), (true, true)] {
+            assert!(bundled_text_face(TEXT_DEFAULT, b, i).is_some());
+        }
+        assert!(bundled_text_face("Arial", false, false).is_none());
+    }
 
     #[test]
     fn libertinus_has_math_italics() {

@@ -12,6 +12,7 @@ pub const FACTORIAL: ImageSource<'static> = include_image!("../assets/icons/fact
 pub const FRACTION: ImageSource<'static> = include_image!("../assets/icons/fraction.svg");
 pub const FUNCTION: ImageSource<'static> = include_image!("../assets/icons/function.svg");
 pub const GRID: ImageSource<'static> = include_image!("../assets/icons/grid.svg");
+pub const GUIDE: ImageSource<'static> = include_image!("../assets/icons/guide.svg");
 pub const HELP: ImageSource<'static> = include_image!("../assets/icons/help.svg");
 pub const MATH: ImageSource<'static> = include_image!("../assets/icons/math.svg");
 pub const MATRIX: ImageSource<'static> = include_image!("../assets/icons/matrix.svg");

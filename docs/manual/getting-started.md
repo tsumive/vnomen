@@ -1,0 +1,55 @@
+# Getting started
+
+## The window
+
+- **Start window:** opens when vNomen starts. It has **New**, **Open…** and the worksheets you used recently.
+- **Ribbon:** the tabs across the top.
+  - **Home:** files, undo, recalculate, text formatting.
+  - **Insert:** math, text, plot, matrix, picture.
+  - **Math:** operators, Greek letters, functions, the math font, Formula – Substitution – Answer.
+  - **Units:** units by quantity, conversion.
+  - **Matrix:** matrix and vector tools.
+  - **Solve:** symbolic math, solvers, calculus, programming.
+  - **Plot:** zoom, grid and legend of the selected plot.
+  - **View:** page zoom, interface size, grid, page view, sections, theme.
+  - **Help:** this guide and the syntax reference.
+
+  Double-click a tab to fold the ribbon away, and again to bring it back.
+- **File (blue tab):** New, Open, Save, Save as. It also has three pages: **Recent**, **Export** (PDF, Word, web page) and **Settings**.
+- **The page:** a sheet with a dot grid, where your regions sit.
+- **Status bar:** messages, the number of regions, errors and overlaps (click them to jump there), calculation time and page zoom.
+
+## Your first calculation
+
+![Defining values and showing a result](img/first-calculation.gif)
+
+1. Click anywhere on the page. A blinking cursor shows a new **math region**.
+2. Type `F=12 kN`. A new name followed by `=` becomes a definition, `F := 12 kN`.
+3. Press **Enter** to finish the region, and **Enter** again to start a new one just below.
+4. Type `L=5 m`, then `M=F*L/4`. Typing `/` makes a real fraction.
+5. Type `M=`. `M` already has a value, so `=` now means *show it*: vNomen writes `15000 N·m`.
+6. Type `kN*m` after the `=` to see the result in kilonewton-metres: `M = 15 kN·m`.
+
+Now change `F` to `20 kN`: `M` follows at once. **F9** recalculates by hand when *Automatic*
+(Home → Calculate) is off.
+
+## Moving things around
+
+- **Select a region:** click it. Drag it by its edge to move it. **Delete** removes it.
+- **Select several:** drag a rectangle around them on empty space, and hold Shift to add to the selection. Then move them together.
+- **Copy a region:** Alt+drag it.
+- **Undo, redo:** Ctrl+Z and Ctrl+Y undo and redo anything.
+- **Overlaps:** regions that overlap are outlined in orange. The status bar counts them, and clicking the count jumps to the next one.
+
+## Saving
+
+- **Save:** Ctrl+S saves to a `.vnomen` file, and Ctrl+Shift+S saves under a new name.
+- **What's in the file:** the regions, their positions and the page settings. It's plain JSON, which is easy to keep in version control.
+- **Auto-save:** with auto-save on (File → Settings), your work is saved every few minutes. An untitled worksheet is kept as a copy listed under File → Recent.
+
+## If something goes wrong
+
+- **A region shows an error:** it's underlined in red, with the message below it, such as `'L' is not defined`. Regions after it are still calculated.
+- **The app hits an unexpected error:** it keeps the worksheet, saves a rescue copy and says where it is.
+
+Next: [Writing math](writing-math.md).

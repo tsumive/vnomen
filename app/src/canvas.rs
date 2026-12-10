@@ -1134,19 +1134,21 @@ impl VnomenApp {
             let Some(ed) = self.editor.as_mut() else { break };
             match e {
                 Event::Text(t) => {
-                    if t.starts_with(' ')
-                        && let Some(word) = ed.plain_word()
-                    {
+                    // `"` in an empty region: a text region (as Insert → Text)
+                    let quote = t == "\"" && ed.is_blank();
+                    let sentence = if t.starts_with(' ') { ed.plain_word() } else { None };
+                    if quote || sentence.is_some() {
+                        let word = sentence.unwrap_or_default();
                         // "Hello " is the start of a sentence, not math
                         let id = ed.region;
-                        let text = format!("{word}{t}");
+                        let text = if quote { String::new() } else { format!("{word}{t}") };
                         let format = self.ws.text_default.format_for(text.chars().count());
                         if let Some(r) = self.ws.region_mut(id) {
                             r.kind = RegionKind::Text { format, text };
                         }
                         self.dirty = true;
                         self.start_editing(ctx, id, None);
-                        self.status = "Became a text region (a word and a space) — not calculated".into();
+                        self.status = if quote { "A text region — not calculated" } else { "Became a text region (a word and a space) — not calculated" }.into();
                         converted = true;
                         break;
                     }
@@ -1463,7 +1465,7 @@ pub fn help_ui(ui: &mut Ui) {
         ("F9", "recalculate"),
         ("Ctrl+Z / Ctrl+Y", "undo / redo"),
         ("Ctrl + / Ctrl −, Ctrl + wheel", "zoom the page (bottom right: slider)"),
-        ("F1", "this help"),
+        ("Shift+F1", "this panel; F1: the user guide"),
     ] {
         ui.horizontal(|ui| {
             ui.strong(k);
@@ -1487,5 +1489,5 @@ pub fn help_ui(ui: &mut Ui) {
     ui.code("vnomen-cli eval \"x := 2; x^10 =\" --json");
     ui.code("vnomen-cli run sheet.txt");
     ui.code("vnomen-cli repl --json");
-    ui.label("See docs/CLI.md for the JSON format.");
+    ui.label("Help → CLI / AI (user guide) explains the JSON output and the MCP server for AI assistants.");
 }

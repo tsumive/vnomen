@@ -48,6 +48,8 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("vNomen")
+            // Linux: matches vnomen.desktop, so the taskbar shows the right name and icon
+            .with_app_id("vnomen")
             .with_inner_size([1200.0, 820.0])
             .with_min_inner_size([640.0, 420.0])
             .with_icon(app_icon()),
@@ -694,6 +696,12 @@ impl VnomenApp {
                 ctx.set_visuals(if self.dark { egui::Visuals::dark() } else { egui::Visuals::light() });
             }
             Action::ToggleHelp => self.help_open = !self.help_open,
+            Action::OpenGuide(chapter) => {
+                self.status = match crate::print::open_guide(chapter) {
+                    Ok(()) => "Opened the user guide in your browser".into(),
+                    Err(e) => format!("Could not open the user guide: {e}"),
+                };
+            }
             Action::Find => {
                 self.backstage_open = false;
                 self.open_search();
@@ -709,8 +717,11 @@ impl VnomenApp {
             if sc(Modifiers::NONE, Key::F9) {
                 return Some(Action::Recalculate);
             }
-            if sc(Modifiers::NONE, Key::F1) {
+            if sc(Modifiers::SHIFT, Key::F1) {
                 return Some(Action::ToggleHelp);
+            }
+            if sc(Modifiers::NONE, Key::F1) {
+                return Some(Action::OpenGuide(None));
             }
             if !typing && sc(Modifiers::COMMAND, Key::Period) {
                 return Some(Action::Insert { text: "→".into(), cursor_back: 0 });
@@ -783,9 +794,13 @@ impl VnomenApp {
         if self.frame_time > 2.0 && std::env::var_os("VNOMEN_TEST_CRASH").is_some() {
             panic!("test crash (VNOMEN_TEST_CRASH is set)");
         }
-        if let Some(events) = self.shot.as_mut().and_then(|s| s.take_key_events()) {
-            self.new_region_at(420.0, 40.0, false);
-            ctx.input_mut(|i| i.events.extend(events));
+        let mut scripted = Vec::new();
+        for step in self.shot.as_mut().map(|s| s.take_steps()).unwrap_or_default() {
+            match step {
+                shot::Step::Events(events) => ctx.input_mut(|i| i.events.extend(events)),
+                shot::Step::NewRegion(x, y) => self.new_region_at(x, y, false),
+                shot::Step::Action(name) => scripted.extend(script_action(&name)),
+            }
         }
         self.print_frame(&ctx);
         self.busy_tick(&ctx);
@@ -808,6 +823,7 @@ impl VnomenApp {
         self.editor_keyboard(&ctx);
         self.text_keyboard(&ctx);
         let mut actions: Vec<Action> = self.handle_shortcuts(&ctx).into_iter().collect();
+        actions.extend(scripted);
 
         egui::Panel::top("ribbon")
             .frame(egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, 6)))
@@ -941,6 +957,18 @@ impl VnomenApp {
             shot.tick(&ctx);
         }
     }
+}
+
+/// Ribbon commands a recording script can run (`{!name}`, see shot.rs).
+fn script_action(name: &str) -> Option<Action> {
+    Some(match name {
+        "fsa" => Action::ToggleFsaAll,
+        "plot" => Action::InsertPlot,
+        "natural" => Action::ToggleNatural,
+        "find" => Action::Find,
+        "text" => Action::AddText,
+        _ => return None,
+    })
 }
 
 /// Demo worksheet shown at start-up; shows off placement and 2-D rendering.

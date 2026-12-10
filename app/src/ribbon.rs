@@ -122,6 +122,8 @@ pub enum Action {
     UiScale(f32),
     ToggleTheme,
     ToggleHelp,
+    /// Open the user guide in the browser, at a chapter (`agents`, …) or the start.
+    OpenGuide(Option<&'static str>),
 }
 
 fn insert(text: &str, cursor_back: usize) -> Action {
@@ -955,12 +957,15 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
 fn help_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     let mut a = None;
     group(ui, "Help", |ui| {
-        let label = if c.help_open { "Hide help" } else { "Syntax" };
-        if big_button(ui, icons::HELP, label, true, "Show the syntax reference (F1)") {
+        if big_button(ui, icons::GUIDE, "User guide", true, "How to use vNomen, with examples, in your browser (F1). Works offline") {
+            a = Some(Action::OpenGuide(None));
+        }
+        let label = if c.help_open { "Hide syntax" } else { "Syntax" };
+        if big_button(ui, icons::HELP, label, true, "The syntax and function reference beside the page (Shift+F1)") {
             a = Some(Action::ToggleHelp);
         }
-        if big_button(ui, icons::CLI, "CLI / LLM", true, "How scripts and AI models can use vnomen-cli") {
-            a = Some(Action::ToggleHelp);
+        if big_button(ui, icons::CLI, "CLI / AI", true, "How scripts and AI assistants use vNomen through vnomen-cli and MCP (user guide)") {
+            a = Some(Action::OpenGuide(Some("agents")));
         }
     });
     a
