@@ -114,7 +114,10 @@ fn paint(painter: &Painter, outer: Rect, spec: &PlotSpec, data: Option<&PlotData
     for (k, t) in data.traces.iter().enumerate() {
         let color = trace_color(k);
         for seg in &t.segments {
-            let pts: Vec<Pos2> = seg.iter().map(|p| m.to_screen(*p)).collect();
+            let mut pts: Vec<Pos2> = seg.iter().map(|p| m.to_screen(*p)).filter(|p| p.is_finite()).collect();
+            // repeated points make zero-length pieces, which the line drawing turns
+            // into a black smear over the whole plot: keep one of each
+            pts.dedup_by(|a, b| (*a - *b).length_sq() < 0.01);
             if pts.len() > 1 {
                 clipped.add(Shape::line(pts.clone(), Stroke::new(1.8 * z.max(0.8), color)));
             }

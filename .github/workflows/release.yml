@@ -80,6 +80,7 @@ jobs:
           ./vnomen-cli eval "F := 12 kN; L := 5 m; M := F*L/4; M = kN*m" | tee out.txt
           grep -q "15 kN" out.txt
           ./vnomen-cli run examples/rc_beam_smf.vnomen > /dev/null
+          ./vnomen-cli run examples/rc_column_aci.vnomen | grep "η_max"
           ldd ./vnomen | grep "not found" && exit 1 || echo "all libraries of the app are present"
 
   release:
@@ -97,5 +98,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${GITHUB_REF_NAME}"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "vNomen ${tag#v}" --notes-file .github/release-notes.md
+          # this version's part of CHANGELOG.md, then how to download
+          awk -v v="## ${tag#v}" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          cat .github/release-notes.md >> notes.md
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "vNomen ${tag#v}" --notes-file notes.md
           gh release upload "$tag" dist/* --clobber

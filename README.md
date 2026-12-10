@@ -49,7 +49,11 @@ Download the latest build from the
 
 1. Download `vnomen-<version>-windows-x64.zip` and unzip it anywhere.
 2. Run `vnomen.exe`. There is nothing to install.
-3. Open `examples/rc_beam_smf.vnomen` for a full reinforced-concrete beam design, or click **New**.
+3. Click **New**, or open one of the examples in the `examples` folder:
+   - `rc_beam_smf.vnomen`: a reinforced-concrete beam of a special moment frame (ACI 318-19), from
+     flexure to hoop spacing, with drawings;
+   - `rc_column_aci.vnomen`: a reinforced-concrete column (ACI 318-19) with its P–M interaction
+     diagram and the load cases checked against it.
 
 Windows SmartScreen may warn about an unknown publisher, because the build is not code-signed.
 Choose *More info → Run anyway*.
@@ -66,6 +70,8 @@ To add vNomen to your application menu, run `./install.sh` from the same folder.
 app to `~/.local/bin` and adds a menu entry with the icon; nothing needs root.
 vNomen runs on Wayland and X11. File dialogs use your desktop's portal (GNOME, KDE and
 others), so they look native.
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Build from source
 

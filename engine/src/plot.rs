@@ -100,7 +100,7 @@ pub struct Trace {
     /// Connected pieces of the curve, as (x, y) points; there is a gap where the
     /// function is undefined or jumps (like tan at π/2).
     pub segments: Vec<Vec<[f64; 2]>>,
-    /// Data points (from a matrix): also drawn as markers.
+    /// Data points (from a matrix, at most `MARKER_LIMIT`): also drawn as markers.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub markers: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -182,6 +182,9 @@ fn trace(env: &Env, src: &str, x0: f64, x1: f64) -> Trace {
 }
 
 /// Points from a matrix: N×2 rows (x, y), 2×N columns, or a vector of y values at x = 1, 2, ….
+/// Point data with more points than this is drawn without dots.
+pub const MARKER_LIMIT: usize = 30;
+
 fn data_trace(label: &str, m: &Matrix) -> Trace {
     let at = |i, j| m.get(i, j).re;
     let pts: Vec<[f64; 2]> = if m.cols == 2 {
@@ -193,12 +196,14 @@ fn data_trace(label: &str, m: &Matrix) -> Trace {
     } else {
         return error_trace(label, format!("a {}×{} matrix: use N×2 points (x, y) or a vector", m.rows, m.cols));
     };
-    let segments = pts
+    let segments: Vec<Vec<[f64; 2]>> = pts
         .split(|p| !(p[0].is_finite() && p[1].is_finite()))
         .filter(|s| !s.is_empty())
         .map(<[[f64; 2]]>::to_vec)
         .collect();
-    Trace { label: label.to_string(), segments, markers: true, error: None }
+    // a few measured points get a dot each; a computed curve or drawing is just a line
+    let markers = segments.iter().map(Vec::len).sum::<usize>() <= MARKER_LIMIT;
+    Trace { label: label.to_string(), segments, markers, error: None }
 }
 
 /// Adaptive sampling: uniform samples, halved where the curve bends; a gap

@@ -1,3 +1,5 @@
+// Release builds are a Windows GUI program: no console window opens with the app.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! vNomen desktop app (egui). All math is done by the `engine` crate.
 
 mod backstage;
@@ -54,7 +56,7 @@ fn main() -> eframe::Result {
     eframe::run_native("vNomen", options, Box::new(|cc| Ok(Box::new(VnomenApp::new(cc)))))
 }
 
-/// The window icon (assets/vnomen.ico holds the same picture for the .exe).
+/// The window icon (assets/vnomen.ico holds the same picture for the .exe; assets/icon.png is the 4096 px source).
 fn app_icon() -> egui::IconData {
     let png = include_bytes!("../../assets/icon_256.png");
     match image::load_from_memory(png) {
