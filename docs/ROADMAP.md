@@ -1,0 +1,131 @@
+# vNomen roadmap and feature list
+
+Drafted 2026-12-13, after the v0.2.0 release. Sources: the v0.2.0 SRS (section 6.2, known
+limitations), the v0.2.0 feature update list, the CHANGELOG, the source tree and the
+GitHub repository (no open issues or pull requests yet).
+
+Version numbers and priorities below are proposals. Tick a box when a feature ships, and move
+items between versions as plans change.
+
+Priority: **H** essential for that version, **M** important, **L** convenience.
+Effort: **S** about a day, **M** a few days, **L** a week or more.
+
+---
+
+## Where v0.2.0 stands
+
+Every item on the v0.2.0 feature update list shipped, and each one traces to the SRS:
+
+| v0.2.0 request | Shipped as | SRS |
+|---|---|---|
+| Window listing the variables defined so far | Variables & units window (F3) | FR-UN-9 |
+| Window listing the units the engine knows | Same window, units tab | FR-UN-9 |
+| A name that starts a region is a variable, even if it is a unit name | Variable and unit can share a name | FR-UN-6, FR-UN-7 |
+| Dot / scatter plots | Trace style: line, dots, both | FR-PL-3, FR-CL-6 |
+| Auto-added result shown grey while typing | Grey result while typing | FR-ME-8 |
+| Setting for keeping `:=` on copy, with a notice | Keep := when copying + status-bar notice | FR-IO-11 |
+| Caret sized to sub/superscript | Caret size | FR-ME-9 |
+| Help → About with description and licences | About window, MIT licence | FR-HS-2, NFR-LE-1 |
+
+The start-window ASCII mark and the *nomen* dictionary entry are also in (`app/src/start.rs`).
+
+---
+
+## v0.2.1: hardening (patch)
+
+Nothing new for users to learn; makes 0.2.0 safer to build on.
+
+- [ ] **CI on every push and pull request** (H, S). Today `release.yml` runs only on version tags,
+      so tests run only when releasing. Add a workflow that runs `cargo fmt --check`,
+      `cargo clippy -- -D warnings` and `cargo test --workspace` on Windows and Linux.
+- [ ] **Helper for the CR-2 behaviour change** (M, S). When an older file has regions that hold only
+      a unit (`A =`) and now show "not defined", say why in the error and offer a one-click fix.
+- [ ] **More tests in the app crate** (M, M). The engine is well covered; the app has tests mainly in
+      `editor.rs`. Add tests for selection, suggestions, clipboard round trips and the
+      variable/unit name rule, and screenshot tests through `shot.rs`.
+- [ ] **Bug reports from the field** (H, ongoing). Add issue templates (bug, feature) to the
+      GitHub repository and link "Report a problem" from Help → About.
+
+## v0.3.0: engine power
+
+Removes the known limitations in SRS 6.2 and adds the functions design calculations reach for most.
+
+Symbolic algebra
+- [ ] **→ with matrix variables** (M, L): symbolic transpose, products, determinant and inverse of
+      matrices that hold symbols. (Known limitation 1.)
+- [ ] **expand, factor, simplify, substitute without →** (L, M): numeric-mode versions, or a clear
+      message pointing to →. (Known limitation 2.)
+- [ ] **Exact solve for cubics and quartics** and for systems of linear equations (L, M).
+      (Known limitation 3.)
+
+Numerics
+- [ ] **Systems of nonlinear equations** (H, L): a solve block (`given … find`) with several unknowns,
+      units kept.
+- [ ] **Interpolation and lookup** (H, M): `linterp`, `cspline`, `lookup` on tables, for code
+      tables and charts.
+- [ ] **Statistics** (M, S): `mean`, `median`, `stdev`, `var`, `percentile`, `count`.
+- [ ] **Ordinary differential equations** (L, L): `odesolve` with a fixed-step RK4 and an adaptive solver.
+
+Units
+- [ ] **User-defined units** (H, M): e.g. `tonf := 9.80665 kN` usable as a unit, saved with the worksheet.
+- [ ] **Default unit system per worksheet** (M, M): show results without a typed unit in SI, kN-m,
+      or US (kip-ft) instead of base SI.
+
+Data
+- [ ] **Read CSV into a matrix** (M, M): `READCSV("file.csv")`, path relative to the worksheet,
+      re-read on recalculation.
+
+## v0.4.0: reports
+
+What a checker sees: page furniture, tables and pass/fail at a glance.
+
+- [ ] **Headers, footers and page numbers** (H, M) on page view, PDF and Word export, with fields for
+      project, title, author, date and "page n of m".
+- [ ] **Table region** (H, L): rows and columns of text, numbers and results, exported to Word as a
+      real table.
+- [ ] **Check display** (M, M): a comparison such as `η ≤ 1` shown as OK / NOT OK in colour, and listed in
+      a summary of failed checks in the status bar.
+- [ ] **Plots for reports** (M, M): axis titles with units, log axes, a second y-axis, text labels on
+      points, and Copy plot as picture.
+- [ ] **Rich clipboard on Linux** (M, M): equations for LibreOffice/Word on the Linux clipboard
+      (`text/html` with MathML). (Known limitation 4.)
+- [ ] **Worksheet references** (M, L): include the definitions of another `.vnomen` file (e.g. a
+      shared materials sheet), recalculated when it changes.
+- [ ] **Templates** (L, S): File → New from template, with the bundled RC examples as the first ones.
+
+## v0.5.0: distribution
+
+- [ ] **Code-signed Windows builds** (M, M; cost of a certificate), so SmartScreen stops warning.
+      (Known limitation 5.)
+- [ ] **macOS build** (M, M): universal binary and `.dmg`, plus a rich clipboard for macOS.
+      Out of scope in SRS 1.2, so this needs a scope change.
+- [ ] **Flatpak or AppImage for Linux** (L, M).
+- [ ] **Update notice** (L, S). Must stay opt-in and off by default: NFR-SE-1 promises no network
+      connections, so this needs a decision first.
+
+## v1.0: stable
+
+- [ ] File format frozen: `file_version` changes only with a migration that older files go through.
+- [ ] CLI, JSON-lines and MCP commands frozen and versioned.
+- [ ] The user guide covers every feature added since 0.2.0, with an updated SRS.
+- [ ] No known data-losing bugs; crash reports (FR-HS-4) reviewed.
+
+---
+
+## Backlog (not scheduled)
+
+| Idea | Area | Notes |
+|---|---|---|
+| Collaborative editing | Product | Out of scope in SRS 1.2. |
+| Cloud storage | Product | Out of scope in SRS 1.2; conflicts with NFR-SE-1. |
+| 3-D surface and contour plots | Plots | Useful for interaction surfaces. |
+| Localised interface | UI | Strings are in the code today; would need extraction first. |
+| Units in matrix columns | Units | Different unit per column, e.g. a load table. |
+| Excel export of results | IO | Names, values and units as rows. |
+| More MCP tools | CLI | e.g. `export_docx`, `export_pdf`, `list_units`. |
+
+## How to update this list
+
+1. When a version is planned, copy its items into a "feature update list" like the v0.2.0 one.
+2. When it ships, tick the boxes here, add the CHANGELOG entry, and trace new requirements in the SRS
+   (section 6.3).
