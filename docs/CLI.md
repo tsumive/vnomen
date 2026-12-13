@@ -163,8 +163,13 @@ vnomen-cli plot "sin(x)" "x^2/10" --from "-2*π" --to "2*π" --svg wave.svg
   "x_range": [-6.28, 6.28], "y_range": [-1.12, 1.12] }
 ```
 
-`segments` are the connected pieces of each curve; data traces have `"markers": true`;
-a failed trace has `"error"` instead of points.
+`segments` are the connected pieces of each curve; traces drawn with dots have `"markers": true`,
+and a scatter (dots only) also has `"line": false`; a failed trace has `"error"` instead of points.
+
+A plot region's `styles` (in a `.vnomen` file and in `add_region` / `update_region`) sets how each
+trace is drawn, in order: `"auto"` (a line; point data of 30 points or fewer also gets dots),
+`"line"`, `"dots"` (a scatter plot) or `"both"`. For example
+`{"kind": "plot", "traces": ["P", "2*x"], "styles": ["dots"], "x_min": 0, "x_max": 5}`.
 
 ## JSON output
 

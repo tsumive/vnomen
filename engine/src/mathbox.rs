@@ -475,7 +475,13 @@ fn tag2(tag: &str, a: &M, b: &M, out: &mut String) {
 /// A whole `<math>` element, as pasted into Word, LibreOffice or a web page.
 /// The definition sign `:=` becomes `=`, as written in a report.
 pub fn math_element(m: &M) -> String {
-    let ml = to_mathml(m).replace("<mo>:=</mo>", "<mo>=</mo>");
+    math_element_with(m, false)
+}
+
+/// [`math_element`], keeping the definition sign `:=` when `keep_define`.
+pub fn math_element_with(m: &M, keep_define: bool) -> String {
+    let ml = to_mathml(m);
+    let ml = if keep_define { ml } else { ml.replace("<mo>:=</mo>", "<mo>=</mo>") };
     format!(r#"<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow>{ml}</mrow></math>"#)
 }
 

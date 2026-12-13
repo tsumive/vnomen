@@ -172,9 +172,9 @@ impl Env {
             None
         } else if CONSTANTS.contains(&name) {
             Some(format!("'{name}' is a built-in constant; this replaces it from here on"))
-        } else if lookup_unit(name).is_some() {
-            Some(format!("'{name}' is a unit; this hides the unit from here on"))
         } else {
+            // a unit of the same name is fine: after a number ("5 A") and in a
+            // display unit it stays the unit, elsewhere the name is the variable
             None
         }
     }
@@ -186,6 +186,17 @@ impl Env {
             || self.defined.contains(name)
             || builtins::is_builtin(name)
             || lookup_unit(name).is_some()
+    }
+
+    /// True when `name` is a variable, function or constant here. Units do not
+    /// count: a unit name at the start of a region is a new variable.
+    pub fn is_defined(&self, name: &str) -> bool {
+        self.vars.contains_key(name) || self.funcs.contains_key(name) || self.defined.contains(name) || builtins::is_builtin(name)
+    }
+
+    /// The names the worksheet has defined so far (variables and functions).
+    pub fn defined_names(&self) -> impl Iterator<Item = &String> {
+        self.defined.iter()
     }
 
     /// Note that the worksheet defines `name`, without a value (see
@@ -239,6 +250,13 @@ impl Env {
             }
             Stmt::Symbolic { expr } => Ok(Outcome::Symbolic { expr: crate::symbolic::evaluate(self, expr)? }),
             Stmt::Eval { expr, unit, .. } => {
+                // "A =" asks for a variable: a unit on its own is not shown as one
+                if let ExprKind::Var(name) = &expr.kind
+                    && !self.vars.contains_key(name)
+                    && lookup_unit(name).is_some()
+                {
+                    return Err(err(format!("'{name}' is not defined (to see the unit, write 1 {name} =)"), expr.span));
+                }
                 let value = self.eval(expr)?;
                 let Some(unit) = unit else { return Ok(Outcome::Value { value, unit: None }) };
                 let target = self.eval_in(unit, &mut Frame::new(), 0, true)?;

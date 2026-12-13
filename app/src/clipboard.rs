@@ -77,11 +77,20 @@ impl VnomenApp {
         }
         self.region_clip = Some(clip);
         let what = if n == 1 { "1 region".to_string() } else { format!("{n} regions") };
+        // say how definitions paste into other programs, and where to change it
+        let math = self.ws.regions.iter().any(|r| ids.contains(&r.id) && matches!(r.kind, engine::RegionKind::Math { .. }));
+        let note = if !math {
+            String::new()
+        } else if self.prefs.copy_define {
+            "  ·  ⚠ definitions paste with ':=' (File → Settings → Copying)".to_string()
+        } else {
+            "  ·  ⚠ definitions paste as '=', not ':=' (File → Settings → Copying)".to_string()
+        };
         if cut {
             self.delete_selection();
-            self.status = format!("Cut {what}");
+            self.status = format!("Cut {what}{note}");
         } else {
-            self.status = format!("Copied {what}");
+            self.status = format!("Copied {what}{note}");
         }
     }
 
@@ -145,10 +154,11 @@ impl VnomenApp {
                     let result = self.results.get(&r.id);
                     let laid = engine::mathbox::region(source, result, r.fsa);
                     match laid.math {
-                        Some(m) => html += &format!("<p>{}</p>", engine::mathbox::math_element(&m)),
+                        Some(m) => html += &format!("<p>{}</p>", engine::mathbox::math_element_with(&m, self.prefs.copy_define)),
                         None => html += &format!("<p>{}</p>", engine::export::escape(source)),
                     }
-                    text.push(engine::mathbox::plain_text(source, result));
+                    let plain = engine::mathbox::plain_text(source, result);
+                    text.push(if self.prefs.copy_define { plain } else { plain.replacen(":=", "=", 1) });
                 }
                 RegionKind::Text { text: t, format } => {
                     html += &format!("<p>{}</p>", engine::richtext::to_html(t, format));

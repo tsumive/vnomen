@@ -20,7 +20,7 @@ use std::path::PathBuf;
 pub const COMMANDS: &[(&str, &str)] = &[
     ("eval", "expr: statements separated by ';' or newlines — evaluated after the worksheet's definitions, not stored"),
     ("define", "expr: statements to append to the worksheet (kept for later requests)"),
-    ("add_region", "kind: math|text|plot; source | text | traces, x_min, x_max, y_min?, y_max?; x?, y? (points)"),
+    ("add_region", "kind: math|text|plot; source | text | traces, x_min, x_max, y_min?, y_max?, styles? (auto|line|dots|both per trace); x?, y? (points)"),
     ("update_region", "region_id; source (math) or text (text)"),
     ("remove_region", "region_id"),
     ("list_regions", "(none) — every region with its id, position and content"),
@@ -195,7 +195,7 @@ impl Session {
                     RegionKind::Text { text, .. } => *text = str_param(req, &["text"]).ok_or("needs \"text\"")?.into(),
                     RegionKind::Plot(spec) => {
                         let mut v = serde_json::to_value(&*spec).map_err(|e| e.to_string())?;
-                        for k in ["traces", "x_min", "x_max", "y_min", "y_max", "width", "height", "grid", "legend"] {
+                        for k in ["traces", "x_min", "x_max", "y_min", "y_max", "width", "height", "grid", "legend", "styles"] {
                             if let Some(new) = req.get(k) {
                                 v[k] = new.clone();
                             }
@@ -377,7 +377,8 @@ fn tools() -> Vec<(&'static str, &'static str, Json, &'static str)> {
             "properties": {
                 "traces": { "type": "array", "items": { "type": "string" }, "description": "Functions of x, e.g. [\"sin(x)\", \"f\"]" },
                 "x_min": { "type": "number" }, "x_max": { "type": "number" },
-                "y_min": { "type": "number" }, "y_max": { "type": "number" }
+                "y_min": { "type": "number" }, "y_max": { "type": "number" },
+                "styles": { "type": "array", "items": { "enum": ["auto", "line", "dots", "both"] }, "description": "How each trace is drawn, in order: line, dots (a scatter plot of point data) or both" }
             },
             "required": ["traces", "x_min", "x_max"]
         }), "add_region"),

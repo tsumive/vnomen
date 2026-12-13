@@ -12,7 +12,7 @@
   - **Solve:** symbolic math, solvers, calculus, programming.
   - **Plot:** zoom, grid and legend of the selected plot.
   - **View:** page zoom, interface size, grid, page view, sections, theme.
-  - **Help:** this guide and the syntax reference.
+  - **Help:** this guide, the syntax reference, and **About** (what vNomen is, and the licences).
 
   Double-click a tab to fold the ribbon away, and again to bring it back.
 - **File (blue tab):** New, Open, Save, Save as. It also has three pages: **Recent**, **Export** (PDF, Word, web page) and **Settings**.

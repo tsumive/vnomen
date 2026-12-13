@@ -504,7 +504,7 @@ impl VnomenApp {
                         }
                         ui.add_space(10.0);
                         ui.horizontal(|ui| {
-                            let save = egui::Button::new(egui::RichText::new("  Save PDF…  ").strong()).fill(crate::ribbon::ACCENT.gamma_multiply(0.85));
+                            let save = egui::Button::new(egui::RichText::new("  Save PDF…  ").strong()).fill(crate::palette::accent().gamma_multiply(0.85));
                             if ui.add_enabled(!sheets.is_empty(), save).on_hover_text("Write the sheets to a PDF file, to print from any PDF viewer").clicked() {
                                 p.save_requested = true;
                             }
@@ -562,6 +562,16 @@ pub(crate) fn open_guide(chapter: Option<&str>) -> std::io::Result<()> {
         None => page,
     };
     open_file(&target);
+    Ok(())
+}
+
+/// Write `content` to `name` in the temp folder and open it with its program.
+pub(crate) fn open_document(name: &str, content: &str) -> std::io::Result<()> {
+    let dir = std::env::temp_dir().join("vNomen");
+    std::fs::create_dir_all(&dir)?;
+    let path = dir.join(name);
+    std::fs::write(&path, content)?;
+    open_file(&path);
     Ok(())
 }
 

@@ -23,6 +23,9 @@ Definitions `:=` are written as `=`, the way a report reads.
 Select regions and press **Ctrl+C**, then paste into Word: math arrives as editable equations, not
 pictures. Pasting into vNomen again brings back the regions themselves.
 
+A definition is pasted as `F = 12 kN` unless File → Settings → **Keep := when copying** is on. After
+each copy the status bar says which way it is set.
+
 ## Web page
 
 **Web page…** writes one HTML file with 2-D math and plots. It opens in any browser, so you can send

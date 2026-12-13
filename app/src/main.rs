@@ -14,7 +14,11 @@ mod pdf;
 mod print;
 mod pictures;
 mod rich_text;
+mod about;
+mod palette;
+mod complete;
 mod conversion;
+mod names;
 mod editor;
 mod files;
 mod fonts;
@@ -170,6 +174,13 @@ pub struct VnomenApp {
     /// The caret on the page (page points), and a caret x to aim for in the
     /// region entered with Up/Down: (region, x, from above).
     pub(crate) caret_page: Option<egui::Pos2>,
+    /// Bottom of the math caret on screen, for the suggestion list.
+    pub(crate) caret_screen: Option<egui::Pos2>,
+    pub(crate) complete: complete::Completion,
+    /// Tab presses taken from egui for the math editor (see `raw_input_hook`).
+    pub(crate) pending_tabs: u32,
+    /// Screenshot scripts: mouse events for the next frame's raw input.
+    scripted_mouse: Vec<egui::Event>,
     pub(crate) caret_goal: Option<(u64, f32, bool)>,
     /// A text region asked to hop to a neighbour (arrow key at its edge).
     pub(crate) pending_hop: Option<(u64, egui::Key)>,
@@ -203,6 +214,8 @@ pub struct VnomenApp {
     search: Option<search::Search>,
     help_open: bool,
     pub(crate) conversion: conversion::ConversionWindow,
+    pub(crate) names: names::NamesWindow,
+    pub(crate) about: about::AboutWindow,
     pub(crate) pictures: pictures::PictureCache,
     /// Width / height of a picture when its resize started.
     pub(crate) resize_aspect: f32,
@@ -270,6 +283,10 @@ impl VnomenApp {
             last_overlap_at: None,
             flash: None,
             caret_page: None,
+            caret_screen: None,
+            complete: Default::default(),
+            pending_tabs: 0,
+            scripted_mouse: Vec::new(),
             caret_goal: None,
             text_editor: None,
             text_fonts: Default::default(),
@@ -305,6 +322,8 @@ impl VnomenApp {
             search: None,
             help_open: false,
             conversion: Default::default(),
+            names: Default::default(),
+            about: Default::default(),
             pictures: Default::default(),
             relayout: true,
             fsa_heights: HashMap::new(),
@@ -546,6 +565,8 @@ impl VnomenApp {
             Action::ExportHtml => self.export_html(),
             Action::ExportDocx => self.export_docx(ctx),
             Action::ConversionTable => self.conversion.open = !self.conversion.open,
+            Action::NamesWindow => self.names.toggle(),
+            Action::About => self.about.open = !self.about.open,
             Action::TogglePageView => {
                 self.prefs.page_view = !self.prefs.page_view;
                 self.prefs.save();
@@ -675,6 +696,11 @@ impl VnomenApp {
                     self.status = "Select a plot first".into();
                 }
             }
+            Action::PlotStyle(k, style) => {
+                if !self.plot_change(|s| s.set_style(k, style)) {
+                    self.status = "Select a plot first".into();
+                }
+            }
             Action::InsertUnit(unit) => {
                 let needs_mul = self.editor.as_ref().is_some_and(|e| e.after_operand());
                 let text = if needs_mul { format!("*{unit}") } else { unit };
@@ -716,6 +742,9 @@ impl VnomenApp {
             let mut sc = |m, k| i.consume_shortcut(&KeyboardShortcut::new(m, k));
             if sc(Modifiers::NONE, Key::F9) {
                 return Some(Action::Recalculate);
+            }
+            if sc(Modifiers::NONE, Key::F3) {
+                return Some(Action::NamesWindow);
             }
             if sc(Modifiers::SHIFT, Key::F1) {
                 return Some(Action::ToggleHelp);
@@ -776,6 +805,25 @@ impl VnomenApp {
 }
 
 impl eframe::App for VnomenApp {
+    /// Tab while typing math belongs to the math editor (insert a suggestion,
+    /// or leave the slot), not to egui, which would move the keyboard focus
+    /// to the ribbon. Taken out here, before egui handles focus.
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        raw_input.events.append(&mut self.scripted_mouse);
+        if self.editor.is_none() || ctx.memory(|m| m.focused().is_some()) {
+            return;
+        }
+        raw_input.events.retain(|e| match e {
+            egui::Event::Key { key: egui::Key::Tab, pressed, modifiers, .. } if !modifiers.command && !modifiers.alt => {
+                if *pressed {
+                    self.pending_tabs += 1;
+                }
+                false
+            }
+            _ => true,
+        });
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         // a crash while drawing: keep the worksheet and say where it went
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame_ui(ui, frame)));
@@ -788,6 +836,11 @@ impl eframe::App for VnomenApp {
 impl VnomenApp {
     fn frame_ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        palette::set_dark(ctx.global_style().visuals.dark_mode);
+        let mut visuals = ctx.global_style().visuals.clone();
+        if palette::apply(&mut visuals) {
+            ctx.global_style_mut(|s| s.visuals = visuals);
+        }
         self.autosave_tick(&ctx);
         self.frame_time = ctx.input(|i| i.time);
         // for checking the crash rescue by hand
@@ -797,7 +850,12 @@ impl VnomenApp {
         let mut scripted = Vec::new();
         for step in self.shot.as_mut().map(|s| s.take_steps()).unwrap_or_default() {
             match step {
-                shot::Step::Events(events) => ctx.input_mut(|i| i.events.extend(events)),
+                shot::Step::Events(events) => {
+                    // the mouse goes in before egui reads the input (next frame)
+                    let (mouse, keys): (Vec<_>, Vec<_>) = events.into_iter().partition(|e| matches!(e, egui::Event::PointerMoved(_) | egui::Event::PointerButton { .. }));
+                    self.scripted_mouse.extend(mouse);
+                    ctx.input_mut(|i| i.events.extend(keys));
+                }
                 shot::Step::NewRegion(x, y) => self.new_region_at(x, y, false),
                 shot::Step::Action(name) => scripted.extend(script_action(&name)),
             }
@@ -853,6 +911,14 @@ impl VnomenApp {
                     plot_selected: self
                         .selected
                         .is_some_and(|id| self.ws.regions.iter().any(|r| r.id == id && matches!(r.kind, engine::RegionKind::Plot(_)))),
+                    plot_traces: self
+                        .selected
+                        .and_then(|id| self.ws.regions.iter().find(|r| r.id == id))
+                        .and_then(|r| match &r.kind {
+                            engine::RegionKind::Plot(s) => Some(s.traces.iter().enumerate().map(|(k, t)| (t.clone(), s.style(k))).collect()),
+                            _ => None,
+                        })
+                        .unwrap_or_default(),
                 };
                 actions.extend(self.ribbon.show(ui, &rc));
             });
@@ -932,6 +998,9 @@ impl VnomenApp {
         self.search_ui(&ctx);
 
         actions.extend(self.conversion_window(&ctx));
+        actions.extend(self.names_window(&ctx));
+        self.about_window(&ctx);
+        self.completion_popup(&ctx);
         self.page_setup_window(&ctx);
         self.print_dialog(&ctx);
         for a in actions {
@@ -967,6 +1036,9 @@ fn script_action(name: &str) -> Option<Action> {
         "natural" => Action::ToggleNatural,
         "find" => Action::Find,
         "text" => Action::AddText,
+        "names" => Action::NamesWindow,
+        "about" => Action::About,
+        "dots" => Action::PlotStyle(None, engine::TraceStyle::Dots),
         _ => return None,
     })
 }

@@ -824,7 +824,7 @@ celsius(212) =").recalculate();
         assert_eq!(r[1].kind, ResultKind::Define, "only a warning");
         assert_eq!(r[2].warning, None);
         assert!(r[3].warning.as_deref().unwrap().contains("built-in constant"));
-        assert!(r[4].warning.as_deref().unwrap().contains("is a unit"));
+        assert_eq!(r[4].warning, None, "a variable may share its name with a unit");
         assert!(r[5].warning.as_deref().unwrap().contains("built-in function"));
         assert_eq!(r[6].display.as_deref(), Some("3"));
         // a function named like a unit does not hide the unit
@@ -839,6 +839,20 @@ t := 2 h").recalculate();
         assert_eq!(r[1].kind, ResultKind::Error);
         assert!(r[1].error.as_ref().unwrap().message.contains("strict"));
         assert_eq!(r[6].display.as_deref(), Some("2"), "the rejected definition is not used");
+    }
+
+    #[test]
+    fn variables_and_units_share_names() {
+        // A the variable and A the ampere side by side
+        let r = Worksheet::from_script("A := 300 mm^2\nI := 2 A\nF := 10 kN\nσ := F/A = MPa\nI = A\nB =").recalculate();
+        assert!(r.iter().take(5).all(|r| r.error.is_none() && r.warning.is_none()), "{r:?}");
+        assert_eq!(r[3].display.as_deref(), Some("33.333333"));
+        assert_eq!(r[4].display.as_deref(), Some("2"));
+        // a unit on its own is not a value
+        let r = Worksheet::from_script("m =").recalculate();
+        assert!(r[0].error.as_ref().unwrap().message.contains("not defined"));
+        let env = Worksheet::from_script("x := 1").env_before(u64::MAX);
+        assert!(!env.is_defined("A") && env.is_defined("x") && env.is_defined("sin"));
     }
 
     #[test]

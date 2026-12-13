@@ -35,10 +35,25 @@ it and change it.
 
 Units → **Conversion** opens a small converter: type a value, pick two units, and copy the result.
 
-## Avoiding clashes
+## A variable and a unit with the same name
 
-Some short names are units: `m`, `s`, `h` (hour), `t` (tonne), `N`, `A`, `K`… If you define one, such
-as `h := 500 mm`, it hides the unit from there on and vNomen warns you. Give the quantity a subscript
-instead: `h_c`, `t_w`, `A_s`.
+Some short names are units: `m`, `s`, `h` (hour), `t` (tonne), `N`, `A` (ampere), `K`… You can still
+use them as variables, and the unit stays available:
+
+```
+A := 300 mm^2          a variable A (an area)
+I := 2 A               after a number, A is the ampere
+σ := F/A = MPa         elsewhere, A is the variable
+```
+
+- **The name that starts a region is always a variable.** Typing `A=` makes `A :=`, a new
+  variable, even though `A` is also a unit.
+- **A unit on its own is not a value.** A region `A =` with no variable `A` above says
+  `'A' is not defined`; write `1 A =` to see the unit itself.
+- **After a number** (`5 A`, `2 m`) and **after the `=` of a result** (`I = A`) a name is always the unit.
+- **Anywhere else** a name means the variable when one is defined above, and the unit otherwise,
+  as in `sqrt(f_c/MPa)`.
+
+Units → **Variables & units** (F3) lists the variables defined so far and every unit vNomen knows.
 
 Next: [Functions, matrices and solving](functions-matrices.md).

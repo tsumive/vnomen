@@ -38,6 +38,11 @@
 | `,` / `;` in a matrix | next column / next row |
 | Space or → | leave the fraction, power or root |
 | `"` in a new region | text region |
+| Tab / ↑ ↓ / Esc (suggestion list showing) | insert the suggestion / choose / hide the list |
+| Shift+← → / Shift+Home End (in a formula) | select part of the formula |
+| Shift+↑ (in a formula) | select the structure around the caret, then all |
+| Ctrl+A (in a formula) | select the whole formula |
+| drag / double-click / triple-click (in a formula) | select / a name or number / everything |
 
 ## Find bar
 
@@ -60,3 +65,4 @@
 |---|---|
 | F1 | this user guide |
 | Shift+F1 | syntax reference panel |
+| F3 | Variables & units window |

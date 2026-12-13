@@ -6,12 +6,11 @@
 
 use crate::VnomenApp;
 use crate::math_render::MathLayout;
-use crate::ribbon::ACCENT;
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, DragValue, FontId, Id, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind,
     TextEdit, Ui, UiBuilder, Vec2, pos2, vec2,
 };
-use engine::plot::{COLORS, tick_label, ticks};
+use engine::plot::{tick_label, ticks};
 use engine::worksheet::split_statements;
 use engine::{PlotData, PlotSpec, RegionKind, RegionResult};
 
@@ -24,8 +23,7 @@ pub const PANEL_H: f32 = 62.0;
 pub const MIN_SIZE: Vec2 = vec2(180.0, 120.0);
 
 pub fn trace_color(k: usize) -> Color32 {
-    let (r, g, b) = COLORS[k % COLORS.len()];
-    Color32::from_rgb(r, g, b)
+    crate::palette::series(k)
 }
 
 /// The axes inside a plot drawn at canvas zoom `z`.
@@ -118,12 +116,13 @@ fn paint(painter: &Painter, outer: Rect, spec: &PlotSpec, data: Option<&PlotData
             // repeated points make zero-length pieces, which the line drawing turns
             // into a black smear over the whole plot: keep one of each
             pts.dedup_by(|a, b| (*a - *b).length_sq() < 0.01);
-            if pts.len() > 1 {
+            if t.line && pts.len() > 1 {
                 clipped.add(Shape::line(pts.clone(), Stroke::new(1.8 * z.max(0.8), color)));
             }
             if t.markers {
+                let r = if t.line { 2.8 } else { 3.2 } * z;
                 for p in pts {
-                    clipped.circle_filled(p, 2.8 * z, color);
+                    clipped.circle_filled(p, r, color);
                 }
             }
         }
@@ -158,8 +157,13 @@ fn paint(painter: &Painter, outer: Rect, spec: &PlotSpec, data: Option<&PlotData
             };
             let back = Rect::from_min_size(pos2(x - 3.0 * z, y - 1.0), vec2(size.x + 30.0 * z, size.y + 2.0));
             painter.rect_filled(back, 2, bg.gamma_multiply(0.85));
-            let line = [pos2(x, y + size.y / 2.0), pos2(x + 18.0 * z, y + size.y / 2.0)];
-            painter.line_segment(line, Stroke::new(2.2 * z.max(0.8), trace_color(k)));
+            let mid = y + size.y / 2.0;
+            if t.line {
+                painter.line_segment([pos2(x, mid), pos2(x + 18.0 * z, mid)], Stroke::new(2.2 * z.max(0.8), trace_color(k)));
+            }
+            if t.markers {
+                painter.circle_filled(pos2(x + 9.0 * z, mid), 3.2 * z, trace_color(k));
+            }
             draw(pos2(x + 23.0 * z, y));
             y += size.y + 3.0 * z;
         }
@@ -291,14 +295,14 @@ impl VnomenApp {
 
         let weak = ui.visuals().weak_text_color();
         if editing {
-            ui.painter().rect_stroke(outer.expand(1.0), 3, Stroke::new(1.5, ACCENT), StrokeKind::Outside);
+            ui.painter().rect_stroke(outer.expand(1.0), 3, Stroke::new(1.5, crate::palette::accent()), StrokeKind::Outside);
         } else if selected {
-            ui.painter().rect_stroke(outer, 2, Stroke::new(1.2, ACCENT), StrokeKind::Inside);
+            ui.painter().rect_stroke(outer, 2, Stroke::new(1.2, crate::palette::accent()), StrokeKind::Inside);
         } else if resp.hovered() || hresp.hovered() {
             ui.painter().rect_stroke(outer, 2, Stroke::new(1.0, weak.gamma_multiply(0.5)), StrokeKind::Inside);
         }
         if selected || hresp.hovered() {
-            let c = if hresp.hovered() { ACCENT } else { weak };
+            let c = if hresp.hovered() { crate::palette::accent() } else { weak };
             for k in [4.0, 8.0] {
                 ui.painter().line_segment([outer.max - vec2(k, 1.5), outer.max - vec2(1.5, k)], Stroke::new(1.2, c));
             }
@@ -421,7 +425,7 @@ impl VnomenApp {
         let z = self.canvas_zoom;
         let panel = Rect::from_min_size(outer.left_bottom() + vec2(0.0, 6.0 * z), vec2(spec.width.max(380.0), PANEL_H) * z);
         let fill = ui.visuals().extreme_bg_color;
-        ui.painter().rect(panel, 3, fill, Stroke::new(1.0, ACCENT.gamma_multiply(0.6)), StrokeKind::Inside);
+        ui.painter().rect(panel, 3, fill, Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.6)), StrokeKind::Inside);
 
         let mut buf = match &self.plot_text {
             Some((pid, text)) if *pid == id => text.clone(),

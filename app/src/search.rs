@@ -3,13 +3,10 @@
 //! all of them get a yellow outline, and Enter / Shift+Enter / the arrows go
 //! from one to the next, unfolding sections and scrolling as needed.
 
-use eframe::egui::{self, Color32, Key, RichText};
+use eframe::egui::{self, Key, RichText};
 use engine::RegionKind;
 
 use crate::VnomenApp;
-
-/// Outline of regions that match.
-pub(crate) const MATCH: Color32 = Color32::from_rgb(240, 180, 0);
 
 #[derive(Default)]
 pub(crate) struct Search {

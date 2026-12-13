@@ -193,13 +193,24 @@ pub struct Editor {
     pub auto_assign: bool,
     /// Where an automatic `:=` was put (top-level index of its `:`), for the note.
     auto_at: Option<usize>,
+    /// Other end of the selection (the caret is one end), if any.
+    pub anchor: Option<Cursor>,
+}
+
+/// A selected range: nodes `start..end` of the row at `path`. Always whole
+/// structures: a selection that leaves a fraction, root or matrix takes all of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Selection {
+    pub path: Vec<(usize, usize)>,
+    pub start: usize,
+    pub end: usize,
 }
 
 impl Editor {
     pub fn new(region: u64, source: &str) -> Self {
         let row = from_text(source);
         let idx = row.len();
-        Self { region, row, cursor: Cursor { path: Vec::new(), idx }, context: None, auto_assign: false, auto_at: None }
+        Self { region, row, cursor: Cursor { path: Vec::new(), idx }, context: None, auto_assign: false, auto_at: None, anchor: None }
     }
 
     pub fn source(&self) -> String {
@@ -214,19 +225,216 @@ impl Editor {
         row_at_mut(&mut self.row, &self.cursor.path)
     }
 
-    /// Set the cursor if it points to a valid position.
-    pub fn set_cursor(&mut self, c: Cursor) {
+    /// True if `c` points to a position in the tree as it is now.
+    fn valid(&self, c: &Cursor) -> bool {
         let mut r = &self.row;
         for &(i, s) in &c.path {
             match r.get(i) {
                 Some(n) if s < n.slot_count() => r = n.slot(s),
-                _ => return,
+                _ => return false,
             }
         }
-        if c.idx <= r.len() {
+        c.idx <= r.len()
+    }
+
+    /// Set the cursor if it points to a valid position.
+    pub fn set_cursor(&mut self, c: Cursor) {
+        if self.valid(&c) {
             self.cursor = c;
             self.auto_assign = false;
+            self.anchor = None;
         }
+    }
+
+    // ── Selection ────────────────────────────────────────────────────
+
+    /// The selected range, if the selection is not empty.
+    pub fn selection(&self) -> Option<Selection> {
+        let a = self.anchor.as_ref().filter(|a| self.valid(a))?;
+        let c = &self.cursor;
+        let k = a.path.iter().zip(&c.path).take_while(|(x, y)| x == y).count();
+        // each end's span in the common row: a gap, or the whole node it is inside
+        let span = |p: &Cursor| match p.path.get(k) {
+            None => (p.idx, p.idx),
+            Some(&(n, _)) => (n, n + 1),
+        };
+        let (sa, sc) = (span(a), span(c));
+        let path = a.path[..k].to_vec();
+        let (mut start, mut end) = (sa.0.min(sc.0), sa.1.max(sc.1));
+        // part of a name with a subscript (`b_t` of `b_top`): the whole name
+        let row = row_at(&self.row, &path);
+        let name = |n: &Node| matches!(n, Node::Char(c) if c.is_alphanumeric() || *c == '_');
+        if row[start..end].contains(&Node::Char('_'))
+            && row[start..end].iter().all(name)
+        {
+            while start > 0 && name(&row[start - 1]) {
+                start -= 1;
+            }
+            while end < row.len() && name(&row[end]) {
+                end += 1;
+            }
+        }
+        // a power or index without what it belongs to (`³` of `h³`): take that too
+        if start < end && matches!(row.get(start), Some(Node::Sup(_) | Node::Index(_))) {
+            start = operand_start(row, start);
+        }
+        (start < end).then_some(Selection { path, start, end })
+    }
+
+    /// Start (or keep) a selection at the caret before moving it with Shift.
+    pub fn begin_select(&mut self) {
+        if self.anchor.is_none() {
+            self.anchor = Some(self.cursor.clone());
+        }
+    }
+
+    /// Move the caret without dropping the selection (mouse drag, Shift+click).
+    pub fn extend_to(&mut self, c: Cursor) {
+        self.begin_select();
+        let anchor = self.anchor.take();
+        self.set_cursor(c);
+        self.anchor = anchor;
+    }
+
+    /// Select `sel` (the caret goes to its end).
+    pub fn select(&mut self, sel: &Selection) {
+        self.anchor = Some(Cursor { path: sel.path.clone(), idx: sel.start });
+        self.cursor = Cursor { path: sel.path.clone(), idx: sel.end };
+    }
+
+    pub fn select_all(&mut self) {
+        self.select(&Selection { path: Vec::new(), start: 0, end: self.row.len() });
+    }
+
+    /// Shift+↑ / Shift+↓: the whole structure around the selection (or caret),
+    /// then the whole formula.
+    pub fn select_grow(&mut self) {
+        let (path, whole) = match self.selection() {
+            Some(s) => {
+                let len = row_at(&self.row, &s.path).len();
+                (s.path.clone(), s.start == 0 && s.end == len)
+            }
+            None => (self.cursor.path.clone(), false),
+        };
+        // the whole formula is selected already: nothing bigger
+        if whole && path.is_empty() {
+            return;
+        }
+        match path.split_last() {
+            Some((&(ni, _), parent)) => self.select(&Selection { path: parent.to_vec(), start: ni, end: ni + 1 }),
+            None => self.select_all(),
+        }
+    }
+
+    /// Double-click: the name or number at the caret (or the node beside it).
+    pub fn select_word(&mut self) {
+        let row = self.current();
+        let idx = self.cursor.idx;
+        let part = |n: Option<&Node>| matches!(n, Some(Node::Char(c)) if is_operand_char(*c));
+        let (mut a, mut b) = (idx, idx);
+        while a > 0 && part(row.get(a - 1)) {
+            a -= 1;
+        }
+        while part(row.get(b)) {
+            b += 1;
+        }
+        if a == b {
+            if b < row.len() {
+                b += 1;
+            } else {
+                a = a.saturating_sub(1);
+            }
+        }
+        let path = self.cursor.path.clone();
+        if a < b {
+            self.select(&Selection { path, start: a, end: b });
+        }
+    }
+
+    /// The selected nodes.
+    pub fn selected_nodes(&self) -> Option<Row> {
+        let s = self.selection()?;
+        Some(row_at(&self.row, &s.path)[s.start..s.end].to_vec())
+    }
+
+    /// The selection as engine text, for the clipboard.
+    pub fn selected_text(&self) -> Option<String> {
+        self.selected_nodes().map(|r| row_text(&r).trim().to_string())
+    }
+
+    /// Remove the selected nodes; the caret goes where they were. Returns them.
+    pub fn delete_selection(&mut self) -> Option<Row> {
+        let s = self.selection()?;
+        self.anchor = None;
+        self.auto_assign = false;
+        let taken: Row = row_at_mut(&mut self.row, &s.path).drain(s.start..s.end).collect();
+        self.cursor = Cursor { path: s.path, idx: s.start };
+        Some(taken)
+    }
+
+    /// Insert nodes at the caret (replacing the selection).
+    pub fn insert_nodes(&mut self, nodes: Row) {
+        self.delete_selection();
+        let idx = self.cursor.idx;
+        let n = nodes.len();
+        self.current_mut().splice(idx..idx, nodes);
+        self.cursor.idx = idx + n;
+    }
+
+    /// Paste text: a formula piece keeps its structure (fractions stay fractions).
+    pub fn paste_text(&mut self, text: &str) {
+        let text = text.replace(['\n', '\r'], "");
+        if self.is_blank() && self.anchor.is_none() {
+            // a whole formula into an empty region: typed, so "A=5" defines A
+            self.type_str(&text);
+        } else {
+            self.insert_nodes(from_text(text.trim()));
+        }
+    }
+
+    /// A key typed with a selection: `/` `^` `(` `√` `|` wrap it, anything else
+    /// replaces it. Returns true when the key was used up.
+    fn type_over_selection(&mut self, c: char) -> bool {
+        let Some(nodes) = self.delete_selection() else { return false };
+        let wrapped = |nodes: Row| {
+            let mut r = vec![Node::Char('(')];
+            r.extend(nodes);
+            r.push(Node::Char(')'));
+            r
+        };
+        match c {
+            '/' | '÷' => self.insert_structure(Node::Frac(nodes, Vec::new()), 1),
+            '^' => {
+                let base = if is_atomic(&nodes) { nodes } else { wrapped(nodes) };
+                self.insert_nodes(base);
+                self.insert_structure(Node::Sup(Vec::new()), 0);
+            }
+            '(' => self.insert_nodes(wrapped(nodes)),
+            '√' | '\\' => {
+                let n = nodes.len();
+                self.insert_structure(Node::Sqrt(nodes), 0);
+                self.cursor.idx = n;
+            }
+            '|' => {
+                let n = nodes.len();
+                self.insert_structure(Node::Abs(nodes), 0);
+                self.cursor.idx = n;
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// Arrow without Shift while something is selected: the caret goes to that
+    /// end of the selection. Returns true when there was a selection.
+    pub fn collapse(&mut self, to_end: bool) -> bool {
+        let Some(s) = self.selection() else {
+            self.anchor = None;
+            return false;
+        };
+        self.anchor = None;
+        self.cursor = Cursor { path: s.path, idx: if to_end { s.end } else { s.start } };
+        true
     }
 
     // ── Typing ───────────────────────────────────────────────────────
@@ -251,6 +459,10 @@ impl Editor {
     }
 
     pub fn type_char(&mut self, c: char) {
+        if self.selection().is_some() && self.type_over_selection(c) {
+            return;
+        }
+        self.anchor = None;
         let after_auto = std::mem::take(&mut self.auto_assign);
         if self.command_char(c) {
             return;
@@ -264,8 +476,8 @@ impl Editor {
                 self.auto_at = None;
                 return;
             }
-            if self.definition_head().is_some_and(|name| !self.context.as_ref().is_some_and(|env| env.is_known(&name))) {
-                // a new name (or f(x) of a new f): "=" means define
+            if self.definition_head().is_some_and(|name| !self.context.as_ref().is_some_and(|env| env.is_defined(&name))) {
+                // a new name (a unit name too: it becomes a variable) (or f(x) of a new f): "=" means define
                 self.row.splice(idx..idx, [Node::Char(':'), Node::Char('=')]);
                 self.cursor.idx += 2;
                 self.auto_assign = true;
@@ -330,6 +542,47 @@ impl Editor {
         let params = rest.strip_suffix(')')?;
         let ok = is_name(name) && (params.trim().is_empty() || params.split(',').all(|p| is_name(p.trim())));
         ok.then(|| name.to_string())
+    }
+
+    /// The name being typed: the letters, digits and `_` just before the caret,
+    /// starting with a letter (`B_to`, `kN` in `12kN`), when the caret is at its
+    /// end. Also says whether it follows a number (then it is a unit).
+    pub fn word_at_caret(&self) -> Option<(String, bool)> {
+        let row = self.current();
+        let idx = self.cursor.idx;
+        let part = |n: Option<&Node>| matches!(n, Some(Node::Char(c)) if c.is_alphanumeric() || *c == '_');
+        if part(row.get(idx)) {
+            return None;
+        }
+        let mut a = idx;
+        while a > 0 && part(row.get(a - 1)) {
+            a -= 1;
+        }
+        // "12kN": the name starts after the number
+        while a < idx && matches!(row.get(a), Some(Node::Char(c)) if c.is_ascii_digit()) {
+            a += 1;
+        }
+        if a == idx || !matches!(row.get(a), Some(Node::Char(c)) if c.is_alphabetic()) {
+            return None;
+        }
+        let word: String = row[a..idx].iter().map(|n| if let Node::Char(c) = n { *c } else { ' ' }).collect();
+        let mut k = a;
+        while k > 0 && matches!(row.get(k - 1), Some(Node::Char(' '))) {
+            k -= 1;
+        }
+        let after_number = k > 0 && matches!(row.get(k - 1), Some(Node::Char(c)) if c.is_ascii_digit() || *c == '.');
+        Some((word, after_number))
+    }
+
+    /// Replace the name before the caret (see [`Self::word_at_caret`]) by `name`.
+    pub fn complete_word(&mut self, name: &str) {
+        let Some((word, _)) = self.word_at_caret() else { return };
+        let idx = self.cursor.idx;
+        let start = idx - word.chars().count();
+        let row = self.current_mut();
+        row.splice(start..idx, name.chars().map(Node::Char));
+        self.cursor.idx = start + name.chars().count();
+        self.auto_assign = false;
     }
 
     /// Nothing typed yet.
@@ -574,6 +827,10 @@ impl Editor {
     // ── Deleting ─────────────────────────────────────────────────────
 
     pub fn backspace(&mut self) {
+        if self.delete_selection().is_some() {
+            return;
+        }
+        self.anchor = None;
         let idx = self.cursor.idx;
         if std::mem::take(&mut self.auto_assign) && self.cursor.path.is_empty() && idx >= 2 {
             // Backspace right after an automatic ":=" removes all of it
@@ -611,6 +868,10 @@ impl Editor {
     }
 
     pub fn delete(&mut self) {
+        if self.delete_selection().is_some() {
+            return;
+        }
+        self.anchor = None;
         let idx = self.cursor.idx;
         let Some(n) = self.current().get(idx) else { return };
         match n {
@@ -1133,6 +1394,122 @@ mod tests {
         assert_eq!(e.source(), "2+*3");
     }
 
+    fn sel_text(e: &Editor) -> String {
+        e.selected_text().unwrap_or_default().replace(' ', "")
+    }
+
+    #[test]
+    fn selection_takes_whole_structures() {
+        // a+b/c|  then Shift+Left x2: from outside into the fraction → whole fraction
+        let mut e = Editor::new(0, "");
+        e.type_str("a+b/c");
+        e.exit_right();
+        e.begin_select();
+        e.left();
+        e.left();
+        assert_eq!(sel_text(&e), "b/c", "leaving into a fraction selects all of it");
+        for _ in 0..4 {
+            e.left();
+        }
+        assert_eq!(sel_text(&e), "+b/c");
+        // inside one slot: only that part
+        let mut e = Editor::new(0, "x/(a+bc)");
+        e.home();
+        e.right();
+        e.vertical(true); // denominator, start
+        e.begin_select();
+        e.right();
+        e.right();
+        assert_eq!(sel_text(&e), "a+");
+        // grow: the structure, then everything
+        e.select_grow();
+        assert_eq!(sel_text(&e), "x/(a+bc)");
+        e.type_str("q");
+        assert_eq!(e.source(), "q");
+    }
+
+    #[test]
+    fn subscript_names_and_words() {
+        let mut e = Editor::new(0, "2*b_top");
+        // select "top" only
+        e.anchor = Some(Cursor { path: vec![], idx: 4 });
+        assert_eq!(sel_text(&e), "top");
+        // from inside "b" across the "_": the whole name
+        e.anchor = Some(Cursor { path: vec![], idx: 3 });
+        e.cursor.idx = 5;
+        assert_eq!(sel_text(&e), "b_top");
+        e.set_cursor(Cursor { path: vec![], idx: 1 });
+        e.select_word();
+        assert_eq!(sel_text(&e), "2");
+        e.select_all();
+        assert_eq!(sel_text(&e), "2*b_top");
+        // an exponent alone takes its base
+        let mut e = Editor::new(0, "2*h^3");
+        e.begin_select();
+        e.left();
+        assert_eq!(sel_text(&e), "h^3");
+    }
+
+    #[test]
+    fn typing_over_and_wrapping() {
+        let mut e = Editor::new(0, "a+b");
+        e.select_all();
+        e.type_char('/');
+        e.type_str("2");
+        assert_eq!(e.source(), "(a+b)/2");
+        let mut e = Editor::new(0, "a+b");
+        e.select_all();
+        e.type_char('^');
+        e.type_str("2");
+        assert_eq!(e.source(), "(a+b)^2");
+        let mut e = Editor::new(0, "x+1");
+        e.select_all();
+        e.type_char('√');
+        assert_eq!(e.source(), "sqrt(x+1)");
+        let mut e = Editor::new(0, "x+1");
+        e.select_all();
+        e.type_char('(');
+        assert_eq!(e.source(), "(x+1)");
+        // delete, collapse
+        let mut e = Editor::new(0, "abc");
+        e.home();
+        e.begin_select();
+        e.right();
+        e.backspace();
+        assert_eq!(e.source(), "bc");
+        assert!(e.selection().is_none());
+    }
+
+    #[test]
+    fn copy_and_paste_pieces() {
+        let mut e = Editor::new(0, "F*L/4");
+        e.select_all();
+        let piece = e.selected_text().unwrap();
+        let mut f = Editor::new(1, "M:=2*");
+        f.paste_text(&piece);
+        assert_eq!(f.source().replace(' ', ""), "M:=2*(F*L)/4");
+        assert!(matches!(f.row.last(), Some(Node::Frac(..))), "the fraction stays a fraction");
+        // a selection is replaced by the paste
+        let mut g = Editor::new(2, "x+y");
+        g.anchor = Some(Cursor { path: vec![], idx: 2 });
+        g.paste_text("z^2");
+        assert_eq!(g.source(), "x+z^2");
+    }
+
+    #[test]
+    fn name_at_caret_and_completion() {
+        let mut e = Editor::new(0, "");
+        e.type_str("A*B_to");
+        assert_eq!(e.word_at_caret(), Some(("B_to".to_string(), false)));
+        e.complete_word("B_top");
+        assert_eq!(e.source().replace(' ', ""), "A*B_top");
+        let mut e = Editor::new(0, "");
+        e.type_str("12 k");
+        assert_eq!(e.word_at_caret(), Some(("k".to_string(), true)), "after a number: a unit");
+        e.type_str("+3");
+        assert_eq!(e.word_at_caret(), None);
+    }
+
     #[test]
     fn equals_defines_new_names() {
         let ctx = |script: &str| {
@@ -1153,7 +1530,9 @@ mod tests {
         assert_eq!(with("x := 2", "x=").source().replace(' ', ""), "x=");
         assert_eq!(with("f(t) := t", "f(3)=").source().replace(' ', ""), "f(3)=");
         assert_eq!(with("", "2+3=").source().replace(' ', ""), "2+3=");
-        assert_eq!(with("", "m=").source().replace(' ', ""), "m=", "units are known");
+        // a unit name starting a region is a new variable (A the area, not the ampere)
+        assert_eq!(with("", "A=5").source().replace(' ', ""), "A:=5");
+        assert_eq!(with("A := 1 m^2", "A=").source().replace(' ', ""), "A=");
         // "=" twice: a plain "="
         let e = with("", "y==");
         assert_eq!(e.source().replace(' ', ""), "y=");

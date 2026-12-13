@@ -19,17 +19,12 @@ const LINE_ABOVE: f32 = 6.0;
 const TWISTIE_ROOM: f32 = 28.0;
 
 /// One colour per section, in turn.
-const PALETTE: [Color32; 6] = [
-    Color32::from_rgb(52, 120, 230),
-    Color32::from_rgb(220, 120, 30),
-    Color32::from_rgb(40, 160, 90),
-    Color32::from_rgb(180, 70, 190),
-    Color32::from_rgb(210, 60, 70),
-    Color32::from_rgb(30, 160, 170),
-];
+fn palette_color(k: usize) -> Color32 {
+    crate::palette::series(k)
+}
 
 pub(crate) fn color(i: usize) -> Color32 {
-    PALETTE[i % PALETTE.len()]
+    palette_color(i)
 }
 
 #[derive(Clone, Copy)]

@@ -1,6 +1,8 @@
 [package]
 name = "engine"
 version.workspace = true
+license.workspace = true
+repository.workspace = true
 edition.workspace = true
 description = "vNomen calculation engine (no GUI dependencies)"
 

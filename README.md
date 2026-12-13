@@ -110,6 +110,13 @@ On Fedora, install the build tools first:
 
 Worksheets are saved as `.vnomen` files (JSON), which are easy to diff, script and generate.
 
+## Licence
+
+vNomen is open source under the [MIT licence](LICENSE). It is built on open-source fonts and
+libraries, each under its own licence: Help → **About** in the app lists them with links, and
+[THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) holds every licence text. After changing
+dependencies, run `python tools/third_party.py` to update both.
+
 ## Why "vNomen"?
 
 **nomen** */ˈnoʊ.mən/* (*noun*, Latin, literally "a name"). It is the label that turns a lonely

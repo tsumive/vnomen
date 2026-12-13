@@ -22,6 +22,19 @@ Each line of the plot's list is one **trace**:
 Point lists are how the examples draw sections, bars and elevations to scale, and the P–M
 interaction diagram of the column example. Lists of 30 points or fewer also get a dot at each point.
 
+## Dots and scatter plots
+
+Each trace is drawn as a line, as dots, or as both. Select the plot, then on the **Plot** tab:
+
+- **Lines**, **Dots (scatter)** or **Lines and dots** set every trace at once;
+- **Each trace ▾** sets one trace, for example measured points as dots with a fitted line through them.
+
+```
+P := [1, 2; 2, 3.5; 3, 3.1; 4, 5.2; 5, 4.8]       plot: P (as dots) and 0.7*x + 1 (as a line)
+```
+
+The style is saved with the worksheet, and the legend shows a dot for a scatter trace.
+
 ## Working with a plot
 
 | Do | Result |

@@ -6,7 +6,6 @@
 use crate::VnomenApp;
 use crate::editor::{self, Cursor, Editor};
 use crate::math_render::{BASE_SIZE, CaretSpot, MathBox, MathLayout, ResultView};
-use crate::ribbon::ACCENT;
 use crate::sections::SectionView;
 use eframe::emath::TSTransform;
 use eframe::egui::{
@@ -410,7 +409,12 @@ impl VnomenApp {
                         });
                     let b = match fsa {
                         Some(b) => b,
-                        None => layout.region(&row, shown, BASE_SIZE * z, &mut keys),
+                        None => {
+                            layout.pending.set(editing_math);
+                            let b = layout.region(&row, shown, BASE_SIZE * z, &mut keys);
+                            layout.pending.set(false);
+                            b
+                        }
                     };
                     let ok = editing_math || engine::parses(source);
                     (b, if ok { text_color } else { err_color })
@@ -428,7 +432,7 @@ impl VnomenApp {
                 (error_msg, err_color),
                 (warning_msg, warn_color),
                 (assign_note.then(|| "“=” was typed as “:=” (define) — press = again for a plain “=”".to_string()), weak),
-                ((self.enter_ready == Some(id)).then(|| "Press Enter again to add a new region below".to_string()), ACCENT),
+                ((self.enter_ready == Some(id)).then(|| "Press Enter again to add a new region below".to_string()), crate::palette::accent()),
             ] {
                 if let Some(m) = msg {
                     let g = painter.layout_no_wrap(m, FontId::proportional(12.0 * z), color);
@@ -441,17 +445,17 @@ impl VnomenApp {
 
             let resp = ui.interact(rect, self.wid("vnomen-hit", id), Sense::click_and_drag());
             if editing_math {
-                painter.rect_stroke(rect.expand(1.0), 3, Stroke::new(1.5, ACCENT), StrokeKind::Outside);
+                painter.rect_stroke(rect.expand(1.0), 3, Stroke::new(1.5, crate::palette::accent()), StrokeKind::Outside);
             } else if self.is_selected(id) {
-                painter.rect_stroke(rect, 2, Stroke::new(1.2, ACCENT), StrokeKind::Inside);
+                painter.rect_stroke(rect, 2, Stroke::new(1.2, crate::palette::accent()), StrokeKind::Inside);
                 if self.group.contains(&id) {
-                    painter.rect_filled(rect, 2, ACCENT.gamma_multiply(0.07));
+                    painter.rect_filled(rect, 2, crate::palette::accent().gamma_multiply(0.07));
                 }
             } else if resp.hovered() {
                 painter.rect_stroke(rect, 2, Stroke::new(1.0, weak.gamma_multiply(0.5)), StrokeKind::Inside);
             }
             if found.contains(&id) {
-                painter.rect_stroke(rect.expand(2.0), 3, Stroke::new(2.0, crate::search::MATCH), StrokeKind::Outside);
+                painter.rect_stroke(rect.expand(2.0), 3, Stroke::new(2.0, crate::palette::search_match()), StrokeKind::Outside);
             }
             if let Some((fid, t0)) = self.flash
                 && fid == id
@@ -479,6 +483,11 @@ impl VnomenApp {
                 let pts = [g.left_top(), g.right_top(), g.right_bottom(), g.left_bottom(), g.left_top()];
                 painter.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0, weak.gamma_multiply(0.8)), 5.0, 4.0));
             }
+            if let Some(sel) = self.editor.as_ref().filter(|e| e.region == id).and_then(|e| e.selection()) {
+                for r in selection_rects(&mbox.caret_spots(&keys), &sel) {
+                    painter.rect_filled(r.translate(base.to_vec2()), 2, ui.visuals().selection.bg_fill.gamma_multiply(0.55));
+                }
+            }
             // a section left out of the calculation: faded
             mbox.paint(&painter, base, if excluded { color.gamma_multiply(0.45) } else { color });
             for (y, g, color) in notes {
@@ -503,11 +512,13 @@ impl VnomenApp {
             {
                 let p = base + spot.at;
                 self.caret_page = Some(((p - origin) / z).to_pos2());
+                // the suggestion list goes under the whole region (its error line too)
+                self.caret_screen = Some(pos2(p.x, rect.max.y.max(p.y + spot.descent)));
                 let alpha = self.caret_alpha(ui.ctx(), id, &ed.cursor.clone(), ed.row.len());
                 if alpha > 0.0 {
                     painter.line_segment(
                         [pos2(p.x, p.y - spot.ascent), pos2(p.x, p.y + spot.descent)],
-                        Stroke::new(1.6, ACCENT.gamma_multiply(alpha)),
+                        Stroke::new(1.6, crate::palette::accent().gamma_multiply(alpha)),
                     );
                 }
             }
@@ -518,15 +529,32 @@ impl VnomenApp {
             } else if resp.hovered() {
                 ui.ctx().set_cursor_icon(CursorIcon::Text);
             }
-            if resp.drag_started() {
-                self.begin_move(id);
-            }
-            if resp.dragged() {
-                self.move_by(resp.drag_delta() / z);
-            }
-            if resp.drag_stopped() {
-                let alt = ui.input(|i| i.modifiers.alt);
-                self.end_move(alt);
+            if editing_math {
+                // a drag inside the region being typed selects part of the formula
+                if resp.drag_started()
+                    && let Some(p) = ui.input(|i| i.pointer.press_origin())
+                    && let (Some(ed), Some(c)) = (self.editor.as_mut(), nearest_caret(&spots, p - base))
+                {
+                    ed.set_cursor(c);
+                    ed.begin_select();
+                }
+                if resp.dragged()
+                    && let Some(p) = resp.interact_pointer_pos()
+                    && let (Some(ed), Some(c)) = (self.editor.as_mut(), nearest_caret(&spots, p - base))
+                {
+                    ed.extend_to(c);
+                }
+            } else {
+                if resp.drag_started() {
+                    self.begin_move(id);
+                }
+                if resp.dragged() {
+                    self.move_by(resp.drag_delta() / z);
+                }
+                if resp.drag_stopped() {
+                    let alt = ui.input(|i| i.modifiers.alt);
+                    self.end_move(alt);
+                }
             }
             // right-click: Formula – Substitution – Answer on or off (calculations), clipboard
             let calculation = result.as_ref().is_some_and(|r| matches!(r.kind, ResultKind::Define | ResultKind::Eval));
@@ -554,11 +582,19 @@ impl VnomenApp {
             if resp.clicked() {
                 let hit = resp.interact_pointer_pos().and_then(|p| nearest_caret(&spots, p - base));
                 if editing_math {
+                    let shift = ui.input(|i| i.modifiers.shift);
                     if let (Some(ed), Some(c)) = (self.editor.as_mut(), hit) {
-                        ed.set_cursor(c);
+                        if shift { ed.extend_to(c) } else { ed.set_cursor(c) }
                     }
                 } else {
                     self.start_editing(ui.ctx(), id, hit);
+                }
+            }
+            if editing_math && let Some(ed) = self.editor.as_mut() {
+                if resp.triple_clicked() {
+                    ed.select_all();
+                } else if resp.double_clicked() {
+                    ed.select_word();
                 }
             }
             rects.insert(id, to_page(rect));
@@ -757,7 +793,7 @@ impl VnomenApp {
         // draw: window = solid blue, crossing = dashed green (as in CAD programs)
         let screen = Rect::from_two_pos(origin + start.to_vec2() * z, origin + end.to_vec2() * z);
         let painter = ui.painter();
-        let color = if crossing { Color32::from_rgb(40, 160, 70) } else { Color32::from_rgb(40, 110, 220) };
+        let color = if crossing { crate::palette::tone(crate::palette::Hue::Turquoise, 600, 400) } else { crate::palette::accent() };
         painter.rect_filled(screen, 0, color.gamma_multiply(0.10));
         if crossing {
             let c = screen;
@@ -1089,6 +1125,7 @@ impl VnomenApp {
         if self.editor.is_none() || ctx.memory(|m| m.focused().is_some()) {
             return;
         }
+        self.completion_keys(ctx);
         // copied regions pasted into a new, empty region replace it (see clipboard.rs)
         let fresh = self.editor.as_ref().is_some_and(|ed| ed.source().trim().is_empty());
         let events = ctx.input_mut(|i| {
@@ -1097,6 +1134,7 @@ impl VnomenApp {
                 let take = match e {
                     Event::Paste(t) if fresh && crate::clipboard::holds_regions(t) => false,
                     Event::Text(_) | Event::Paste(_) | Event::Copy | Event::Cut => true,
+                    Event::Key { key: Key::A, pressed: true, modifiers, .. } if modifiers.command && !modifiers.alt => true,
                     Event::Key { key, pressed: true, modifiers, .. } => {
                         !modifiers.command
                             && !modifiers.alt
@@ -1152,23 +1190,68 @@ impl VnomenApp {
                         converted = true;
                         break;
                     }
-                    ed.type_str(&t);
-                    changed = true;
+                    if ed.selection().is_some() {
+                        // typing over a selection is its own undo step
+                        self.edit_checkpoint();
+                        let Some(ed) = self.editor.as_mut() else { break };
+                        ed.type_str(&t);
+                        self.sync_editor();
+                        self.edit_checkpoint();
+                    } else {
+                        ed.type_str(&t);
+                        changed = true;
+                    }
                 }
                 Event::Paste(t) => {
-                    ed.type_str(&t.replace(['\n', '\r'], ""));
-                    changed = true;
+                    self.edit_checkpoint();
+                    let Some(ed) = self.editor.as_mut() else { break };
+                    ed.paste_text(&t);
+                    self.sync_editor();
+                    self.edit_checkpoint();
                 }
-                Event::Copy => ctx.copy_text(ed.source()),
+                Event::Copy => {
+                    let piece = ed.selected_text();
+                    ctx.copy_text(piece.clone().unwrap_or_else(|| ed.source()));
+                    if piece.is_some() {
+                        self.status = "Copied the selection".into();
+                    }
+                }
                 Event::Cut => {
-                    ctx.copy_text(ed.source());
-                    *ed = Editor::new(ed.region, "");
-                    changed = true;
+                    self.edit_checkpoint();
+                    let Some(ed) = self.editor.as_mut() else { break };
+                    match ed.selected_text() {
+                        Some(piece) => {
+                            ctx.copy_text(piece);
+                            ed.delete_selection();
+                        }
+                        None => {
+                            ctx.copy_text(ed.source());
+                            let region = ed.region;
+                            let context = ed.context.take();
+                            *ed = Editor::new(region, "");
+                            ed.context = context;
+                        }
+                    }
+                    self.sync_editor();
+                    self.edit_checkpoint();
                 }
-                Event::Key { key, .. } => match key {
+                Event::Key { key: Key::A, modifiers, .. } if modifiers.command => ed.select_all(),
+                Event::Key { key, modifiers, .. } => match key {
                     // any key but Backspace ends the chance to undo an automatic ":=" with "="
                     _ if { if key != Key::Backspace { ed.auto_assign = false; } false } => {}
+                    Key::ArrowUp | Key::ArrowDown if modifiers.shift => ed.select_grow(),
+                    Key::ArrowLeft | Key::ArrowRight if modifiers.shift => {
+                        ed.begin_select();
+                        if key == Key::ArrowLeft { ed.left() } else { ed.right() }
+                    }
+                    Key::Home | Key::End if modifiers.shift => {
+                        ed.begin_select();
+                        if key == Key::Home { ed.home() } else { ed.end() }
+                    }
+                    // an arrow with a selection: the caret goes to that end of it
+                    Key::ArrowLeft | Key::ArrowRight if ed.collapse(key == Key::ArrowRight) => {}
                     Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown => {
+                        ed.anchor = None;
                         let before = ed.cursor.clone();
                         match key {
                             Key::ArrowLeft => ed.left(),
@@ -1182,8 +1265,21 @@ impl VnomenApp {
                             break;
                         }
                     }
-                    Key::Home => ed.home(),
-                    Key::End => ed.end(),
+                    Key::Home => {
+                        ed.anchor = None;
+                        ed.home()
+                    }
+                    Key::End => {
+                        ed.anchor = None;
+                        ed.end()
+                    }
+                    Key::Backspace | Key::Delete if ed.selection().is_some() => {
+                        self.edit_checkpoint();
+                        let Some(ed) = self.editor.as_mut() else { break };
+                        ed.delete_selection();
+                        self.sync_editor();
+                        self.edit_checkpoint();
+                    }
                     Key::Backspace => {
                         ed.backspace();
                         changed = true;
@@ -1194,6 +1290,8 @@ impl VnomenApp {
                     }
                     Key::Enter if ed.source().trim().is_empty() => blank_enters += 1,
                     Key::Enter => finish = Some(true),
+                    // Esc with a selection only drops the selection
+                    Key::Escape if ed.selection().is_some() => ed.anchor = None,
                     Key::Escape => finish = Some(false),
                     _ => {}
                 },
@@ -1282,6 +1380,17 @@ impl VnomenApp {
         let mut ed = Editor::new(id, source);
         ed.context = Some(std::rc::Rc::new(self.ws.names_before(id)));
         ed
+    }
+
+    /// Cut, paste or typing over a selection: what was typed before it becomes
+    /// an undo step of its own, and so does the change itself.
+    pub(crate) fn edit_checkpoint(&mut self) {
+        if let Some(before) = self.edit_snapshot.take() {
+            if before.regions != self.ws.regions {
+                self.push_undo(before);
+            }
+            self.edit_snapshot = Some(self.ws.clone());
+        }
     }
 
     /// Leave editing mode; the whole edit becomes one undo step.
@@ -1408,6 +1517,27 @@ impl VnomenApp {
 }
 
 /// Caret position closest to point `p` (relative to the box baseline origin).
+/// Where to shade a selection: one box from its start to its end, as tall as
+/// everything in between (a fraction inside makes it taller).
+fn selection_rects(spots: &[CaretSpot], sel: &crate::editor::Selection) -> Vec<Rect> {
+    let depth = sel.path.len();
+    let inside = |s: &&CaretSpot| {
+        s.cursor.path.len() >= depth
+            && s.cursor.path[..depth] == sel.path[..]
+            && match s.cursor.path.get(depth) {
+                None => (sel.start..=sel.end).contains(&s.cursor.idx),
+                Some(&(n, _)) => (sel.start..sel.end).contains(&n),
+            }
+    };
+    let at = |idx: usize| spots.iter().find(|s| s.cursor.path == sel.path && s.cursor.idx == idx).map(|s| s.at.x);
+    let (Some(x0), Some(x1)) = (at(sel.start), at(sel.end)) else { return Vec::new() };
+    let (top, bottom) = spots.iter().filter(inside).fold((f32::MAX, f32::MIN), |(t, b), s| (t.min(s.at.y - s.ascent), b.max(s.at.y + s.descent)));
+    if top > bottom {
+        return Vec::new();
+    }
+    vec![Rect::from_min_max(pos2(x0.min(x1), top), pos2(x0.max(x1), bottom))]
+}
+
 fn nearest_caret(spots: &[CaretSpot], p: Vec2) -> Option<Cursor> {
     let score = |s: &CaretSpot| {
         let (top, bottom) = (s.at.y - s.ascent, s.at.y + s.descent);

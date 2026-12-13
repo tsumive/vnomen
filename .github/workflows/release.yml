@@ -26,7 +26,7 @@ jobs:
           $v = (cargo pkgid -p app).Split('#')[-1].Split('@')[-1]
           $dir = "vnomen-$v-windows-x64"
           New-Item -ItemType Directory $dir | Out-Null
-          Copy-Item target/release/vnomen.exe, target/release/vnomen-cli.exe, README.md $dir
+          Copy-Item target/release/vnomen.exe, target/release/vnomen-cli.exe, README.md, LICENSE, THIRD-PARTY-LICENSES.txt $dir
           Copy-Item -Recurse examples $dir
           Compress-Archive $dir "$dir.zip"
           "ASSET=$dir.zip" | Out-File -Append $env:GITHUB_ENV
@@ -64,7 +64,7 @@ jobs:
           v=$(cargo pkgid -p app | sed 's/.*[#@]//')
           dir="vnomen-$v-linux-x86_64"
           mkdir "$dir"
-          cp target/release/vnomen target/release/vnomen-cli README.md "$dir/"
+          cp target/release/vnomen target/release/vnomen-cli README.md LICENSE THIRD-PARTY-LICENSES.txt "$dir/"
           cp packaging/linux/vnomen.desktop packaging/linux/install.sh "$dir/"
           cp assets/icon_256.png "$dir/vnomen.png"
           cp -r examples "$dir/"

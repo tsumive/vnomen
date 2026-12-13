@@ -31,6 +31,38 @@ pub struct PlotSpec {
     pub grid: bool,
     #[serde(default = "yes")]
     pub legend: bool,
+    /// How each trace is drawn, by position in `traces`; missing entries are
+    /// [`TraceStyle::Auto`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub styles: Vec<TraceStyle>,
+}
+
+/// How a trace is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TraceStyle {
+    /// A line; point data with at most [`MARKER_LIMIT`] points also gets dots.
+    #[default]
+    Auto,
+    /// A line only.
+    Line,
+    /// Dots only: a scatter plot.
+    Dots,
+    /// A line with a dot at every point.
+    Both,
+}
+
+impl TraceStyle {
+    pub const ALL: [TraceStyle; 4] = [TraceStyle::Auto, TraceStyle::Line, TraceStyle::Dots, TraceStyle::Both];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TraceStyle::Auto => "Automatic",
+            TraceStyle::Line => "Line",
+            TraceStyle::Dots => "Dots (scatter)",
+            TraceStyle::Both => "Line and dots",
+        }
+    }
 }
 
 fn default_width() -> f32 {
@@ -57,11 +89,33 @@ impl Default for PlotSpec {
             height: default_height(),
             grid: true,
             legend: true,
+            styles: Vec::new(),
         }
     }
 }
 
 impl PlotSpec {
+    /// The style of trace `k`.
+    pub fn style(&self, k: usize) -> TraceStyle {
+        self.styles.get(k).copied().unwrap_or_default()
+    }
+
+    /// Set the style of trace `k` (`None`: every trace).
+    pub fn set_style(&mut self, k: Option<usize>, style: TraceStyle) {
+        match k {
+            Some(k) => {
+                if self.styles.len() <= k {
+                    self.styles.resize(k + 1, TraceStyle::Auto);
+                }
+                self.styles[k] = style;
+            }
+            None => self.styles = vec![style; self.traces.len()],
+        }
+        while self.styles.last() == Some(&TraceStyle::Auto) {
+            self.styles.pop();
+        }
+    }
+
     pub fn new(traces: &[&str], x_min: f64, x_max: f64) -> Self {
         Self { traces: traces.iter().map(|t| t.to_string()).collect(), x_min, x_max, ..Self::default() }
     }
@@ -103,8 +157,15 @@ pub struct Trace {
     /// Data points (from a matrix, at most `MARKER_LIMIT`): also drawn as markers.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub markers: bool,
+    /// The points are joined by a line (not for a scatter plot).
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub line: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -122,8 +183,22 @@ const MAX_DEPTH: u32 = 5;
 /// Evaluate every trace of `spec` with the definitions in `env`.
 pub fn compute(env: &Env, spec: &PlotSpec) -> PlotData {
     let (x0, x1) = if spec.x_max > spec.x_min { (spec.x_min, spec.x_max) } else { (-10.0, 10.0) };
-    let traces: Vec<Trace> =
-        spec.traces.iter().filter(|t| !t.trim().is_empty()).map(|t| trace(env, t, x0, x1)).collect();
+    let traces: Vec<Trace> = spec
+        .traces
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| !t.trim().is_empty())
+        .map(|(k, t)| {
+            let mut tr = trace(env, t, x0, x1);
+            match spec.style(k) {
+                TraceStyle::Auto => {}
+                TraceStyle::Line => tr.markers = false,
+                TraceStyle::Dots => (tr.markers, tr.line) = (true, false),
+                TraceStyle::Both => tr.markers = true,
+            }
+            tr
+        })
+        .collect();
     let y_range = match (spec.y_min, spec.y_max) {
         (Some(a), Some(b)) if b > a => [a, b],
         (lo, hi) => {
@@ -136,7 +211,7 @@ pub fn compute(env: &Env, spec: &PlotSpec) -> PlotData {
 }
 
 fn error_trace(label: &str, msg: impl Into<String>) -> Trace {
-    Trace { label: label.to_string(), segments: Vec::new(), markers: false, error: Some(msg.into()) }
+    Trace { label: label.to_string(), segments: Vec::new(), markers: false, line: true, error: Some(msg.into()) }
 }
 
 fn trace(env: &Env, src: &str, x0: f64, x1: f64) -> Trace {
@@ -178,7 +253,7 @@ fn trace(env: &Env, src: &str, x0: f64, x1: f64) -> Trace {
     } else {
         None
     };
-    Trace { label: label.to_string(), segments, markers: false, error }
+    Trace { label: label.to_string(), segments, markers: false, line: true, error }
 }
 
 /// Points from a matrix: N×2 rows (x, y), 2×N columns, or a vector of y values at x = 1, 2, ….
@@ -203,7 +278,7 @@ fn data_trace(label: &str, m: &Matrix) -> Trace {
         .collect();
     // a few measured points get a dot each; a computed curve or drawing is just a line
     let markers = segments.iter().map(Vec::len).sum::<usize>() <= MARKER_LIMIT;
-    Trace { label: label.to_string(), segments, markers, error: None }
+    Trace { label: label.to_string(), segments, markers, line: true, error: None }
 }
 
 /// Adaptive sampling: uniform samples, halved where the curve bends; a gap
@@ -402,7 +477,8 @@ pub fn tick_label(v: f64, step: f64) -> String {
 
 /// Colors of successive traces (readable on white and on dark backgrounds).
 pub const COLORS: [(u8, u8, u8); 6] =
-    [(37, 99, 235), (220, 38, 38), (22, 163, 74), (234, 88, 12), (147, 51, 234), (8, 145, 178)];
+    // the app palette's level 600: azure, red, turquoise, mustard, fuchsia, deep azure
+    [(0x32, 0x87, 0xd5), (0xd1, 0x5f, 0x63), (0x00, 0x98, 0x81), (0xa5, 0x7e, 0x00), (0xae, 0x69, 0xbe), (0x18, 0x4c, 0x7c)];
 
 /// The plot as a standalone SVG image.
 pub fn to_svg(spec: &PlotSpec, data: &PlotData) -> String {
@@ -453,10 +529,13 @@ pub fn to_svg_with_id(spec: &PlotSpec, data: &PlotData, id: &str) -> String {
         let (r, g, b) = COLORS[k % COLORS.len()];
         for seg in &t.segments {
             let pts: Vec<String> = seg.iter().map(|p| format!("{:.2},{:.2}", sx(p[0]), sy(p[1]).clamp(-1e4, 1e4))).collect();
-            let _ = writeln!(s, r#"<polyline stroke="rgb({r},{g},{b})" points="{}"/>"#, pts.join(" "));
+            if t.line {
+                let _ = writeln!(s, r#"<polyline stroke="rgb({r},{g},{b})" points="{}"/>"#, pts.join(" "));
+            }
             if t.markers {
                 for p in seg {
-                    let _ = writeln!(s, r#"<circle cx="{:.2}" cy="{:.2}" r="2.5" fill="rgb({r},{g},{b})"/>"#, sx(p[0]), sy(p[1]));
+                    let rad = if t.line { 2.5 } else { 3.0 };
+                    let _ = writeln!(s, r#"<circle cx="{:.2}" cy="{:.2}" r="{rad}" fill="rgb({r},{g},{b})"/>"#, sx(p[0]), sy(p[1]));
                 }
             }
         }
@@ -468,7 +547,11 @@ pub fn to_svg_with_id(spec: &PlotSpec, data: &PlotData, id: &str) -> String {
             let y = mt + 14.0 + 15.0 * k as f64;
             let x = ml + 10.0;
             let label = t.label.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-            let _ = writeln!(s, r#"<line x1="{x}" y1="{0}" x2="{1}" y2="{0}" stroke="rgb({r},{g},{b})" stroke-width="2"/>"#, y - 4.0, x + 16.0);
+            if t.line {
+                let _ = writeln!(s, r#"<line x1="{x}" y1="{0}" x2="{1}" y2="{0}" stroke="rgb({r},{g},{b})" stroke-width="2"/>"#, y - 4.0, x + 16.0);
+            } else {
+                let _ = writeln!(s, r#"<circle cx="{}" cy="{}" r="3" fill="rgb({r},{g},{b})"/>"#, x + 8.0, y - 4.0);
+            }
             let _ = writeln!(s, r##"<text x="{}" y="{y}" fill="#222">{label}</text>"##, x + 21.0);
         }
     }
@@ -521,6 +604,13 @@ mod tests {
         let d = compute(&env("P := [0, 1; 1, 3; 2, 2]"), &PlotSpec::new(&["P", "[4; 5; 6]"], 0.0, 3.0));
         assert_eq!(d.traces[0].segments[0], vec![[0.0, 1.0], [1.0, 3.0], [2.0, 2.0]]);
         assert!(d.traces[0].markers);
+        // a scatter: dots, no line, whatever the number of points
+        let mut spec2 = PlotSpec::new(&["P", "[4; 5; 6]"], 0.0, 3.0);
+        spec2.set_style(Some(0), TraceStyle::Dots);
+        let d2 = compute(&env("P := [0, 1; 1, 3; 2, 2]"), &spec2);
+        assert!(d2.traces[0].markers && !d2.traces[0].line);
+        spec2.set_style(None, TraceStyle::Auto);
+        assert!(spec2.styles.is_empty(), "all automatic: nothing to save");
         assert_eq!(d.traces[1].segments[0][2], [3.0, 6.0]);
         let svg = to_svg(&PlotSpec::default(), &d);
         assert!(svg.starts_with("<svg") && svg.contains("polyline") && svg.trim_end().ends_with("</svg>"));

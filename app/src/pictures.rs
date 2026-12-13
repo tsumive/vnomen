@@ -16,7 +16,6 @@ use engine::{Picture, RegionKind};
 
 use crate::VnomenApp;
 use crate::canvas::{CONTENT_WIDTH, GRID, snap};
-use crate::ribbon::ACCENT;
 
 /// Smallest shown side of a picture, in points.
 const MIN_SIDE: f32 = 20.0;
@@ -206,11 +205,11 @@ impl VnomenApp {
             handles.push(hresp);
         }
         if selected {
-            painter.rect_stroke(outer, 2, Stroke::new(1.5, ACCENT), StrokeKind::Outside);
+            painter.rect_stroke(outer, 2, Stroke::new(1.5, crate::palette::accent()), StrokeKind::Outside);
             for c in corners {
                 let h = Rect::from_center_size(c, vec2(9.0, 9.0));
                 painter.rect_filled(h, 1, Color32::WHITE);
-                painter.rect_stroke(h, 1, Stroke::new(1.5, ACCENT), StrokeKind::Inside);
+                painter.rect_stroke(h, 1, Stroke::new(1.5, crate::palette::accent()), StrokeKind::Inside);
             }
         } else if resp.hovered() || any_handle {
             painter.rect_stroke(outer, 2, Stroke::new(1.0, weak.gamma_multiply(0.6)), StrokeKind::Outside);

@@ -2,6 +2,8 @@
 name = "app"
 description = "vNomen: engineering calculations on a worksheet"
 version.workspace = true
+license.workspace = true
+repository.workspace = true
 edition.workspace = true
 
 [[bin]]
@@ -11,7 +13,7 @@ path = "src/main.rs"
 [dependencies]
 engine.workspace = true
 eframe = "0.37"
-egui_extras = { version = "0.37", features = ["svg"] }
+egui_extras = { version = "0.37", features = ["svg", "image"] }
 serde.workspace = true
 serde_json.workspace = true
 # installed-font list and loading (already used by eframe's system font provider)

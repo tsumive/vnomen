@@ -8,7 +8,6 @@ use eframe::egui::{
     vec2,
 };
 
-pub const ACCENT: Color32 = Color32::from_rgb(0x1f, 0x6f, 0xc5);
 const RIBBON_HEIGHT: f32 = 66.0;
 const BIG_H: f32 = 66.0;
 const SMALL_H: f32 = 21.0;
@@ -99,6 +98,10 @@ pub enum Action {
     Insert { text: String, cursor_back: usize },
     /// Insert a unit name; `*` is added when it follows a name or bracket.
     InsertUnit(String),
+    /// The Variables & units window.
+    NamesWindow,
+    /// Help → About.
+    About,
     /// Insert an empty matrix at the cursor (Ctrl+M: 2×2).
     InsertMatrix { rows: usize, cols: usize },
     /// Add or delete the row (or column) at the cursor in the matrix being edited.
@@ -113,6 +116,8 @@ pub enum Action {
     PlotReset,
     /// Show/hide the grid (`grid`) or the legend.
     PlotToggle { grid: bool },
+    /// Draw trace `k` of the selected plot (`None`: every trace) in this style.
+    PlotStyle(Option<usize>, engine::TraceStyle),
     /// Page (canvas) zoom: ±10 %, 100 %, or a value from the slider.
     ZoomIn,
     ZoomOut,
@@ -139,6 +144,8 @@ pub struct RibbonContext {
     pub backstage_open: bool,
     pub help_open: bool,
     pub plot_selected: bool,
+    /// The selected plot's traces and how each is drawn.
+    pub plot_traces: Vec<(String, engine::TraceStyle)>,
     /// Interface size chosen on the View tab (1.0 = as Windows).
     pub ui_scale: f32,
     /// Windows display scale (1.5 = 150 %).
@@ -177,7 +184,7 @@ impl Ribbon {
         // ── Tab strip ───────────────────────────────────────────────
         ui.horizontal(|ui| {
             let file = egui::Button::new(RichText::new("  File  ").color(Color32::WHITE).strong())
-                .fill(ACCENT)
+                .fill(crate::palette::accent())
                 .corner_radius(3);
             if ui.add(file).on_hover_text("New, export, about").clicked() {
                 action = Some(Action::ToggleBackstage);
@@ -299,13 +306,13 @@ fn format_toggle(ui: &mut Ui, label: Option<RichText>, icon: Option<ImageSource<
     let resp = resp.on_hover_text(tip);
     if ui.is_rect_visible(rect) {
         if on {
-            ui.painter().rect(rect.shrink(0.5), 3, ACCENT.gamma_multiply(0.18), Stroke::new(1.0, ACCENT.gamma_multiply(0.7)), StrokeKind::Inside);
+            ui.painter().rect(rect.shrink(0.5), 3, crate::palette::accent().gamma_multiply(0.18), Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.7)), StrokeKind::Inside);
         } else if enabled {
             paint_hover(ui, rect, &resp);
         }
         let color = button_colors(ui, enabled);
         if let Some(icon) = icon {
-            egui::Image::new(icon).tint(color).paint_at(ui, Rect::from_center_size(rect.center(), Vec2::splat(16.0)));
+            icons::paint(ui, icon, Rect::from_center_size(rect.center(), Vec2::splat(16.0)), color, enabled);
         }
         if let Some(text) = label {
             let galley = egui::WidgetText::from(text.color(color)).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body);
@@ -389,8 +396,8 @@ fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCo
                     }
                 }
                 ui.add_space(4.0);
-                let img = egui::Image::new(icons::LINE_SPACING).tint(button_colors(ui, enabled)).fit_to_exact_size(Vec2::splat(16.0));
-                ui.add(img);
+                let (r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                icons::paint(ui, icons::LINE_SPACING, r, button_colors(ui, enabled), enabled);
                 let sp = st.paragraph.spacing;
                 egui::ComboBox::from_id_salt("vnomen-line-spacing")
                     .selected_text(format!("{sp}"))
@@ -548,6 +555,11 @@ fn units_tab(ui: &mut Ui) -> Option<Action> {
     unit_grid(ui, "Pressure & stress", &[&["Pa", "kPa", "MPa"], &["GPa", "bar", "atm"], &["N/mm^2", "psi", "ksi"]], 52.0);
     unit_grid(ui, "US loads", &[&["plf", "klf", "psf"], &["ksf", "pcf", "kip*ft"], &["lb", "ton", "mph"]], 44.0);
     unit_grid(ui, "Energy & other", &[&["J", "kJ", "kWh"], &["W", "kW", "hp"], &["deg", "rad", "K"]], 40.0);
+    group(ui, "Names", |ui| {
+        if big_button(ui, icons::NAMES, "Variables\n& units", true, "The variables defined so far, and every unit vNomen knows (F3)") {
+            a = Some(Action::NamesWindow);
+        }
+    });
     group(ui, "Convert", |ui| {
         if big_button(ui, icons::UNITS_TABLE, "Conversion
 table", true, "Metric ↔ US customary table and a quick converter") {
@@ -596,7 +608,7 @@ fn matrix_size_picker(ui: &mut Ui) -> Option<(usize, usize)> {
             let min = rect.min + vec2(c as f32 * cell, r as f32 * cell);
             let box_rect = egui::Rect::from_min_size(min, vec2(cell, cell)).shrink(2.0);
             let lit = hover.is_some_and(|(hr, hc)| r < hr && c < hc);
-            let fill = if lit { ACCENT.gamma_multiply(0.45) } else { Color32::TRANSPARENT };
+            let fill = if lit { crate::palette::accent().gamma_multiply(0.45) } else { Color32::TRANSPARENT };
             painter.rect(box_rect, 1, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
         }
     }
@@ -720,6 +732,38 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             if small_button(ui, icons::TEXT, "Legend", on, "Show or hide the legend") {
                 a = Some(Action::PlotToggle { grid: false });
             }
+        });
+    });
+    group(ui, "Style", |ui| {
+        use engine::TraceStyle;
+        ui.vertical(|ui| {
+            if small_button(ui, icons::PLOT, "Lines", on, "Draw every trace as a line") {
+                a = Some(Action::PlotStyle(None, TraceStyle::Line));
+            }
+            if small_button(ui, icons::GRID, "Dots (scatter)", on, "Draw every trace as dots, without lines: a scatter plot of point data") {
+                a = Some(Action::PlotStyle(None, TraceStyle::Dots));
+            }
+            if small_button(ui, icons::NATURAL, "Lines and dots", on, "Draw every trace as a line with a dot at each point") {
+                a = Some(Action::PlotStyle(None, TraceStyle::Both));
+            }
+        });
+        ui.vertical(|ui| {
+            ui.add_enabled_ui(on && !c.plot_traces.is_empty(), |ui| {
+                ui.menu_button(RichText::new("Each trace ▾"), |ui| {
+                    for (k, (label, style)) in c.plot_traces.iter().enumerate() {
+                        ui.menu_button(format!("{label}  —  {}", style.label()), |ui| {
+                            for s in TraceStyle::ALL {
+                                if ui.radio(*style == s, s.label()).clicked() {
+                                    a = Some(Action::PlotStyle(Some(k), s));
+                                    ui.close();
+                                }
+                            }
+                        });
+                    }
+                })
+                .response
+                .on_hover_text("Choose how each trace is drawn: a line, dots or both");
+            });
         });
     });
     group(ui, "Mouse", |ui| {
@@ -942,7 +986,7 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         if toggle_button(ui, icons::PAGES, "Page view", c.page_view, "Show the worksheet as sheets of paper; regions are kept inside the margins") {
             a = Some(Action::TogglePageView);
         }
-        if big_button(ui, icons::PAGES, "Page setup", true, "Paper size, orientation and margins") {
+        if big_button(ui, icons::PAGE_SETUP, "Page setup", true, "Paper size, orientation and margins") {
             a = Some(Action::PageSetup);
         }
     });
@@ -961,11 +1005,14 @@ fn help_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             a = Some(Action::OpenGuide(None));
         }
         let label = if c.help_open { "Hide syntax" } else { "Syntax" };
-        if big_button(ui, icons::HELP, label, true, "The syntax and function reference beside the page (Shift+F1)") {
+        if big_button(ui, icons::HELP, label, true, "The syntax and function reference beside the page (Shift+F1). Variables & units: F3") {
             a = Some(Action::ToggleHelp);
         }
         if big_button(ui, icons::CLI, "CLI / AI", true, "How scripts and AI assistants use vNomen through vnomen-cli and MCP (user guide)") {
             a = Some(Action::OpenGuide(Some("agents")));
+        }
+        if big_button(ui, icons::ABOUT, "About", true, "What vNomen is, its licence (MIT) and the open-source work inside it") {
+            a = Some(Action::About);
         }
     });
     a
@@ -1022,7 +1069,7 @@ fn big_button(ui: &mut Ui, icon: ImageSource<'static>, label: &str, enabled: boo
         }
         let color = button_colors(ui, enabled);
         let icon_rect = Rect::from_center_size(pos2(rect.center().x, rect.top() + 22.0), Vec2::splat(30.0));
-        egui::Image::new(icon).tint(color).paint_at(ui, icon_rect);
+        icons::paint(ui, icon, icon_rect, color, enabled);
         let text_pos = Pos2::new(rect.center().x - galley.size().x / 2.0, rect.bottom() - galley.size().y - 5.0);
         ui.painter().galley(text_pos, galley, color);
     }
@@ -1035,7 +1082,7 @@ fn toggle_button(ui: &mut Ui, icon: ImageSource<'static>, label: &str, on: bool,
     let clicked = big_button(ui, icon, label, true, tip);
     if on {
         let rect = Rect::from_min_size(at, vec2(ui.min_rect().max.x - at.x, BIG_H));
-        ui.painter().rect(rect.shrink(1.0), 4, ACCENT.gamma_multiply(0.16), Stroke::new(1.0, ACCENT.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+        ui.painter().rect(rect.shrink(1.0), 4, crate::palette::accent().gamma_multiply(0.16), Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.6)), egui::StrokeKind::Inside);
     }
     clicked
 }
@@ -1047,12 +1094,12 @@ fn tri_button(ui: &mut Ui, icon: ImageSource<'static>, label: &str, on: usize, t
     let clicked = big_button(ui, icon, label, total > 0, tip);
     let rect = Rect::from_min_size(at, vec2(ui.min_rect().max.x - at.x, BIG_H)).shrink(1.0);
     if total > 0 && on == total {
-        ui.painter().rect(rect, 4, ACCENT.gamma_multiply(0.16), Stroke::new(1.0, ACCENT.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+        ui.painter().rect(rect, 4, crate::palette::accent().gamma_multiply(0.16), Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.6)), egui::StrokeKind::Inside);
     } else if on > 0 {
-        ui.painter().rect(rect, 4, ACCENT.gamma_multiply(0.06), Stroke::new(1.0, ACCENT.gamma_multiply(0.45)), egui::StrokeKind::Inside);
+        ui.painter().rect(rect, 4, crate::palette::accent().gamma_multiply(0.06), Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.45)), egui::StrokeKind::Inside);
         // a small "partly" badge in the corner
         let badge = Rect::from_min_size(pos2(rect.max.x - 13.0, rect.min.y + 3.0), vec2(10.0, 10.0));
-        ui.painter().rect_filled(badge, 2, ACCENT.gamma_multiply(0.85));
+        ui.painter().rect_filled(badge, 2, crate::palette::accent().gamma_multiply(0.85));
         ui.painter().line_segment([pos2(badge.min.x + 2.5, badge.center().y), pos2(badge.max.x - 2.5, badge.center().y)], Stroke::new(1.5, Color32::WHITE));
     }
     clicked
@@ -1071,7 +1118,7 @@ fn small_button(ui: &mut Ui, icon: ImageSource<'static>, label: &str, enabled: b
         }
         let color = button_colors(ui, enabled);
         let icon_rect = Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), Vec2::splat(16.0));
-        egui::Image::new(icon).tint(color).paint_at(ui, icon_rect);
+        icons::paint(ui, icon, icon_rect, color, enabled);
         let text_pos = pos2(rect.left() + 24.0, rect.center().y - galley.size().y / 2.0);
         ui.painter().galley(text_pos, galley, color);
     }

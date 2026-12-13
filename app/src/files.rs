@@ -36,11 +36,13 @@ pub struct Prefs {
     pub grid: bool,
     /// Page view: the worksheet as sheets of paper with margins.
     pub page_view: bool,
+    /// Copied math keeps the definition sign `:=` (otherwise it is pasted as `=`).
+    pub copy_define: bool,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { recent: Vec::new(), autosave_minutes: 5, show_sections: true, dark: false, format: FormatOptions::default(), ui_scale: 1.0, canvas_zoom: 1.0, math_font: None, strict_names: false, natural: false, grid: true, page_view: false }
+        Self { recent: Vec::new(), autosave_minutes: 5, show_sections: true, dark: false, format: FormatOptions::default(), ui_scale: 1.0, canvas_zoom: 1.0, math_font: None, strict_names: false, natural: false, grid: true, page_view: false, copy_define: false }
     }
 }
 

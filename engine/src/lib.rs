@@ -33,7 +33,7 @@ pub use eval::{DisplayUnit, Env, Outcome};
 pub use format::{FormatOptions, format_number};
 pub use parser::{parse_expression, parse_statement};
 pub use page::{Margins, PageSetup, Paper};
-pub use plot::{PlotData, PlotSpec, Trace};
+pub use plot::{PlotData, PlotSpec, TraceStyle, Trace};
 pub use richtext::{ParagraphStyle, Script, TextAlign, TextDefaults, TextFormat, TextRun, TextStyle};
 pub use units::{Conversion, Quantity, conversions, is_unit, lookup_unit, unit_expr};
 pub use value::{Matrix, Scalar, Value};

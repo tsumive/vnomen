@@ -210,6 +210,29 @@ fn parse(keys: &str) -> Vec<Step> {
                 }
                 continue;
             }
+            // mouse, in screen points: {press:x,y} {move:x,y} {release:x,y},
+            // {dclick:x,y} {tclick:x,y} (double / triple click, in one frame)
+            if let Some((what, at)) = token.split_once(':')
+                && matches!(what, "press" | "move" | "release" | "dclick" | "tclick")
+            {
+                let mut xy = at.split(',').filter_map(|v| v.trim().parse::<f32>().ok());
+                if let (Some(x), Some(y)) = (xy.next(), xy.next()) {
+                    let pos = egui::pos2(x, y);
+                    let mut events = vec![egui::Event::PointerMoved(pos)];
+                    let clicks = match what { "dclick" => 2, "tclick" => 3, _ => 0 };
+                    for _ in 0..clicks {
+                        for pressed in [true, false] {
+                            events.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+                        }
+                    }
+                    if matches!(what, "press" | "release") {
+                        let pressed = what == "press";
+                        events.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+                    }
+                    steps.push(Step::Events(events));
+                }
+                continue;
+            }
             let (mods, name) = match token.rsplit_once('+') {
                 Some((m, k)) if !k.is_empty() => (m, k),
                 _ => ("", token),

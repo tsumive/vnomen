@@ -20,8 +20,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 static MATH_ITALIC: AtomicBool = AtomicBool::new(false);
 /// Natural view: `:=` drawn as `=`, and the `=` that shows a result in blue.
 static NATURAL: AtomicBool = AtomicBool::new(false);
-/// Colour of the result `=` in natural view.
-pub const RESULT_EQ_BLUE: Color32 = Color32::from_rgb(30, 110, 220);
 
 pub fn set_math_italic(on: bool) {
     MATH_ITALIC.store(on, Ordering::Relaxed);
@@ -54,8 +52,9 @@ const MIN_SIZE: f32 = 9.0;
 #[derive(Clone)]
 enum Prim {
     /// `offset` is the galley's top-left corner.
-    Text { offset: Vec2, galley: Arc<Galley> },
-    Path { points: Vec<Vec2>, width: f32 },
+    /// `faded`: drawn grey (a result not yet confirmed, see [`MathBox::fade`]).
+    Text { offset: Vec2, galley: Arc<Galley>, faded: bool },
+    Path { points: Vec<Vec2>, width: f32, faded: bool },
     /// Invisible caret position (baseline point) for cursor `key` of the editor.
     Anchor { key: usize, at: Vec2, ascent: f32, descent: f32 },
 }
@@ -73,8 +72,8 @@ pub struct CaretSpot {
 impl Prim {
     fn shifted(self, d: Vec2) -> Prim {
         match self {
-            Prim::Text { offset, galley } => Prim::Text { offset: offset + d, galley },
-            Prim::Path { points, width } => Prim::Path { points: points.into_iter().map(|p| p + d).collect(), width },
+            Prim::Text { offset, galley, faded } => Prim::Text { offset: offset + d, galley, faded },
+            Prim::Path { points, width, faded } => Prim::Path { points: points.into_iter().map(|p| p + d).collect(), width, faded },
             Prim::Anchor { key, at, ascent, descent } => Prim::Anchor { key, at: at + d, ascent, descent },
         }
     }
@@ -112,7 +111,7 @@ impl MathBox {
     }
 
     fn path(&mut self, points: Vec<Vec2>, width: f32) {
-        self.prims.push(Prim::Path { points, width });
+        self.prims.push(Prim::Path { points, width, faded: false });
     }
 
     /// Caret positions recorded by [`MathLayout::edit_row`], resolved to cursors.
@@ -131,6 +130,17 @@ impl MathBox {
             .collect()
     }
 
+    /// Draw everything grey: the result of a region still being typed, so it
+    /// is not mistaken for typed input.
+    fn fade(mut self) -> Self {
+        for p in &mut self.prims {
+            if let Prim::Text { faded, .. } | Prim::Path { faded, .. } = p {
+                *faded = true;
+            }
+        }
+        self
+    }
+
     fn strip_anchors(mut self) -> Self {
         self.prims.retain(|p| !matches!(p, Prim::Anchor { .. }));
         self
@@ -140,15 +150,26 @@ impl MathBox {
     pub fn paint(&self, painter: &Painter, origin: Pos2, color: Color32) {
         for p in &self.prims {
             match p {
-                Prim::Text { offset, galley } => painter.galley(origin + *offset, galley.clone(), color),
-                Prim::Path { points, width } => {
+                Prim::Text { offset, galley, faded: false } => painter.galley(origin + *offset, galley.clone(), color),
+                Prim::Text { offset, galley, faded: true } => {
+                    let grey = faded_color(painter);
+                    painter.add(eframe::egui::epaint::TextShape::new(origin + *offset, galley.clone(), grey).with_override_text_color(grey));
+                }
+                Prim::Path { points, width, faded } => {
                     let pts: Vec<Pos2> = points.iter().map(|p| origin + *p).collect();
-                    painter.add(Shape::line(pts, Stroke::new(*width, color)));
+                    let c = if *faded { faded_color(painter) } else { color };
+                    painter.add(Shape::line(pts, Stroke::new(*width, c)));
                 }
                 Prim::Anchor { .. } => {}
             }
         }
     }
+}
+
+/// Grey of a result that is not confirmed yet.
+fn faded_color(painter: &Painter) -> Color32 {
+    let v = &painter.ctx().global_style().visuals;
+    v.weak_text_color().gamma_multiply(0.85)
 }
 
 fn script(size: f32) -> f32 {
@@ -224,6 +245,8 @@ pub struct ResultView<'a> {
 
 pub struct MathLayout<'a> {
     painter: &'a Painter,
+    /// The region is being typed: its result is drawn grey until it is finished.
+    pub pending: std::cell::Cell<bool>,
     /// Laying out a unit on its own (the automatic result unit): unit names are upright.
     unit_only: std::cell::Cell<bool>,
     /// Laying out the denominator of a fraction whose numerator ends in a unit
@@ -234,12 +257,9 @@ pub struct MathLayout<'a> {
     hidden_units: std::cell::RefCell<std::collections::HashSet<String>>,
 }
 
-/// Units on the page get their own colour (plain text colour in natural view).
-pub const UNIT_COLOR: Color32 = Color32::from_rgb(28, 140, 150);
-
 impl<'a> MathLayout<'a> {
     pub fn new(painter: &'a Painter) -> Self {
-        Self { painter, unit_only: std::cell::Cell::new(false), denominator_of_unit: std::cell::Cell::new(false), hidden_units: Default::default() }
+        Self { painter, pending: std::cell::Cell::new(false), unit_only: std::cell::Cell::new(false), denominator_of_unit: std::cell::Cell::new(false), hidden_units: Default::default() }
     }
 
     /// Unit names hidden by variables defined above the next region laid out.
@@ -283,7 +303,7 @@ impl<'a> MathLayout<'a> {
             width: galley.size().x,
             ascent,
             descent: h - ascent,
-            prims: vec![Prim::Text { offset: vec2(0.0, -ascent), galley }],
+            prims: vec![Prim::Text { offset: vec2(0.0, -ascent), galley, faded: false }],
         }
     }
 
@@ -673,25 +693,27 @@ impl<'a> MathLayout<'a> {
             return self.edit_row(row, size, &mut Vec::new(), keys);
         };
         let path = &mut Vec::new();
+        // what the engine adds (not typed) is grey while the region is being typed
+        let shown = |b: MathBox| if self.pending.get() { b.fade() } else { b };
         if let Some(e) = view.symbolic {
             let mut b = self.edit_row(row, size, path, keys);
             if !matches!(row.last(), Some(Node::Char('→'))) {
-                b.append(self.op("→", size, 0.25), 0.0);
+                b.append(shown(self.op("→", size, 0.25)), 0.0);
             }
-            b.append(self.expr(e, size), 0.0);
+            b.append(shown(self.expr(e, size)), 0.0);
             return b;
         }
         let auto_unit_box = |b: &mut MathBox| {
             if let Some(u) = view.unit {
                 b.append(MathBox::space(size * 0.18), 0.0);
-                b.append(self.unit_text(u, size), 0.0);
+                b.append(shown(self.unit_text(u, size)), 0.0);
             }
         };
         match display_eq(row) {
             Some(k) => {
                 let mut b = self.edit_range(row, 0, k + 1, size, path, keys);
                 b.append(MathBox::space(size * 0.05), 0.0);
-                b.append(self.result_box(view.display, view.cells, size), 0.0);
+                b.append(shown(self.result_box(view.display, view.cells, size)), 0.0);
                 if k + 1 < row.len() {
                     b.append(MathBox::space(size * 0.18), 0.0);
                     let unit = self.edit_range(row, k + 1, row.len(), size, path, keys);
@@ -707,12 +729,12 @@ impl<'a> MathLayout<'a> {
                 let mut b = self.edit_row(row, size, path, keys);
                 if natural() {
                     b.append(MathBox::space(size * 0.25), 0.0);
-                    b.append(self.colored_text("=", size, RESULT_EQ_BLUE), 0.0);
+                    b.append(self.colored_text("=", size, crate::palette::result_eq()), 0.0);
                     b.append(MathBox::space(size * 0.25), 0.0);
                 } else {
-                    b.append(self.op("=", size, 0.25), 0.0);
+                    b.append(shown(self.op("=", size, 0.25)), 0.0);
                 }
-                b.append(self.result_box(view.display, view.cells, size), 0.0);
+                b.append(shown(self.result_box(view.display, view.cells, size)), 0.0);
                 auto_unit_box(&mut b);
                 b
             }
@@ -800,9 +822,14 @@ impl<'a> MathLayout<'a> {
         let mut b = MathBox::default();
         let mut last_ascent = size * 0.72;
         let mut i = start;
+        // right after a name's subscript the caret stays small and low: typing
+        // goes on in the subscript (its own, smaller anchor is already there)
+        let mut after_sub = false;
         while i < end {
             let x = b.width;
-            self.anchor(&mut b, path, i, size, keys, x);
+            if !std::mem::take(&mut after_sub) {
+                self.anchor(&mut b, path, i, size, keys, x);
+            }
             let piece = match &row[i] {
                 Node::Char('(') if matching_close(&row[..end], i).is_some() => {
                     let close = matching_close(&row[..end], i).unwrap();
@@ -820,6 +847,7 @@ impl<'a> MathLayout<'a> {
                     let mut holder = MathBox::default();
                     holder.append(sub, size * 0.24);
                     i = k - 1;
+                    after_sub = true;
                     holder
                 }
                 Node::Char(c) => {
@@ -911,8 +939,10 @@ impl<'a> MathLayout<'a> {
             b.append(piece, 0.0);
             i += 1;
         }
-        let x = b.width;
-        self.anchor(&mut b, path, end, size, keys, x);
+        if !after_sub {
+            let x = b.width;
+            self.anchor(&mut b, path, end, size, keys, x);
+        }
         b
     }
 
@@ -950,7 +980,7 @@ impl<'a> MathLayout<'a> {
                 if natural && !joined && display_eq(row) == Some(i) {
                     // the "=" that shows a result, in blue
                     let mut b = MathBox::space(size * left);
-                    b.append(self.colored_text("=", size, RESULT_EQ_BLUE), 0.0);
+                    b.append(self.colored_text("=", size, crate::palette::result_eq()), 0.0);
                     b.append(MathBox::space(size * right), 0.0);
                     b
                 } else {
@@ -966,7 +996,7 @@ impl<'a> MathLayout<'a> {
             _ => {
                 let italic = c.is_ascii_alphabetic() && self.in_variable_name(row, i);
                 let glyph = if !natural && self.in_unit(row, i) {
-                    self.colored_text(&c.to_string(), size, UNIT_COLOR)
+                    self.colored_text(&c.to_string(), size, crate::palette::unit())
                 } else {
                     self.text(&c.to_string(), size, italic)
                 };
@@ -1021,9 +1051,21 @@ impl<'a> MathLayout<'a> {
         // after ":=" (or "<=" …) comes a value, not a unit
         let after_define = before == Some('=')
             && matches!(a.checked_sub(2).and_then(|k| row.get(k)), Some(Node::Char(':' | '<' | '>' | '!' | '=')));
+        // right after a number ("5 A", "5A") a name is always the unit, as in the engine
+        let mut k = a;
+        while k > 0 && matches!(row.get(k - 1), Some(Node::Char(' '))) {
+            k -= 1;
+        }
+        let prev = |j: usize| match j.checked_sub(1).and_then(|j| row.get(j)) {
+            Some(Node::Char(c)) => Some(*c),
+            _ => None,
+        };
+        let after_number = prev(k).is_some_and(|c| c.is_ascii_digit() || c == '.');
+        // "x = A": the display unit after the result "=" (not ":=", "<=" …)
+        let after_show = prev(k) == Some('=') && k >= 1 && !matches!(prev(k - 1), Some(':' | '<' | '>' | '!' | '='));
         engine::is_unit(&word)
             && !after_define
-            && !self.hidden_units.borrow().contains(&word)
+            && (after_number || after_show || self.unit_only.get() || !self.hidden_units.borrow().contains(&word))
             && (self.unit_only.get()
                 || (a == 0 && self.denominator_of_unit.get())
                 || before.is_some_and(|p| p.is_ascii_digit() || matches!(p, '.' | '=' | '*' | '/' | ' ')))

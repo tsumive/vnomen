@@ -3,6 +3,54 @@
 All notable changes to vNomen. Downloads for each version are on the
 [Releases page](https://github.com/tsumive/vnomen/releases).
 
+## 0.2.0
+
+This version changes how a name that is both a variable and a unit is read (see Changed), so a few
+older worksheets may show a new "not defined" error where a region held only a unit.
+
+### New
+- **New colour palette:** five hues (red, mustard, turquoise, azure, fuchsia) at matched
+  lightness, with one tone for the light theme and one for the dark. Units, the `=` of results,
+  errors, warnings, selection, links, the VAR / FUNC badges, plot traces and sections all use it.
+- **Ribbon icons use colour only where it means something:** red for Delete and PDF, mustard for
+  Open, turquoise for New, Recalculate, Picture, the CLI and the unit tools; the rest stay in the
+  text colour. Unavailable buttons are all grey.
+- **Page setup** has its own icon (a page with a gear), so it no longer looks like Page view.
+- **Variables & units window** (Units → Variables & units, or F3):
+  - the variables and functions defined so far, with their values; click one to go to it;
+  - every unit vNomen knows, with its name and quantity; click one to insert it.
+- **Select part of a formula** while typing: Shift+arrows, Shift+↑ for the structure around the
+  caret, Ctrl+A, mouse drag, double- and triple-click. Selections always hold whole fractions, roots
+  and matrices. Typing replaces the selection; `/` `^` `(` `\` `|` wrap it; Ctrl+C / X / V copy, cut
+  and paste pieces between regions with their structure kept.
+- **Suggestions while typing a name** in a math region: the variables defined above, the built-in
+  and your own functions, and the matching units, each marked with a VAR, FUNC or UNIT badge, with the value or meaning beside the list.
+  ↑ ↓ choose, Tab inserts, Esc hides. The list opens below the region, so it never covers an error.
+- **Scatter plots.** A plot trace can be drawn as a line, as dots, or as both (Plot → Style, for
+  every trace or for each one). Saved with the worksheet, and in `vnomen-cli` as `styles`.
+- **About** (Help → About):
+  - what vNomen is;
+  - its licence;
+  - every font and library inside it, with its licence and a link;
+  - all licence texts.
+- **vNomen is open source under the MIT licence** (`LICENSE`). `THIRD-PARTY-LICENSES.txt` comes with
+  every download.
+- **Setting: Keep := when copying** (File → Settings → Copying). Off by default: math pasted into
+  Word writes a definition as `=`. Each copy says in the status bar which way it is set.
+
+### Changed
+- **A variable and a unit can share a name** (may change older worksheets).
+  - `A := 300 mm^2` defines a variable even though `A` is the ampere, and no longer warns.
+  - After a number (`2 A`) and after a result's `=` (`I = A`) the name is still the unit.
+  - Typing `A=` turns into `A :=`.
+  - A unit on its own (`A =` with no variable `A`) is "not defined" instead of showing the unit.
+- Dragging inside the region you are typing in selects part of the formula; to move the region,
+  press Esc first and then drag it.
+- While you type a region, the result vNomen adds after `=` is grey. It turns black when you finish
+  the region, so it is not mistaken for what you typed.
+- The caret is as tall as the text beside it: small in a math subscript (`B_top`) and superscript,
+  and next to superscript and subscript in a text region.
+
 ## 0.1.3
 
 ### New

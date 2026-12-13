@@ -25,7 +25,6 @@ use engine::{ParagraphStyle, RegionKind, Script, TextAlign, TextFormat, TextStyl
 use crate::VnomenApp;
 use crate::editor::Cursor;
 use crate::fonts;
-use crate::ribbon::ACCENT;
 
 /// Default text size, in typographic points.
 pub const TEXT_SIZE: f32 = engine::richtext::DEFAULT_SIZE;
@@ -237,12 +236,32 @@ impl TextLayout {
         self.paras.iter().find(|p| idx >= p.start && idx <= p.start + p.len)
     }
 
-    /// The caret rectangle before character `idx`.
+    /// The caret rectangle before character `idx`, as tall as the text beside
+    /// it (small in superscript, subscript or small text).
     pub fn caret(&self, idx: usize) -> Rect {
-        match self.para_at_index(idx) {
-            Some(p) => p.galley.pos_from_cursor(cursor_at(idx - p.start, true)).translate(p.offset),
-            None => Rect::from_min_size(Pos2::ZERO, vec2(0.0, TEXT_SIZE * PT)),
+        let Some(p) = self.para_at_index(idx) else {
+            return Rect::from_min_size(Pos2::ZERO, vec2(0.0, TEXT_SIZE * PT));
+        };
+        let at = idx - p.start;
+        let rect = p.galley.pos_from_cursor(cursor_at(at, true));
+        // the glyph before the caret (or after it at the start of a row) sets its height
+        let mut start = 0;
+        for row in &p.galley.rows {
+            let n = row.char_count_including_newline().0;
+            let glyphs = &row.row.glyphs;
+            if at < start + n || (at == start + n && !row.ends_with_newline) {
+                let col = at - start;
+                let g = if col > 0 { glyphs.get(col - 1) } else { glyphs.first() };
+                if let Some(g) = g {
+                    let top = row.pos.y + g.pos.y - g.font_ascent;
+                    let r = Rect::from_min_max(pos2(rect.min.x, top), pos2(rect.max.x, top + g.font_height));
+                    return r.translate(p.offset);
+                }
+                break;
+            }
+            start += n;
         }
+        rect.translate(p.offset)
     }
 
     /// The character position nearest to point `at` (region-local).
@@ -460,11 +479,11 @@ impl VnomenApp {
         }
         // ── frame ──
         if editing {
-            painter.rect_stroke(rect.expand(1.0), 3, Stroke::new(1.5, ACCENT), StrokeKind::Outside);
+            painter.rect_stroke(rect.expand(1.0), 3, Stroke::new(1.5, crate::palette::accent()), StrokeKind::Outside);
         } else if self.is_selected(id) {
-            painter.rect_stroke(rect, 2, Stroke::new(1.2, ACCENT), StrokeKind::Inside);
+            painter.rect_stroke(rect, 2, Stroke::new(1.2, crate::palette::accent()), StrokeKind::Inside);
             if self.group.contains(&id) {
-                painter.rect_filled(rect, 2, ACCENT.gamma_multiply(0.07));
+                painter.rect_filled(rect, 2, crate::palette::accent().gamma_multiply(0.07));
             }
         } else if resp.hovered() {
             painter.rect_stroke(rect, 2, Stroke::new(1.0, weak.gamma_multiply(0.5)), StrokeKind::Inside);
@@ -481,7 +500,7 @@ impl VnomenApp {
         if let Some(ed) = self.text_editor.as_ref().filter(|e| e.region == id) {
             let (a, b) = ed.selection();
             for r in layout.selection_rects(a, b) {
-                painter.rect_filled(r.translate(at.to_vec2()), 1, ACCENT.gamma_multiply(0.28));
+                painter.rect_filled(r.translate(at.to_vec2()), 1, crate::palette::accent().gamma_multiply(0.28));
             }
         }
         layout.paint(&painter, at, if faded { color.gamma_multiply(0.45) } else { color });
@@ -491,7 +510,7 @@ impl VnomenApp {
             let cursor = Cursor { path: Vec::new(), idx: ed.cursor };
             let alpha = self.caret_alpha(ui.ctx(), id, &cursor, text.len() + ed.anchor * 7919);
             if alpha > 0.0 {
-                painter.line_segment([c.center_top(), c.center_bottom()], Stroke::new(1.6, ACCENT.gamma_multiply(alpha)));
+                painter.line_segment([c.center_top(), c.center_bottom()], Stroke::new(1.6, crate::palette::accent().gamma_multiply(alpha)));
             }
         }
 
@@ -500,7 +519,7 @@ impl VnomenApp {
             let edge = Rect::from_center_size(rect.right_center(), vec2(8.0, (rect.height() - 8.0).max(8.0)));
             let hresp = ui.interact(edge, self.wid("vnomen-text-width", id), Sense::click_and_drag());
             if format.width.is_some() || hresp.hovered() || hresp.dragged() {
-                let c = if hresp.hovered() || hresp.dragged() { ACCENT } else { weak };
+                let c = if hresp.hovered() || hresp.dragged() { crate::palette::accent() } else { weak };
                 painter.line_segment([rect.right_top(), rect.right_bottom()], Stroke::new(1.5, c));
             }
             if hresp.hovered() || hresp.dragged() {

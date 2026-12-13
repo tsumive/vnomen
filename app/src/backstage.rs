@@ -144,10 +144,26 @@ impl VnomenApp {
             });
         });
 
+        card(ui, "Copying", |ui| {
+            let keep = self.prefs.copy_define;
+            let note = if keep {
+                "On: math pasted into Word and other programs keeps ':=' for a definition (F := 12 kN)."
+            } else {
+                "Off: a definition is pasted as '=' (F = 12 kN), the way a report reads. Pasting into vNomen always keeps the regions as they are."
+            };
+            setting(ui, "Keep := when copying", note, |ui| {
+                let mut on = keep;
+                if ui.checkbox(&mut on, "").changed() {
+                    self.prefs.copy_define = on;
+                    self.prefs.save();
+                }
+            });
+        });
+
         card(ui, "Names", |ui| {
             let strict = self.prefs.strict_names;
             let note = if strict {
-                "On: defining a name already in use (a variable, a constant such as e, a function such as sin, a unit such as m) is an error."
+                "On: defining a name already in use (a variable, a constant such as e, a function such as sin) is an error. A unit name such as A may still be a variable."
             } else {
                 "Off: redefining a name already in use only shows a warning."
             };
