@@ -136,8 +136,8 @@ impl VnomenApp {
         let n = self.ws.sections.len();
         if !self.prefs.show_sections {
             // sections hidden: only a note where a folded section keeps things out of sight
-            for i in 0..n {
-                if !self.ws.sections[i].collapsed {
+            for (i, section) in self.ws.sections.iter().enumerate() {
+                if !section.collapsed {
                     continue;
                 }
                 let line_y = screen_y(view.top(i) - LINE_ABOVE);
