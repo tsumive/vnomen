@@ -2,13 +2,13 @@
 //! evaluated top-to-bottom, then left-to-right, and each sees only the
 //! definitions made before it.
 
+use crate::ast::{Expr, ExprKind, Stmt, UnOp};
 use crate::error::{MathError, Span};
 use crate::eval::{Env, Outcome};
-use crate::ast::{Expr, ExprKind, Stmt, UnOp};
 use crate::format::FormatOptions;
-use crate::value::{Scalar, Value, cell_text};
 use crate::parser::{parse_expression, parse_statement};
 use crate::plot::{self, PlotData, PlotSpec};
+use crate::value::{Scalar, Value, cell_text};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -16,7 +16,9 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RegionKind {
-    Math { source: String },
+    Math {
+        source: String,
+    },
     /// Text (not calculated); `format` holds bold/italic/…, alignment and
     /// spacing, and is left out of the file when the text is plain.
     Text {
@@ -164,7 +166,10 @@ pub struct Worksheet {
     #[serde(default, skip_serializing_if = "crate::page::PageSetup::is_default")]
     pub page: crate::page::PageSetup,
     /// Formatting new text regions start with (the last chosen).
-    #[serde(default, skip_serializing_if = "crate::richtext::TextDefaults::is_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "crate::richtext::TextDefaults::is_default"
+    )]
     pub text_default: crate::richtext::TextDefaults,
     #[serde(default, skip_serializing)]
     next_id: u64,
@@ -182,7 +187,9 @@ impl Worksheet {
     }
 
     fn alloc_id(&mut self) -> u64 {
-        self.next_id = self.next_id.max(self.regions.iter().map(|r| r.id + 1).max().unwrap_or(0));
+        self.next_id = self
+            .next_id
+            .max(self.regions.iter().map(|r| r.id + 1).max().unwrap_or(0));
         let id = self.next_id;
         self.next_id += 1;
         id
@@ -190,44 +197,80 @@ impl Worksheet {
 
     pub fn add_math(&mut self, x: f32, y: f32, source: impl Into<String>) -> u64 {
         let id = self.alloc_id();
-        self.regions.push(Region { id, x, y, kind: RegionKind::Math { source: source.into() }, fsa: false });
+        self.regions.push(Region {
+            id,
+            x,
+            y,
+            kind: RegionKind::Math {
+                source: source.into(),
+            },
+            fsa: false,
+        });
         id
     }
 
     pub fn add_text(&mut self, x: f32, y: f32, text: impl Into<String>) -> u64 {
         let text: String = text.into();
         let id = self.alloc_id();
-        self.regions.push(Region { id, x, y, kind: RegionKind::Text { format: self.text_default.format_for(text.chars().count()), text }, fsa: false });
+        self.regions.push(Region {
+            id,
+            x,
+            y,
+            kind: RegionKind::Text {
+                format: self.text_default.format_for(text.chars().count()),
+                text,
+            },
+            fsa: false,
+        });
         id
     }
 
     pub fn add_plot(&mut self, x: f32, y: f32, spec: PlotSpec) -> u64 {
         let id = self.alloc_id();
-        self.regions.push(Region { id, x, y, kind: RegionKind::Plot(spec), fsa: false });
+        self.regions.push(Region {
+            id,
+            x,
+            y,
+            kind: RegionKind::Plot(spec),
+            fsa: false,
+        });
         id
     }
 
     pub fn add_picture(&mut self, x: f32, y: f32, picture: Picture) -> u64 {
         let id = self.alloc_id();
-        self.regions.push(Region { id, x, y, kind: RegionKind::Image(picture), fsa: false });
+        self.regions.push(Region {
+            id,
+            x,
+            y,
+            kind: RegionKind::Image(picture),
+            fsa: false,
+        });
         id
     }
 
     /// Add a copy of `region` (any id) at its position, with a new id.
     pub fn add_copy(&mut self, region: &Region) -> u64 {
         let id = self.alloc_id();
-        self.regions.push(Region { id, ..region.clone() });
+        self.regions.push(Region {
+            id,
+            ..region.clone()
+        });
         id
     }
 
     /// Index of the section holding page height `y`, if there are sections.
     pub fn section_at(&self, y: f32) -> Option<usize> {
-        self.sections.iter().rposition(|s| s.y <= y).or((!self.sections.is_empty()).then_some(0))
+        self.sections
+            .iter()
+            .rposition(|s| s.y <= y)
+            .or((!self.sections.is_empty()).then_some(0))
     }
 
     /// True when a region at height `y` is in a section left out of the calculation.
     pub fn is_excluded(&self, y: f32) -> bool {
-        self.section_at(y).is_some_and(|i| self.sections[i].excluded)
+        self.section_at(y)
+            .is_some_and(|i| self.sections[i].excluded)
     }
 
     /// Split the page with a section line at `y`: everything above it and
@@ -242,7 +285,14 @@ impl Worksheet {
         let at = self.sections.partition_point(|s| s.y < y);
         // the part below keeps the "left out" setting of the section it came from
         let excluded = self.sections[at - 1].excluded;
-        self.sections.insert(at, Section { y, excluded, ..Section::default() });
+        self.sections.insert(
+            at,
+            Section {
+                y,
+                excluded,
+                ..Section::default()
+            },
+        );
         Some(at)
     }
 
@@ -273,7 +323,9 @@ impl Worksheet {
             let trimmed = line.trim();
             // `@plot …` takes the rest of the line (it may follow other statements)
             let (line, plot) = match line.find("@plot") {
-                Some(at) if !trimmed.starts_with('#') && !trimmed.starts_with("//") => (&line[..at], Some(&line[at + 5..])),
+                Some(at) if !trimmed.starts_with('#') && !trimmed.starts_with("//") => {
+                    (&line[..at], Some(&line[at + 5..]))
+                }
                 _ => (line, None),
             };
             let trimmed = line.trim();
@@ -290,7 +342,10 @@ impl Worksheet {
                 row += (h / LINE_HEIGHT).ceil() as usize + 1;
                 continue;
             }
-            if let Some(comment) = trimmed.strip_prefix("//").or_else(|| trimmed.strip_prefix('#')) {
+            if let Some(comment) = trimmed
+                .strip_prefix("//")
+                .or_else(|| trimmed.strip_prefix('#'))
+            {
                 ws.add_text(0.0, row as f32 * LINE_HEIGHT, comment.trim());
                 row += 1;
                 continue;
@@ -314,7 +369,9 @@ impl Worksheet {
         let mut y = 0.0;
         for id in self.evaluation_order() {
             let result = results.iter().find(|r| r.id == id);
-            let Some(region) = self.region_mut(id) else { continue };
+            let Some(region) = self.region_mut(id) else {
+                continue;
+            };
             region.y = y;
             y += region_height(&region.kind, result);
         }
@@ -344,7 +401,11 @@ impl Worksheet {
             if rid == id {
                 break;
             }
-            if let Some(Region { kind: RegionKind::Math { source }, y, .. }) = self.regions.iter().find(|r| r.id == rid)
+            if let Some(Region {
+                kind: RegionKind::Math { source },
+                y,
+                ..
+            }) = self.regions.iter().find(|r| r.id == rid)
                 && !self.is_excluded(*y)
             {
                 evaluate_one(&mut env, rid, source, &self.format);
@@ -363,13 +424,22 @@ impl Worksheet {
             if rid == id {
                 break;
             }
-            let Some(Region { kind: RegionKind::Math { source }, y, .. }) = self.regions.iter().find(|r| r.id == rid) else { continue };
+            let Some(Region {
+                kind: RegionKind::Math { source },
+                y,
+                ..
+            }) = self.regions.iter().find(|r| r.id == rid)
+            else {
+                continue;
+            };
             if self.is_excluded(*y) {
                 continue;
             }
             // `x := 5 m = kN`: the definition is the part before the shown unit
             let def = split_define_show(source).map_or(source.as_str(), |(def, _, _)| def);
-            if let Ok(Some(Stmt::Assign { name, .. } | Stmt::FnDef { name, .. })) = parse_statement(def) {
+            if let Ok(Some(Stmt::Assign { name, .. } | Stmt::FnDef { name, .. })) =
+                parse_statement(def)
+            {
                 env.declare(name);
             }
         }
@@ -385,13 +455,19 @@ impl Worksheet {
         // each variable's value as it is written for substitution (FSA regions)
         let mut shown: HashMap<String, String> = HashMap::new();
         for id in self.evaluation_order() {
-            let Some(region) = self.regions.iter().find(|r| r.id == id) else { continue };
+            let Some(region) = self.regions.iter().find(|r| r.id == id) else {
+                continue;
+            };
             if self.is_excluded(region.y) {
                 continue;
             }
             match &region.kind {
                 RegionKind::Math { source } => {
-                    let substituted = if region.fsa { substitute(source, &shown) } else { None };
+                    let substituted = if region.fsa {
+                        substitute(source, &shown)
+                    } else {
+                        None
+                    };
                     let mut r = evaluate_one(&mut env, id, source, &self.format);
                     r.substituted = substituted;
                     remember_value(&mut shown, source, &r);
@@ -411,7 +487,9 @@ pub fn region_height(kind: &RegionKind, result: Option<&RegionResult>) -> f32 {
         RegionKind::Text { text, .. } => LINE_HEIGHT * text.split('\n').count() as f32,
         RegionKind::Plot(spec) => spec.height + 20.0,
         RegionKind::Image(p) => p.height + 10.0,
-        RegionKind::Math { source } => LINE_HEIGHT + 30.0 * crate::export::math_rows(source, result) as f32,
+        RegionKind::Math { source } => {
+            LINE_HEIGHT + 30.0 * crate::export::math_rows(source, result) as f32
+        }
     };
     (h / 10.0).ceil() * 10.0
 }
@@ -421,13 +499,23 @@ pub fn region_height(kind: &RegionKind, result: Option<&RegionResult>) -> f32 {
 pub fn parse_plot_line(line: &str) -> PlotSpec {
     let (traces, range) = line.split_once('|').unwrap_or((line, ""));
     let mut spec = PlotSpec {
-        traces: split_statements(traces).into_iter().map(str::trim).filter(|t| !t.is_empty()).map(String::from).collect(),
+        traces: split_statements(traces)
+            .into_iter()
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .map(String::from)
+            .collect(),
         ..PlotSpec::default()
     };
     let env = Env::new();
     let nums: Vec<Option<f64>> = range
         .split(',')
-        .map(|p| parse_expression(p.trim()).ok().and_then(|e| env.eval(&e).ok()).map(|v| v.as_f64()))
+        .map(|p| {
+            parse_expression(p.trim())
+                .ok()
+                .and_then(|e| env.eval(&e).ok())
+                .map(|v| v.as_f64())
+        })
         .collect();
     if let [Some(a), Some(b), ..] = nums[..] {
         (spec.x_min, spec.x_max) = (a, b);
@@ -440,8 +528,11 @@ pub fn parse_plot_line(line: &str) -> PlotSpec {
 
 fn plot_result(env: &Env, id: u64, spec: &PlotSpec) -> RegionResult {
     let data = plot::compute(env, spec);
-    let errors: Vec<String> =
-        data.traces.iter().filter_map(|t| t.error.as_ref().map(|e| format!("{}: {e}", t.label))).collect();
+    let errors: Vec<String> = data
+        .traces
+        .iter()
+        .filter_map(|t| t.error.as_ref().map(|e| format!("{}: {e}", t.label)))
+        .collect();
     RegionResult {
         id,
         input: spec.traces.join("; "),
@@ -454,8 +545,16 @@ fn plot_result(env: &Env, id: u64, spec: &PlotSpec) -> RegionResult {
         matrix: None,
         symbolic: None,
         unit: None,
-        text: Some(format!("plot of {} for x in [{}, {}]", spec.traces.join(", "), data.x_range[0], data.x_range[1])),
-        error: (!errors.is_empty()).then(|| MathError { message: errors.join("; "), span: None }),
+        text: Some(format!(
+            "plot of {} for x in [{}, {}]",
+            spec.traces.join(", "),
+            data.x_range[0],
+            data.x_range[1]
+        )),
+        error: (!errors.is_empty()).then(|| MathError {
+            message: errors.join("; "),
+            span: None,
+        }),
         plot: Some(data),
         warning: None,
         substituted: None,
@@ -464,7 +563,9 @@ fn plot_result(env: &Env, id: u64, spec: &PlotSpec) -> RegionResult {
 
 /// Functions whose arguments name their own variables (`sum(k, 1..n, k^2)`):
 /// nothing inside them is substituted.
-const BINDERS: [&str; 10] = ["sum", "product", "for", "while", "line", "integral", "diff", "solve", "root", "deriv"];
+const BINDERS: [&str; 10] = [
+    "sum", "product", "for", "while", "line", "integral", "diff", "solve", "root", "deriv",
+];
 
 /// Formula – Substitution – Answer: the expression of `source` (a definition
 /// `x := …`, also with `= unit`, or a shown expression `… =`) with each
@@ -487,22 +588,41 @@ pub fn substitute(source: &str, shown: &HashMap<String, String>) -> Option<Strin
                 None => e.kind.clone(),
             },
             ExprKind::Assign { .. } => return None,
-            ExprKind::Num(_) | ExprKind::Imag(_) | ExprKind::Unary { op: UnOp::Unit, .. } => e.kind.clone(),
+            ExprKind::Num(_) | ExprKind::Imag(_) | ExprKind::Unary { op: UnOp::Unit, .. } => {
+                e.kind.clone()
+            }
             ExprKind::Call { name, .. } if BINDERS.contains(&name.as_str()) => e.kind.clone(),
-            ExprKind::Call { name, args } => {
-                ExprKind::Call { name: name.clone(), args: args.iter().map(|a| walk(a, shown, changed)).collect::<Option<_>>()? }
-            }
-            ExprKind::Matrix { rows, cols, items } => {
-                ExprKind::Matrix { rows: *rows, cols: *cols, items: items.iter().map(|a| walk(a, shown, changed)).collect::<Option<_>>()? }
-            }
+            ExprKind::Call { name, args } => ExprKind::Call {
+                name: name.clone(),
+                args: args
+                    .iter()
+                    .map(|a| walk(a, shown, changed))
+                    .collect::<Option<_>>()?,
+            },
+            ExprKind::Matrix { rows, cols, items } => ExprKind::Matrix {
+                rows: *rows,
+                cols: *cols,
+                items: items
+                    .iter()
+                    .map(|a| walk(a, shown, changed))
+                    .collect::<Option<_>>()?,
+            },
             ExprKind::Index { target, indices } => ExprKind::Index {
                 target: target.clone(),
-                indices: indices.iter().map(|a| walk(a, shown, changed)).collect::<Option<_>>()?,
+                indices: indices
+                    .iter()
+                    .map(|a| walk(a, shown, changed))
+                    .collect::<Option<_>>()?,
             },
-            ExprKind::Unary { op, expr } => ExprKind::Unary { op: *op, expr: Box::new(walk(expr, shown, changed)?) },
-            ExprKind::Binary { op, lhs, rhs } => {
-                ExprKind::Binary { op: *op, lhs: Box::new(walk(lhs, shown, changed)?), rhs: Box::new(walk(rhs, shown, changed)?) }
-            }
+            ExprKind::Unary { op, expr } => ExprKind::Unary {
+                op: *op,
+                expr: Box::new(walk(expr, shown, changed)?),
+            },
+            ExprKind::Binary { op, lhs, rhs } => ExprKind::Binary {
+                op: *op,
+                lhs: Box::new(walk(lhs, shown, changed)?),
+                rhs: Box::new(walk(rhs, shown, changed)?),
+            },
         };
         Some(Expr::new(kind, e.span))
     }
@@ -559,7 +679,8 @@ pub fn split_define_show(source: &str) -> Option<(&str, &str, usize)> {
             '=' if depth == 0 => {
                 let before = i.checked_sub(1).map(|j| bytes[j]);
                 let after = bytes.get(i + 1).copied();
-                if !matches!(before, Some(b':' | b'<' | b'>' | b'!' | b'=')) && after != Some(b'=') {
+                if !matches!(before, Some(b':' | b'<' | b'>' | b'!' | b'=')) && after != Some(b'=')
+                {
                     return Some((&source[..i], &source[i + 1..], i));
                 }
             }
@@ -573,7 +694,8 @@ pub fn split_define_show(source: &str) -> Option<(&str, &str, usize)> {
 pub fn parses(source: &str) -> bool {
     match split_define_show(source) {
         Some((def, unit, _)) => {
-            crate::parser::parse_statement(def).is_ok() && (unit.trim().is_empty() || crate::parser::parse_statement(unit).is_ok())
+            crate::parser::parse_statement(def).is_ok()
+                && (unit.trim().is_empty() || crate::parser::parse_statement(unit).is_ok())
         }
         None => crate::parser::parse_statement(source).is_ok(),
     }
@@ -586,7 +708,10 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
         if r.kind != ResultKind::Define {
             if r.kind == ResultKind::Function {
                 r.kind = ResultKind::Error;
-                r.error = Some(MathError::new("a function definition has no value to show; remove the '='", Span::new(eq, eq + 1)));
+                r.error = Some(MathError::new(
+                    "a function definition has no value to show; remove the '='",
+                    Span::new(eq, eq + 1),
+                ));
             }
             return r;
         }
@@ -607,8 +732,14 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
             return r;
         }
         r.kind = ResultKind::Eval;
-        (r.value, r.imag, r.display, r.cells, r.matrix, r.unit) =
-            (shown.value, shown.imag, shown.display, shown.cells, shown.matrix, shown.unit);
+        (r.value, r.imag, r.display, r.cells, r.matrix, r.unit) = (
+            shown.value,
+            shown.imag,
+            shown.display,
+            shown.cells,
+            shown.matrix,
+            shown.unit,
+        );
         r.text = Some(format!("{} = {}", def.trim(), value_text(&r)));
         return r;
     }
@@ -650,7 +781,10 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
     {
         if env.strict_names {
             r.kind = ResultKind::Error;
-            r.error = Some(MathError { message: format!("{msg} (strict names: choose another name)"), span: None });
+            r.error = Some(MathError {
+                message: format!("{msg} (strict names: choose another name)"),
+                span: None,
+            });
             return r;
         }
         r.warning = Some(msg);
@@ -708,7 +842,13 @@ fn value_text(r: &RegionResult) -> String {
 }
 
 /// Fill the value fields of `r`, with numbers divided by `factor` (the display unit).
-fn fill_value(r: &mut RegionResult, value: &Value, factor: f64, unit: Option<String>, fmt: &FormatOptions) {
+fn fill_value(
+    r: &mut RegionResult,
+    value: &Value,
+    factor: f64,
+    unit: Option<String>,
+    fmt: &FormatOptions,
+) {
     match value {
         Value::Scalar(s) => {
             r.value = Some(s.re / factor);
@@ -721,11 +861,19 @@ fn fill_value(r: &mut RegionResult, value: &Value, factor: f64, unit: Option<Str
             r.display = Some(m.format(factor, per_element, fmt));
             r.cells = Some(
                 (0..m.rows)
-                    .map(|i| (0..m.cols).map(|j| cell_text(&m.get(i, j), factor, per_element, fmt)).collect())
+                    .map(|i| {
+                        (0..m.cols)
+                            .map(|j| cell_text(&m.get(i, j), factor, per_element, fmt))
+                            .collect()
+                    })
                     .collect(),
             );
             if m.data.iter().all(Scalar::is_real) {
-                r.matrix = Some((0..m.rows).map(|i| (0..m.cols).map(|j| m.get(i, j).re / factor).collect()).collect());
+                r.matrix = Some(
+                    (0..m.rows)
+                        .map(|i| (0..m.cols).map(|j| m.get(i, j).re / factor).collect())
+                        .collect(),
+                );
             }
         }
     }
@@ -756,12 +904,15 @@ pub fn split_statements(line: &str) -> Vec<&str> {
 mod tests {
     #[test]
     fn us_customary_units() {
-        let r = Worksheet::from_script("q := 2 ksf
+        let r = Worksheet::from_script(
+            "q := 2 ksf
 q = kPa
 w := 1.5 klf
 w = kN/m
 fahrenheit(20) =
-celsius(212) =").recalculate();
+celsius(212) =",
+        )
+        .recalculate();
         assert_eq!(r[1].display.as_deref(), Some("95.760518"));
         assert_eq!(r[3].display.as_deref(), Some("21.890854"));
         assert_eq!(r[4].display.as_deref(), Some("68"));
@@ -770,14 +921,28 @@ celsius(212) =").recalculate();
 
     #[test]
     fn define_and_show() {
-        let r = Worksheet::from_script("F := 12 kN\nM := F*5 m/4 = kN*m\nx := 2 + 3 =\nM =\ny := (1 == 1) =").recalculate();
+        let r = Worksheet::from_script(
+            "F := 12 kN\nM := F*5 m/4 = kN*m\nx := 2 + 3 =\nM =\ny := (1 == 1) =",
+        )
+        .recalculate();
         assert_eq!(r[1].kind, ResultKind::Eval);
         assert_eq!(r[1].name.as_deref(), Some("M"));
-        assert_eq!((r[1].display.as_deref(), r[1].unit.as_deref()), (Some("15"), Some("kN*m")));
+        assert_eq!(
+            (r[1].display.as_deref(), r[1].unit.as_deref()),
+            (Some("15"), Some("kN*m"))
+        );
         assert_eq!(r[1].text.as_deref(), Some("M := F*5 m/4 = 15 kN*m"));
         assert_eq!(r[2].display.as_deref(), Some("5"));
-        assert_eq!(r[3].display.as_deref(), Some("15000"), "M is defined for later regions");
-        assert_eq!(r[4].display.as_deref(), Some("1"), "'==' compares; only a lone '=' shows the value");
+        assert_eq!(
+            r[3].display.as_deref(),
+            Some("15000"),
+            "M is defined for later regions"
+        );
+        assert_eq!(
+            r[4].display.as_deref(),
+            Some("1"),
+            "'==' compares; only a lone '=' shows the value"
+        );
         // errors point into the original source
         let r = Worksheet::from_script("x := 2 m = kN").recalculate();
         assert_eq!(r[0].kind, ResultKind::Error);
@@ -795,7 +960,10 @@ celsius(212) =").recalculate();
         assert_eq!(ws.sections.len(), 2);
         assert_eq!(ws.section_at(0.0), Some(0));
         assert_eq!(ws.section_at(60.0), Some(1));
-        assert_eq!(ws.recalculate().last().unwrap().display.as_deref(), Some("3"));
+        assert_eq!(
+            ws.recalculate().last().unwrap().display.as_deref(),
+            Some("3")
+        );
         // leave the top section out: the rest has nothing to build on
         ws.sections[0].excluded = true;
         let r = ws.recalculate();
@@ -817,20 +985,42 @@ celsius(212) =").recalculate();
 
     #[test]
     fn redefinitions_warn_or_fail_when_strict() {
-        let mut ws = Worksheet::from_script("x := 2\nx := 3\ny := x + 1\ne := 5\nm := 1\nsin(t) := t\nx =");
+        let mut ws =
+            Worksheet::from_script("x := 2\nx := 3\ny := x + 1\ne := 5\nm := 1\nsin(t) := t\nx =");
         let r = ws.recalculate();
         assert_eq!(r[0].warning, None, "a first definition is fine");
-        assert!(r[1].warning.as_deref().unwrap().contains("already defined above"));
+        assert!(
+            r[1].warning
+                .as_deref()
+                .unwrap()
+                .contains("already defined above")
+        );
         assert_eq!(r[1].kind, ResultKind::Define, "only a warning");
         assert_eq!(r[2].warning, None);
-        assert!(r[3].warning.as_deref().unwrap().contains("built-in constant"));
-        assert_eq!(r[4].warning, None, "a variable may share its name with a unit");
-        assert!(r[5].warning.as_deref().unwrap().contains("built-in function"));
+        assert!(
+            r[3].warning
+                .as_deref()
+                .unwrap()
+                .contains("built-in constant")
+        );
+        assert_eq!(
+            r[4].warning, None,
+            "a variable may share its name with a unit"
+        );
+        assert!(
+            r[5].warning
+                .as_deref()
+                .unwrap()
+                .contains("built-in function")
+        );
         assert_eq!(r[6].display.as_deref(), Some("3"));
         // a function named like a unit does not hide the unit
-        let r = Worksheet::from_script("h(a) := a + 1
+        let r = Worksheet::from_script(
+            "h(a) := a + 1
 h(1) =
-t := 2 h").recalculate();
+t := 2 h",
+        )
+        .recalculate();
         assert_eq!(r[0].warning, None);
         assert_eq!(r[1].display.as_deref(), Some("2"));
 
@@ -838,14 +1028,26 @@ t := 2 h").recalculate();
         let r = ws.recalculate();
         assert_eq!(r[1].kind, ResultKind::Error);
         assert!(r[1].error.as_ref().unwrap().message.contains("strict"));
-        assert_eq!(r[6].display.as_deref(), Some("2"), "the rejected definition is not used");
+        assert_eq!(
+            r[6].display.as_deref(),
+            Some("2"),
+            "the rejected definition is not used"
+        );
     }
 
     #[test]
     fn variables_and_units_share_names() {
         // A the variable and A the ampere side by side
-        let r = Worksheet::from_script("A := 300 mm^2\nI := 2 A\nF := 10 kN\nσ := F/A = MPa\nI = A\nB =").recalculate();
-        assert!(r.iter().take(5).all(|r| r.error.is_none() && r.warning.is_none()), "{r:?}");
+        let r = Worksheet::from_script(
+            "A := 300 mm^2\nI := 2 A\nF := 10 kN\nσ := F/A = MPa\nI = A\nB =",
+        )
+        .recalculate();
+        assert!(
+            r.iter()
+                .take(5)
+                .all(|r| r.error.is_none() && r.warning.is_none()),
+            "{r:?}"
+        );
         assert_eq!(r[3].display.as_deref(), Some("33.333333"));
         assert_eq!(r[4].display.as_deref(), Some("2"));
         // a unit on its own is not a value
@@ -905,22 +1107,32 @@ t := 2 h").recalculate();
         let last = res.last().unwrap();
         assert_eq!(last.display.as_deref(), Some("15000"));
         assert_eq!(last.text.as_deref(), Some("M(F, L) = 15000"));
-        assert_eq!(res.iter().filter(|r| r.kind == ResultKind::Function).count(), 1);
+        assert_eq!(
+            res.iter()
+                .filter(|r| r.kind == ResultKind::Function)
+                .count(),
+            1
+        );
     }
 
     #[test]
     fn split_respects_brackets() {
-        assert_eq!(split_statements("a := 1; f(x;y)"), vec!["a := 1", " f(x;y)"]);
+        assert_eq!(
+            split_statements("a := 1; f(x;y)"),
+            vec!["a := 1", " f(x;y)"]
+        );
     }
 
     #[test]
     fn results_carry_units() {
-        let ws = Worksheet::from_script("F := 12 kN
+        let ws = Worksheet::from_script(
+            "F := 12 kN
 L := 5 m
 M := F*L/4
 M = kN*m
 M =
-F/(2 m)^2 = MPa");
+F/(2 m)^2 = MPa",
+        );
         let res = ws.recalculate();
         assert_eq!(res[0].text.as_deref(), Some("F := 12000 N"));
         assert_eq!(res[3].text.as_deref(), Some("M = 15 kN*m"));
@@ -931,12 +1143,14 @@ F/(2 m)^2 = MPa");
 
     #[test]
     fn matrix_and_complex_results() {
-        let ws = Worksheet::from_script("A := [1, 2; 3, 4]
+        let ws = Worksheet::from_script(
+            "A := [1, 2; 3, 4]
 A*2 =
 v := [1; 2] m
 v = mm
 z := 3 + 4i
-z*2 =");
+z*2 =",
+        );
         let res = ws.recalculate();
         assert_eq!(res[1].display.as_deref(), Some("[2, 4; 6, 8]"));
         assert_eq!(res[1].matrix, Some(vec![vec![2.0, 4.0], vec![6.0, 8.0]]));
@@ -960,7 +1174,11 @@ z*2 =");
             r.fsa = true;
         }
         let res = ws.recalculate();
-        let sub = |id: u64| res.iter().find(|r| r.id == id).and_then(|r| r.substituted.clone());
+        let sub = |id: u64| {
+            res.iter()
+                .find(|r| r.id == id)
+                .and_then(|r| r.substituted.clone())
+        };
         assert_eq!(sub(m).as_deref(), Some("12 kN*5 m/4"));
         // a calculated value is written as its result, in its unit
         assert_eq!(sub(s).as_deref(), Some("2400 (N/m)*(5 m)^2/8"));
@@ -974,7 +1192,15 @@ z*2 =");
         // f(40) would take ages (and recurse deeply) if it were evaluated
         // regions placed directly: from_script would calculate them to lay them out
         let mut ws = Worksheet::new();
-        for (i, src) in ["f(n) := if(n <= 1, 1, f(n-1) + f(n-2))", "x := f(40)", "y := 5 m = mm", "z := 1"].iter().enumerate() {
+        for (i, src) in [
+            "f(n) := if(n <= 1, 1, f(n-1) + f(n-2))",
+            "x := f(40)",
+            "y := 5 m = mm",
+            "z := 1",
+        ]
+        .iter()
+        .enumerate()
+        {
             ws.add_math(0.0, i as f32 * 40.0, *src);
         }
         let last = ws.evaluation_order()[3];

@@ -12,7 +12,11 @@ fn refine(f: &mut RealFn, mut a: f64, mut b: f64, mut fa: f64, mut fb: f64) -> O
     let mut side = 0;
     for _ in 0..200 {
         let c = (a * fb - b * fa) / (fb - fa);
-        let c = if c.is_finite() && c > a.min(b) && c < a.max(b) { c } else { 0.5 * (a + b) };
+        let c = if c.is_finite() && c > a.min(b) && c < a.max(b) {
+            c
+        } else {
+            0.5 * (a + b)
+        };
         let fc = f(c).ok()?;
         if fc == 0.0 || (b - a).abs() <= 4.0 * f64::EPSILON * c.abs().max(f64::MIN_POSITIVE) {
             return Some(c);
@@ -41,7 +45,10 @@ fn refine(f: &mut RealFn, mut a: f64, mut b: f64, mut fa: f64, mut fb: f64) -> O
 pub fn roots_in(f: &mut RealFn, a: f64, b: f64, n: usize) -> Vec<f64> {
     let (a, b) = (a.min(b), a.max(b));
     let xs: Vec<f64> = (0..=n).map(|k| a + (b - a) * k as f64 / n as f64).collect();
-    let ys: Vec<Option<f64>> = xs.iter().map(|&x| f(x).ok().filter(|y| y.is_finite())).collect();
+    let ys: Vec<Option<f64>> = xs
+        .iter()
+        .map(|&x| f(x).ok().filter(|y| y.is_finite()))
+        .collect();
     let mut roots: Vec<f64> = Vec::new();
     let tol = 1e-9 * (b - a).max(f64::MIN_POSITIVE);
     let push = |r: f64, roots: &mut Vec<f64>| {
@@ -50,7 +57,9 @@ pub fn roots_in(f: &mut RealFn, a: f64, b: f64, n: usize) -> Vec<f64> {
         }
     };
     for k in 0..n {
-        let (Some(y0), Some(y1)) = (ys[k], ys[k + 1]) else { continue };
+        let (Some(y0), Some(y1)) = (ys[k], ys[k + 1]) else {
+            continue;
+        };
         if y0 == 0.0 {
             push(xs[k], &mut roots);
         } else if y0.signum() != y1.signum()
@@ -98,7 +107,10 @@ pub fn root_near(f: &mut RealFn, guess: f64) -> Option<f64> {
     for k in 0..8 {
         let w = scale * 10f64.powi(k);
         let rs = roots_in(f, guess - w, guess + w, 200);
-        if let Some(r) = rs.into_iter().min_by(|p, q| (p - guess).abs().total_cmp(&(q - guess).abs())) {
+        if let Some(r) = rs
+            .into_iter()
+            .min_by(|p, q| (p - guess).abs().total_cmp(&(q - guess).abs()))
+        {
             return Some(r);
         }
     }
@@ -126,7 +138,12 @@ const WGK: [f64; 8] = [
     0.209_482_141_084_727_83,
 ];
 /// Gauss weights for the odd Kronrod nodes XGK[1], XGK[3], XGK[5], XGK[7].
-const WG: [f64; 4] = [0.129_484_966_168_869_7, 0.279_705_391_489_276_7, 0.381_830_050_505_118_9, 0.417_959_183_673_469_4];
+const WG: [f64; 4] = [
+    0.129_484_966_168_869_7,
+    0.279_705_391_489_276_7,
+    0.381_830_050_505_118_9,
+    0.417_959_183_673_469_4,
+];
 
 /// Gauss–Kronrod 7/15 on one interval: (estimate, error estimate).
 fn gk15(f: &mut RealFn, a: f64, b: f64) -> Result<(f64, f64), String> {
@@ -167,7 +184,9 @@ pub fn integrate(f: &mut RealFn, a: f64, b: f64) -> Result<f64, String> {
             }
             return Err("the integral did not converge".into());
         }
-        let worst = (0..parts.len()).max_by(|&i, &j| parts[i].2.1.total_cmp(&parts[j].2.1)).unwrap_or(0);
+        let worst = (0..parts.len())
+            .max_by(|&i, &j| parts[i].2.1.total_cmp(&parts[j].2.1))
+            .unwrap_or(0);
         let (lo, hi, _) = parts.swap_remove(worst);
         let mid = 0.5 * (lo + hi);
         parts.push((lo, mid, gk15(f, lo, mid)?));
@@ -192,7 +211,9 @@ pub fn derivative(f: &mut RealFn, x: f64) -> Result<f64, String> {
         for j in 1..=i {
             a[j][i] = (a[j - 1][i] * fac - a[j - 1][i - 1]) / (fac - 1.0);
             fac *= CON2;
-            let e = (a[j][i] - a[j - 1][i]).abs().max((a[j][i] - a[j - 1][i - 1]).abs());
+            let e = (a[j][i] - a[j - 1][i])
+                .abs()
+                .max((a[j][i] - a[j - 1][i - 1]).abs());
             if e <= err {
                 err = e;
                 best = a[j][i];
@@ -216,10 +237,19 @@ pub fn polyroots(coeffs: &[Scalar]) -> Result<Vec<Scalar>, String> {
         return Err("polyroots needs a polynomial of degree 1 or more".into());
     }
     let lead = c[n];
-    let c: Vec<Scalar> = c.iter().map(|x| x.div(lead).expect("nonzero lead")).collect();
-    let eval = |z: Scalar| c.iter().rev().fold(Scalar::number(0.0), |acc, k| acc.mul(z).add(*k).expect("unitless"));
+    let c: Vec<Scalar> = c
+        .iter()
+        .map(|x| x.div(lead).expect("nonzero lead"))
+        .collect();
+    let eval = |z: Scalar| {
+        c.iter().rev().fold(Scalar::number(0.0), |acc, k| {
+            acc.mul(z).add(*k).expect("unitless")
+        })
+    };
     let seed = Scalar::complex(0.4, 0.9);
-    let mut z: Vec<Scalar> = (0..n).map(|k| seed.pow(Scalar::number(k as f64)).expect("power")).collect();
+    let mut z: Vec<Scalar> = (0..n)
+        .map(|k| seed.pow(Scalar::number(k as f64)).expect("power"))
+        .collect();
     for _ in 0..1000 {
         let mut change = 0.0f64;
         for i in 0..n {
@@ -229,7 +259,9 @@ pub fn polyroots(coeffs: &[Scalar]) -> Result<Vec<Scalar>, String> {
                     den = den.mul(z[i].sub(z[j]).expect("unitless"));
                 }
             }
-            let Ok(step) = eval(z[i]).div(den) else { continue };
+            let Ok(step) = eval(z[i]).div(den) else {
+                continue;
+            };
             z[i] = z[i].sub(step).expect("unitless");
             change = change.max(step.abs() / z[i].abs().max(1.0));
         }
@@ -242,10 +274,19 @@ pub fn polyroots(coeffs: &[Scalar]) -> Result<Vec<Scalar>, String> {
         .map(|r| {
             let r = r.cleaned();
             // snap tiny imaginary parts of real roots
-            if r.im.abs() <= 1e-10 * r.abs().max(1.0) { Scalar::number(r.re) } else { r }
+            if r.im.abs() <= 1e-10 * r.abs().max(1.0) {
+                Scalar::number(r.re)
+            } else {
+                r
+            }
         })
         .collect();
-    out.sort_by(|p, q| p.im.abs().total_cmp(&q.im.abs()).then(p.re.total_cmp(&q.re)).then(p.im.total_cmp(&q.im)));
+    out.sort_by(|p, q| {
+        p.im.abs()
+            .total_cmp(&q.im.abs())
+            .then(p.re.total_cmp(&q.re))
+            .then(p.im.total_cmp(&q.im))
+    });
     Ok(out)
 }
 
@@ -282,7 +323,10 @@ mod tests {
     #[test]
     fn polynomial_roots() {
         // x^2 - 3x + 2 = (x-1)(x-2)
-        let c: Vec<Scalar> = [2.0, -3.0, 1.0].iter().map(|v| Scalar::number(*v)).collect();
+        let c: Vec<Scalar> = [2.0, -3.0, 1.0]
+            .iter()
+            .map(|v| Scalar::number(*v))
+            .collect();
         let r = polyroots(&c).unwrap();
         assert!((r[0].re - 1.0).abs() < 1e-12 && (r[1].re - 2.0).abs() < 1e-12 && r[0].im == 0.0);
         // x^2 + 1

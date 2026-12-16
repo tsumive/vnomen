@@ -2,33 +2,33 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! vNomen desktop app (egui). All math is done by the `engine` crate.
 
+mod about;
 mod backstage;
 mod busy;
-mod search;
 mod canvas;
 mod clipboard;
-mod svg_png;
-mod crash;
-mod pages;
-mod pdf;
-mod print;
-mod pictures;
-mod rich_text;
-mod about;
-mod palette;
 mod complete;
 mod conversion;
-mod names;
+mod crash;
 mod editor;
 mod files;
 mod fonts;
 mod icons;
 mod math_render;
+mod names;
+mod pages;
+mod palette;
+mod pdf;
+mod pictures;
 mod plot_view;
+mod print;
 mod ribbon;
+mod rich_text;
+mod search;
 mod sections;
-mod start;
 mod shot;
+mod start;
+mod svg_png;
 
 use eframe::egui::{self, Key, KeyboardShortcut, Modifiers, Rect};
 use engine::{RegionResult, ResultKind, Worksheet};
@@ -43,7 +43,11 @@ fn zoom_percent(z: f32) -> i32 {
 /// The next 10 % step up or down from `pct`, within 50–150 %; an off-step
 /// value (67 % after Ctrl+wheel) goes to the neighbouring step (70 % or 60 %).
 fn zoom_step(pct: i32, up: bool) -> i32 {
-    let next = if up { (pct.div_euclid(ZOOM_STEP) + 1) * ZOOM_STEP } else { (pct + ZOOM_STEP - 1).div_euclid(ZOOM_STEP) * ZOOM_STEP - ZOOM_STEP };
+    let next = if up {
+        (pct.div_euclid(ZOOM_STEP) + 1) * ZOOM_STEP
+    } else {
+        (pct + ZOOM_STEP - 1).div_euclid(ZOOM_STEP) * ZOOM_STEP - ZOOM_STEP
+    };
     next.clamp(zoom_percent(ZOOM_MIN), zoom_percent(ZOOM_MAX))
 }
 
@@ -59,7 +63,11 @@ fn main() -> eframe::Result {
             .with_icon(app_icon()),
         ..Default::default()
     };
-    eframe::run_native("vNomen", options, Box::new(|cc| Ok(Box::new(VnomenApp::new(cc)))))
+    eframe::run_native(
+        "vNomen",
+        options,
+        Box::new(|cc| Ok(Box::new(VnomenApp::new(cc)))),
+    )
 }
 
 /// The window icon (assets/vnomen.ico holds the same picture for the .exe; assets/icon.png is the 4096 px source).
@@ -68,7 +76,11 @@ fn app_icon() -> egui::IconData {
     match image::load_from_memory(png) {
         Ok(img) => {
             let img = img.to_rgba8();
-            egui::IconData { width: img.width(), height: img.height(), rgba: img.into_raw() }
+            egui::IconData {
+                width: img.width(),
+                height: img.height(),
+                rgba: img.into_raw(),
+            }
         }
         Err(_) => egui::IconData::default(),
     }
@@ -346,9 +358,16 @@ impl VnomenApp {
         // the interface follows the Windows display scale, times the user's choice
         cc.egui_ctx.set_zoom_factor(prefs.ui_scale);
         // math font: the one chosen last time, else the built-in Libertinus Math
-        let chosen = prefs.math_font.as_deref().and_then(|name| app.font_library.load(name));
+        let chosen = prefs
+            .math_font
+            .as_deref()
+            .and_then(|name| app.font_library.load(name));
         if prefs.math_font.is_some() && chosen.is_none() {
-            app.status = format!("Font '{}' is not installed — using {}", prefs.math_font.as_deref().unwrap_or(""), fonts::BUILTIN);
+            app.status = format!(
+                "Font '{}' is not installed — using {}",
+                prefs.math_font.as_deref().unwrap_or(""),
+                fonts::BUILTIN
+            );
             app.prefs.math_font = None;
         }
         math_render::set_math_italic(fonts::install(&cc.egui_ctx, chosen));
@@ -368,7 +387,10 @@ impl VnomenApp {
         if app.shot.is_some()
             && let Ok(q) = std::env::var("VNOMEN_FIND")
         {
-            app.search = Some(search::Search { query: q, ..Default::default() });
+            app.search = Some(search::Search {
+                query: q,
+                ..Default::default()
+            });
         }
         if app.shot.is_some() && std::env::var("VNOMEN_TAB").is_ok_and(|t| t == "file") {
             app.backstage_open = true;
@@ -380,7 +402,9 @@ impl VnomenApp {
             app.prefs.natural = std::env::var_os("VNOMEN_NATURAL").is_some();
             app.prefs.grid = std::env::var_os("VNOMEN_NOGRID").is_none();
             app.prefs.page_view = std::env::var_os("VNOMEN_PAGES").is_some();
-            if std::env::var_os("VNOMEN_PRINT").is_some() || std::env::var_os("VNOMEN_PDF").is_some() {
+            if std::env::var_os("VNOMEN_PRINT").is_some()
+                || std::env::var_os("VNOMEN_PDF").is_some()
+            {
                 app.print.open = true;
                 app.print.save_requested = std::env::var_os("VNOMEN_PDF").is_some();
                 if let Ok(m) = std::env::var("VNOMEN_PRINT") {
@@ -399,14 +423,20 @@ impl VnomenApp {
             }
             if std::env::var("VNOMEN_EDIT").is_ok_and(|v| v == "plot") {
                 let first = app.ws.evaluation_order().into_iter().find(|id| {
-                    app.ws.regions.iter().any(|r| r.id == *id && matches!(r.kind, engine::RegionKind::Plot(_)))
+                    app.ws
+                        .regions
+                        .iter()
+                        .any(|r| r.id == *id && matches!(r.kind, engine::RegionKind::Plot(_)))
                 });
                 if let Some(id) = first {
                     app.insert_plot_edit_for_shot(id);
                 }
             } else if shot.edit_first {
                 let first = app.ws.evaluation_order().into_iter().find(|id| {
-                    app.ws.regions.iter().any(|r| r.id == *id && matches!(r.kind, engine::RegionKind::Math { .. }))
+                    app.ws
+                        .regions
+                        .iter()
+                        .any(|r| r.id == *id && matches!(r.kind, engine::RegionKind::Math { .. }))
                 });
                 if let Some(id) = first {
                     app.start_editing(&cc.egui_ctx, id, None);
@@ -444,11 +474,15 @@ impl VnomenApp {
         self.edit_snapshot = None;
         self.editing = None;
         self.editor = None;
-        if self.selected.is_some_and(|id| !self.ws.regions.iter().any(|r| r.id == id)) {
+        if self
+            .selected
+            .is_some_and(|id| !self.ws.regions.iter().any(|r| r.id == id))
+        {
             self.selected = None;
         }
         let ws = &self.ws;
-        self.group.retain(|id| ws.regions.iter().any(|r| r.id == *id));
+        self.group
+            .retain(|id| ws.regions.iter().any(|r| r.id == *id));
         self.dirty = true;
     }
 
@@ -474,7 +508,9 @@ impl VnomenApp {
         if self.editing.is_some() {
             "Editing — Enter for a new region below, Esc to finish".into()
         } else if n > 1 {
-            format!("{n} regions selected — drag one to move them all, Alt + drag to copy, Delete to remove")
+            format!(
+                "{n} regions selected — drag one to move them all, Alt + drag to copy, Delete to remove"
+            )
         } else if n == 1 {
             "1 region selected — Delete to remove, Alt + drag to copy".into()
         } else {
@@ -497,16 +533,27 @@ impl VnomenApp {
     fn zoom_control(&self, ui: &mut egui::Ui) -> Option<Action> {
         let mut action = None;
         let pct = format!("{:.0} %", self.canvas_zoom * 100.0);
-        let label = ui.add_sized([42.0, 18.0], egui::Button::new(pct).frame(false)).on_hover_text("Page zoom — click for 100 % (Ctrl + 0)");
+        let label = ui
+            .add_sized([42.0, 18.0], egui::Button::new(pct).frame(false))
+            .on_hover_text("Page zoom — click for 100 % (Ctrl + 0)");
         if label.clicked() {
             action = Some(Action::ZoomReset);
         }
         let step = |ui: &mut egui::Ui, text: &str, enabled: bool, tip: &str| {
-            ui.add_enabled(enabled, egui::Button::new(egui::RichText::new(text).size(15.0).strong()).min_size(egui::vec2(22.0, 18.0)))
-                .on_hover_text(tip)
-                .clicked()
+            ui.add_enabled(
+                enabled,
+                egui::Button::new(egui::RichText::new(text).size(15.0).strong())
+                    .min_size(egui::vec2(22.0, 18.0)),
+            )
+            .on_hover_text(tip)
+            .clicked()
         };
-        if step(ui, "+", self.canvas_zoom < ZOOM_MAX - 1e-3, "Zoom in 10 % (Ctrl + Plus)") {
+        if step(
+            ui,
+            "+",
+            self.canvas_zoom < ZOOM_MAX - 1e-3,
+            "Zoom in 10 % (Ctrl + Plus)",
+        ) {
             action = Some(Action::ZoomIn);
         }
         // Whole percents, and only the user's own drag/click/keys count as a change:
@@ -516,13 +563,23 @@ impl VnomenApp {
         let mut pct = current;
         ui.spacing_mut().slider_width = 110.0;
         let range = zoom_percent(ZOOM_MIN)..=zoom_percent(ZOOM_MAX);
-        let slider = egui::Slider::new(&mut pct, range).step_by(10.0).show_value(false);
-        let resp = ui.add(slider).on_hover_text("Page zoom, 50–150 % (Ctrl + mouse wheel)");
+        let slider = egui::Slider::new(&mut pct, range)
+            .step_by(10.0)
+            .show_value(false);
+        let resp = ui
+            .add(slider)
+            .on_hover_text("Page zoom, 50–150 % (Ctrl + mouse wheel)");
         let by_user = resp.dragged() || resp.clicked() || resp.has_focus();
         if by_user && pct != current && action.is_none() {
             action = Some(Action::SetZoom(pct as f32 / 100.0));
         }
-        if step(ui, "−", self.canvas_zoom > ZOOM_MIN + 1e-3, "Zoom out 10 % (Ctrl + Minus)") && action.is_none() {
+        if step(
+            ui,
+            "−",
+            self.canvas_zoom > ZOOM_MIN + 1e-3,
+            "Zoom out 10 % (Ctrl + Minus)",
+        ) && action.is_none()
+        {
             action = Some(Action::ZoomOut);
         }
         action
@@ -533,7 +590,10 @@ impl VnomenApp {
         for id in self.ws.evaluation_order() {
             if let Some(r) = self.results.get(&id) {
                 match r.kind {
-                    ResultKind::Eval | ResultKind::Symbolic | ResultKind::Define | ResultKind::Function => {
+                    ResultKind::Eval
+                    | ResultKind::Symbolic
+                    | ResultKind::Define
+                    | ResultKind::Function => {
                         out += &format!("{}\n", r.text.as_deref().unwrap_or(r.input.trim()));
                     }
                     ResultKind::Error => {
@@ -582,11 +642,22 @@ impl VnomenApp {
             Action::ToggleSections => {
                 self.prefs.show_sections = !self.prefs.show_sections;
                 self.prefs.save();
-                self.status = if self.prefs.show_sections { "Sections shown".into() } else { "Sections hidden — folded sections are marked \"contains hidden item(s)\"".into() };
+                self.status = if self.prefs.show_sections {
+                    "Sections shown".into()
+                } else {
+                    "Sections hidden — folded sections are marked \"contains hidden item(s)\""
+                        .into()
+                };
             }
             Action::ToggleFsaAll => {
                 let calc = self.calculation_regions();
-                let all = !calc.is_empty() && self.ws.regions.iter().filter(|r| calc.contains(&r.id)).all(|r| r.fsa);
+                let all = !calc.is_empty()
+                    && self
+                        .ws
+                        .regions
+                        .iter()
+                        .filter(|r| calc.contains(&r.id))
+                        .all(|r| r.fsa);
                 self.set_fsa(&calc, !all);
             }
             Action::PageSetup => self.page_setup.open = !self.page_setup.open,
@@ -649,7 +720,12 @@ impl VnomenApp {
             }
             Action::Delete => self.delete_selection(),
             Action::InsertPictureFile => self.insert_picture_dialog(),
-            Action::PastePicture => self.run_slow("paste-picture", "Pasting the picture…", |app, _| app.paste_picture(), ctx),
+            Action::PastePicture => self.run_slow(
+                "paste-picture",
+                "Pasting the picture…",
+                |app, _| app.paste_picture(),
+                ctx,
+            ),
             Action::Recalculate => {
                 self.recalculate();
                 if self.calc_job.is_none() {
@@ -666,7 +742,13 @@ impl VnomenApp {
             Action::Insert { text, cursor_back } => self.insert_at_cursor(ctx, &text, cursor_back),
             Action::InsertMatrix { rows, cols } => self.insert_matrix(ctx, rows, cols),
             Action::MatrixEdit { row, add } => {
-                let done = self.editor.as_mut().is_some_and(|e| if add { e.matrix_add(row) } else { e.matrix_remove(row) });
+                let done = self.editor.as_mut().is_some_and(|e| {
+                    if add {
+                        e.matrix_add(row)
+                    } else {
+                        e.matrix_remove(row)
+                    }
+                });
                 if done {
                     self.sync_editor();
                 } else {
@@ -692,7 +774,13 @@ impl VnomenApp {
                 }
             }
             Action::PlotToggle { grid } => {
-                if !self.plot_change(|s| if grid { s.grid = !s.grid } else { s.legend = !s.legend }) {
+                if !self.plot_change(|s| {
+                    if grid {
+                        s.grid = !s.grid
+                    } else {
+                        s.legend = !s.legend
+                    }
+                }) {
                     self.status = "Select a plot first".into();
                 }
             }
@@ -719,7 +807,11 @@ impl VnomenApp {
                 self.dark = !self.dark;
                 self.prefs.dark = self.dark;
                 self.prefs.save();
-                ctx.set_visuals(if self.dark { egui::Visuals::dark() } else { egui::Visuals::light() });
+                ctx.set_visuals(if self.dark {
+                    egui::Visuals::dark()
+                } else {
+                    egui::Visuals::light()
+                });
             }
             Action::ToggleHelp => self.help_open = !self.help_open,
             Action::OpenGuide(chapter) => {
@@ -753,7 +845,10 @@ impl VnomenApp {
                 return Some(Action::OpenGuide(None));
             }
             if !typing && sc(Modifiers::COMMAND, Key::Period) {
-                return Some(Action::Insert { text: "→".into(), cursor_back: 0 });
+                return Some(Action::Insert {
+                    text: "→".into(),
+                    cursor_back: 0,
+                });
             }
             if sc(Modifiers::COMMAND | Modifiers::SHIFT, Key::S) {
                 return Some(Action::SaveAs);
@@ -790,7 +885,9 @@ impl VnomenApp {
                 if sc(Modifiers::COMMAND, Key::Z) {
                     return Some(Action::Undo);
                 }
-                if sc(Modifiers::COMMAND, Key::Y) || sc(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) {
+                if sc(Modifiers::COMMAND, Key::Y)
+                    || sc(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)
+                {
                     return Some(Action::Redo);
                 }
                 if !math_editing && sc(Modifiers::NONE, Key::Delete) {
@@ -814,7 +911,12 @@ impl eframe::App for VnomenApp {
             return;
         }
         raw_input.events.retain(|e| match e {
-            egui::Event::Key { key: egui::Key::Tab, pressed, modifiers, .. } if !modifiers.command && !modifiers.alt => {
+            egui::Event::Key {
+                key: egui::Key::Tab,
+                pressed,
+                modifiers,
+                ..
+            } if !modifiers.command && !modifiers.alt => {
                 if *pressed {
                     self.pending_tabs += 1;
                 }
@@ -826,7 +928,8 @@ impl eframe::App for VnomenApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         // a crash while drawing: keep the worksheet and say where it went
-        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame_ui(ui, frame)));
+        let ran =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame_ui(ui, frame)));
         if ran.is_err() {
             self.rescue_after_crash();
         }
@@ -848,11 +951,21 @@ impl VnomenApp {
             panic!("test crash (VNOMEN_TEST_CRASH is set)");
         }
         let mut scripted = Vec::new();
-        for step in self.shot.as_mut().map(|s| s.take_steps()).unwrap_or_default() {
+        for step in self
+            .shot
+            .as_mut()
+            .map(|s| s.take_steps())
+            .unwrap_or_default()
+        {
             match step {
                 shot::Step::Events(events) => {
                     // the mouse goes in before egui reads the input (next frame)
-                    let (mouse, keys): (Vec<_>, Vec<_>) = events.into_iter().partition(|e| matches!(e, egui::Event::PointerMoved(_) | egui::Event::PointerButton { .. }));
+                    let (mouse, keys): (Vec<_>, Vec<_>) = events.into_iter().partition(|e| {
+                        matches!(
+                            e,
+                            egui::Event::PointerMoved(_) | egui::Event::PointerButton { .. }
+                        )
+                    });
                     self.scripted_mouse.extend(mouse);
                     ctx.input_mut(|i| i.events.extend(keys));
                 }
@@ -867,7 +980,9 @@ impl VnomenApp {
             match self.start_ui(ui) {
                 Some(Action::New) => self.proceed(&ctx, files::Pending::New),
                 Some(Action::Open) => self.proceed(&ctx, files::Pending::Open(None)),
-                Some(Action::OpenRecent(path)) => self.proceed(&ctx, files::Pending::Open(Some(path))),
+                Some(Action::OpenRecent(path)) => {
+                    self.proceed(&ctx, files::Pending::Open(Some(path)))
+                }
                 _ => {}
             }
             self.handle_close(&ctx);
@@ -884,7 +999,9 @@ impl VnomenApp {
         actions.extend(scripted);
 
         egui::Panel::top("ribbon")
-            .frame(egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, 6)))
+            .frame(
+                egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, 6)),
+            )
             .show(ui, |ui| {
                 let rc = RibbonContext {
                     can_undo: !self.undo.is_empty(),
@@ -895,27 +1012,45 @@ impl VnomenApp {
                     help_open: self.help_open,
                     ui_scale: ctx.zoom_factor(),
                     os_scale: ctx.native_pixels_per_point().unwrap_or(1.0),
-                    math_font: self.prefs.math_font.clone().unwrap_or_else(|| fonts::BUILTIN.to_string()),
+                    math_font: self
+                        .prefs
+                        .math_font
+                        .clone()
+                        .unwrap_or_else(|| fonts::BUILTIN.to_string()),
                     grid: self.prefs.grid,
                     natural: self.prefs.natural,
                     page_view: self.prefs.page_view,
                     show_sections: self.prefs.show_sections,
                     fsa: {
                         let calc = self.calculation_regions();
-                        let on = self.ws.regions.iter().filter(|r| r.fsa && calc.contains(&r.id)).count();
+                        let on = self
+                            .ws
+                            .regions
+                            .iter()
+                            .filter(|r| r.fsa && calc.contains(&r.id))
+                            .count();
                         (on, calc.len())
                     },
                     font_names: self.font_library.names(),
                     text: self.text_state(),
                     recent_fonts: self.document_fonts(),
-                    plot_selected: self
-                        .selected
-                        .is_some_and(|id| self.ws.regions.iter().any(|r| r.id == id && matches!(r.kind, engine::RegionKind::Plot(_)))),
+                    plot_selected: self.selected.is_some_and(|id| {
+                        self.ws
+                            .regions
+                            .iter()
+                            .any(|r| r.id == id && matches!(r.kind, engine::RegionKind::Plot(_)))
+                    }),
                     plot_traces: self
                         .selected
                         .and_then(|id| self.ws.regions.iter().find(|r| r.id == id))
                         .and_then(|r| match &r.kind {
-                            engine::RegionKind::Plot(s) => Some(s.traces.iter().enumerate().map(|(k, t)| (t.clone(), s.style(k))).collect()),
+                            engine::RegionKind::Plot(s) => Some(
+                                s.traces
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(k, t)| (t.clone(), s.style(k)))
+                                    .collect(),
+                            ),
                             _ => None,
                         })
                         .unwrap_or_default(),
@@ -979,9 +1114,11 @@ impl VnomenApp {
         });
 
         if self.help_open {
-            egui::Panel::right("help").default_size(320.0).show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, canvas::help_ui);
-            });
+            egui::Panel::right("help")
+                .default_size(320.0)
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical().show(ui, canvas::help_ui);
+                });
         }
 
         let panel = egui::CentralPanel::default().show(ui, |ui| {
@@ -1019,8 +1156,11 @@ impl VnomenApp {
         if let Some(shot) = &mut self.shot {
             // debug: VNOMEN_RECTS=out.json writes each region's box on the page (id → [x0, y0, x1, y1])
             if let Some(path) = std::env::var_os("VNOMEN_RECTS") {
-                let boxes: std::collections::BTreeMap<u64, [f32; 4]> =
-                    self.region_rects.iter().map(|(id, r)| (*id, [r.min.x, r.min.y, r.max.x, r.max.y])).collect();
+                let boxes: std::collections::BTreeMap<u64, [f32; 4]> = self
+                    .region_rects
+                    .iter()
+                    .map(|(id, r)| (*id, [r.min.x, r.min.y, r.max.x, r.max.y]))
+                    .collect();
                 let _ = std::fs::write(path, serde_json::to_string(&boxes).unwrap_or_default());
             }
             shot.tick(&ctx);
@@ -1075,7 +1215,11 @@ fn welcome_sheet() -> Worksheet {
     math(300.0, 1010.0, "abs(z) + sqrt(-9) =");
     math(0.0, 1060.0, "solve(x^3 - 2*x - 5, x) =");
     math(300.0, 1060.0, "integral(x^2, x, 0, 3) =");
-    math(0.0, 1110.0, "s(n) := line(t := 0, for(k, 1..n, t := t + k^2), t)");
+    math(
+        0.0,
+        1110.0,
+        "s(n) := line(t := 0, for(k, 1..n, t := t + k^2), t)",
+    );
     math(0.0, 1160.0, "s(10) =");
     math(0.0, 1300.0, "diff(x^2*sin(x), x) →");
     math(360.0, 1300.0, "integral(3*x^2 + 2/x, x) →");
@@ -1085,15 +1229,71 @@ fn welcome_sheet() -> Worksheet {
     math(0.0, 1560.0, "expand(f(t + 1)) →");
     math(360.0, 1560.0, "sqrt(8) + 1/3 + 1/6 →");
     math(400.0, 1700.0, "P := [0, 1; 1, 3; 2, 2.5; 3, 4; 4, 3.2]");
-    ws.add_plot(0.0, 1700.0, engine::PlotSpec::new(&["sin(x)", "f(x)/10", "tan(x)"], -6.0, 6.0));
-    ws.add_plot(400.0, 1900.0, engine::PlotSpec { width: 320.0, height: 200.0, ..engine::PlotSpec::new(&["P", "2*sqrt(x)"], 0.0, 4.5) });
-    ws.add_text(0.0, 0.0, "Welcome to vNomen — click empty space to add math, click a formula to edit.");
+    ws.add_plot(
+        0.0,
+        1700.0,
+        engine::PlotSpec::new(&["sin(x)", "f(x)/10", "tan(x)"], -6.0, 6.0),
+    );
+    ws.add_plot(
+        400.0,
+        1900.0,
+        engine::PlotSpec {
+            width: 320.0,
+            height: 200.0,
+            ..engine::PlotSpec::new(&["P", "2*sqrt(x)"], 0.0, 4.5)
+        },
+    );
+    ws.add_text(
+        0.0,
+        0.0,
+        "Welcome to vNomen — click empty space to add math, click a formula to edit.",
+    );
     ws.add_text(0.0, 180.0, "Functions, roots and powers");
     ws.add_text(0.0, 460.0, "Recursion, units and errors");
-    ws.add_text(0.0, 780.0, "Matrices, complex numbers, solvers and programming");
-    ws.add_text(0.0, 1250.0, "Symbolic algebra — end a line with → (type -> or press Ctrl+.)");
-    ws.add_text(0.0, 1650.0, "Plots — click one to edit its functions; wheel to zoom, drag to pan");
+    ws.add_text(
+        0.0,
+        780.0,
+        "Matrices, complex numbers, solvers and programming",
+    );
+    ws.add_text(
+        0.0,
+        1250.0,
+        "Symbolic algebra — end a line with → (type -> or press Ctrl+.)",
+    );
+    ws.add_text(
+        0.0,
+        1650.0,
+        "Plots — click one to edit its functions; wheel to zoom, drag to pan",
+    );
     ws
+}
+
+/// A clickable status-bar item drawn as a link: underlined, a hand cursor, and
+/// a soft highlight while hovered.
+fn status_link(ui: &mut egui::Ui, text: String, color: egui::Color32) -> egui::Response {
+    // only the words are underlined, not the ⚠ in front
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let mut job = egui::text::LayoutJob::default();
+    job.append("⚠ ", 0.0, egui::TextFormat::simple(font.clone(), color));
+    job.append(
+        &text,
+        0.0,
+        egui::TextFormat {
+            underline: egui::Stroke::new(1.0, color),
+            ..egui::TextFormat::simple(font, color)
+        },
+    );
+    let galley = ui.fonts_mut(|f| f.layout_job(job));
+    let (rect, resp) =
+        ui.allocate_exact_size(galley.size() + egui::vec2(8.0, 2.0), egui::Sense::click());
+    if resp.hovered() {
+        ui.painter()
+            .rect_filled(rect, 3, color.gamma_multiply(0.15));
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    ui.painter()
+        .galley(rect.min + egui::vec2(4.0, 1.0), galley, color);
+    resp
 }
 
 #[cfg(test)]
@@ -1126,22 +1326,4 @@ mod zoom_tests {
         assert_eq!(zoom_percent(0.6), 60);
         assert_eq!(zoom_percent(0.7), 70);
     }
-}
-
-/// A clickable status-bar item drawn as a link: underlined, a hand cursor, and
-/// a soft highlight while hovered.
-fn status_link(ui: &mut egui::Ui, text: String, color: egui::Color32) -> egui::Response {
-    // only the words are underlined, not the ⚠ in front
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let mut job = egui::text::LayoutJob::default();
-    job.append("⚠ ", 0.0, egui::TextFormat::simple(font.clone(), color));
-    job.append(&text, 0.0, egui::TextFormat { underline: egui::Stroke::new(1.0, color), ..egui::TextFormat::simple(font, color) });
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let (rect, resp) = ui.allocate_exact_size(galley.size() + egui::vec2(8.0, 2.0), egui::Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(rect, 3, color.gamma_multiply(0.15));
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-    }
-    ui.painter().galley(rect.min + egui::vec2(4.0, 1.0), galley, color);
-    resp
 }

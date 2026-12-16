@@ -37,11 +37,22 @@ pub struct DisplayUnit {
 /// What executing one statement produced.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
-    Defined { name: String, value: Value },
-    FunctionDefined { name: String, params: Vec<String> },
-    Value { value: Value, unit: Option<DisplayUnit> },
+    Defined {
+        name: String,
+        value: Value,
+    },
+    FunctionDefined {
+        name: String,
+        params: Vec<String>,
+    },
+    Value {
+        value: Value,
+        unit: Option<DisplayUnit>,
+    },
     /// `expr →`: the simplified expression
-    Symbolic { expr: Expr },
+    Symbolic {
+        expr: Expr,
+    },
 }
 
 /// Variables and user functions visible to the worksheet, in definition order.
@@ -81,7 +92,12 @@ fn var_name(e: &Expr, what: &str) -> Result<String> {
 /// A 1-based index from a value.
 fn to_index(v: &Value, span: Span) -> Result<usize> {
     match v.quantity() {
-        Some(q) if q.is_dimensionless() && q.value >= 1.0 && q.value.fract() == 0.0 && q.value <= 1e9 => {
+        Some(q)
+            if q.is_dimensionless()
+                && q.value >= 1.0
+                && q.value.fract() == 0.0
+                && q.value <= 1e9 =>
+        {
             Ok(q.value as usize)
         }
         _ => Err(err("an index must be a whole number from 1", span)),
@@ -90,7 +106,10 @@ fn to_index(v: &Value, span: Span) -> Result<usize> {
 
 fn index_get(v: &Value, idx: &[usize], span: Span) -> Result<Value> {
     let Value::Matrix(m) = v else {
-        return Err(err(format!("cannot index {} (only matrices and vectors)", v.describe()), span));
+        return Err(err(
+            format!("cannot index {} (only matrices and vectors)", v.describe()),
+            span,
+        ));
     };
     let (r, c) = match idx {
         [i] if m.cols == 1 => (*i, 1),
@@ -100,7 +119,13 @@ fn index_get(v: &Value, idx: &[usize], span: Span) -> Result<Value> {
         _ => return Err(err("an index needs one or two numbers", span)),
     };
     if r > m.rows || c > m.cols {
-        return Err(err(format!("index [{r}, {c}] is outside the {}×{} matrix", m.rows, m.cols), span));
+        return Err(err(
+            format!(
+                "index [{r}, {c}] is outside the {}×{} matrix",
+                m.rows, m.cols
+            ),
+            span,
+        ));
     }
     Ok(Value::Scalar(m.get(r - 1, c - 1)))
 }
@@ -112,7 +137,9 @@ fn index_set(old: Option<Value>, idx: &[usize], s: Scalar, span: Span) -> Result
         _ => Matrix::new(0, 0, Vec::new()),
     };
     let (r, c) = match idx {
-        [_] if m.rows > 1 && m.cols > 1 => return Err(err("use A[row, column] for a matrix", span)),
+        [_] if m.rows > 1 && m.cols > 1 => {
+            return Err(err("use A[row, column] for a matrix", span));
+        }
         [i] if m.rows == 1 && m.cols > 1 => (1, *i),
         [i] => (*i, 1),
         [i, j] => (*i, *j),
@@ -137,8 +164,14 @@ fn index_set(old: Option<Value>, idx: &[usize], s: Scalar, span: Span) -> Result
 fn real(v: &Value, what: &str, span: Span) -> Result<Scalar> {
     match v.scalar() {
         Some(s) if s.is_real() => Ok(s),
-        Some(_) => Err(err(format!("{what} must be a real number, not complex"), span)),
-        None => Err(err(format!("{what} must be a number, not {}", v.describe()), span)),
+        Some(_) => Err(err(
+            format!("{what} must be a real number, not complex"),
+            span,
+        )),
+        None => Err(err(
+            format!("{what} must be a number, not {}", v.describe()),
+            span,
+        )),
     }
 }
 
@@ -156,22 +189,37 @@ impl Env {
         vars.insert("i".to_string(), Value::Scalar(Scalar::complex(0.0, 1.0)));
         // "not a number": a point [NaN, NaN] breaks a plotted line
         vars.insert("NaN".to_string(), Value::number(f64::NAN));
-        Self { vars, funcs: HashMap::new(), defined: Default::default(), strict_names: false }
+        Self {
+            vars,
+            funcs: HashMap::new(),
+            defined: Default::default(),
+            strict_names: false,
+        }
     }
 
     /// What `name` already means, if a definition of it would replace something.
     /// A variable can replace an earlier variable, a constant or a unit; a
     /// function (a separate namespace) an earlier or a built-in function.
     pub fn name_in_use(&self, name: &str, function: bool) -> Option<String> {
-        let earlier = if function { self.funcs.contains_key(name) } else { self.defined.contains(name) && self.vars.contains_key(name) };
+        let earlier = if function {
+            self.funcs.contains_key(name)
+        } else {
+            self.defined.contains(name) && self.vars.contains_key(name)
+        };
         if earlier {
-            Some(format!("'{name}' is already defined above; this replaces it"))
+            Some(format!(
+                "'{name}' is already defined above; this replaces it"
+            ))
         } else if function && builtins::is_builtin(name) {
-            Some(format!("'{name}' is a built-in function; this replaces it from here on"))
+            Some(format!(
+                "'{name}' is a built-in function; this replaces it from here on"
+            ))
         } else if function {
             None
         } else if CONSTANTS.contains(&name) {
-            Some(format!("'{name}' is a built-in constant; this replaces it from here on"))
+            Some(format!(
+                "'{name}' is a built-in constant; this replaces it from here on"
+            ))
         } else {
             // a unit of the same name is fine: after a number ("5 A") and in a
             // display unit it stays the unit, elsewhere the name is the variable
@@ -191,7 +239,10 @@ impl Env {
     /// True when `name` is a variable, function or constant here. Units do not
     /// count: a unit name at the start of a region is a new variable.
     pub fn is_defined(&self, name: &str) -> bool {
-        self.vars.contains_key(name) || self.funcs.contains_key(name) || self.defined.contains(name) || builtins::is_builtin(name)
+        self.vars.contains_key(name)
+            || self.funcs.contains_key(name)
+            || self.defined.contains(name)
+            || builtins::is_builtin(name)
     }
 
     /// The names the worksheet has defined so far (variables and functions).
@@ -224,44 +275,77 @@ impl Env {
                 let value = self.eval(expr)?;
                 self.vars.insert(name.clone(), value.clone());
                 self.defined.insert(name.clone());
-                Ok(Outcome::Defined { name: name.clone(), value })
+                Ok(Outcome::Defined {
+                    name: name.clone(),
+                    value,
+                })
             }
             Stmt::FnDef { name, params, body } => {
                 if name == "if" {
                     return Err(err("'if' is reserved", body.span));
                 }
-                self.funcs.insert(name.clone(), UserFn { params: params.clone(), body: body.clone() });
+                self.funcs.insert(
+                    name.clone(),
+                    UserFn {
+                        params: params.clone(),
+                        body: body.clone(),
+                    },
+                );
                 self.defined.insert(name.clone());
-                Ok(Outcome::FunctionDefined { name: name.clone(), params: params.clone() })
+                Ok(Outcome::FunctionDefined {
+                    name: name.clone(),
+                    params: params.clone(),
+                })
             }
             // `v[2] := 5` at worksheet level sets one element of a global
-            Stmt::Eval { expr: Expr { kind: ExprKind::Assign { target, value }, .. }, .. } => {
-                let ExprKind::Index { target: inner, indices } = &target.kind else {
+            Stmt::Eval {
+                expr:
+                    Expr {
+                        kind: ExprKind::Assign { target, value },
+                        ..
+                    },
+                ..
+            } => {
+                let ExprKind::Index {
+                    target: inner,
+                    indices,
+                } = &target.kind
+                else {
                     return Err(err("use name := value", target.span));
                 };
                 let name = var_name(inner, "the matrix")?;
                 let mut frame = Frame::new();
                 let s = self.eval_in(value, &mut frame, 0, false)?;
-                let s = s.scalar().ok_or_else(|| err("a matrix element must be a number", value.span))?;
+                let s = s
+                    .scalar()
+                    .ok_or_else(|| err("a matrix element must be a number", value.span))?;
                 let idx = self.indices(indices, &mut frame, 0)?;
                 let new = index_set(self.vars.get(&name).cloned(), &idx, s, target.span)?;
                 self.vars.insert(name.clone(), new.clone());
                 Ok(Outcome::Defined { name, value: new })
             }
-            Stmt::Symbolic { expr } => Ok(Outcome::Symbolic { expr: crate::symbolic::evaluate(self, expr)? }),
+            Stmt::Symbolic { expr } => Ok(Outcome::Symbolic {
+                expr: crate::symbolic::evaluate(self, expr)?,
+            }),
             Stmt::Eval { expr, unit, .. } => {
                 // "A =" asks for a variable: a unit on its own is not shown as one
                 if let ExprKind::Var(name) = &expr.kind
                     && !self.vars.contains_key(name)
                     && lookup_unit(name).is_some()
                 {
-                    return Err(err(format!("'{name}' is not defined (to see the unit, write 1 {name} =)"), expr.span));
+                    return Err(err(
+                        format!("'{name}' is not defined (to see the unit, write 1 {name} =)"),
+                        expr.span,
+                    ));
                 }
                 let value = self.eval(expr)?;
-                let Some(unit) = unit else { return Ok(Outcome::Value { value, unit: None }) };
+                let Some(unit) = unit else {
+                    return Ok(Outcome::Value { value, unit: None });
+                };
                 let target = self.eval_in(unit, &mut Frame::new(), 0, true)?;
-                let target =
-                    target.quantity().ok_or_else(|| err("the display unit must be a unit like kN*m", unit.span))?;
+                let target = target
+                    .quantity()
+                    .ok_or_else(|| err("the display unit must be a unit like kN*m", unit.span))?;
                 match value.dim() {
                     Some(d) if d == target.dim => {}
                     Some(d) => {
@@ -280,7 +364,13 @@ impl Env {
                 if target.value == 0.0 {
                     return Err(err("the display unit is zero", unit.span));
                 }
-                Ok(Outcome::Value { value, unit: Some(DisplayUnit { factor: target.value, text: unit.to_string() }) })
+                Ok(Outcome::Value {
+                    value,
+                    unit: Some(DisplayUnit {
+                        factor: target.value,
+                        text: unit.to_string(),
+                    }),
+                })
             }
         }
     }
@@ -296,11 +386,20 @@ impl Env {
     }
 
     fn indices(&self, indices: &[Expr], frame: &mut Frame, depth: usize) -> Result<Vec<usize>> {
-        indices.iter().map(|i| to_index(&self.eval_in(i, frame, depth, false)?, i.span)).collect()
+        indices
+            .iter()
+            .map(|i| to_index(&self.eval_in(i, frame, depth, false)?, i.span))
+            .collect()
     }
 
     /// `units_first`: resolve names as units before variables (for `5 m` and `= kN*m`).
-    fn eval_in(&self, e: &Expr, frame: &mut Frame, depth: usize, units_first: bool) -> Result<Value> {
+    fn eval_in(
+        &self,
+        e: &Expr,
+        frame: &mut Frame,
+        depth: usize,
+        units_first: bool,
+    ) -> Result<Value> {
         let v = match &e.kind {
             ExprKind::Num(v) => Value::number(*v),
             ExprKind::Imag(v) => Value::Scalar(Scalar::complex(0.0, *v)),
@@ -310,7 +409,9 @@ impl Env {
                 for it in items {
                     match self.eval_in(it, frame, depth, units_first)? {
                         Value::Scalar(s) => data.push(s),
-                        Value::Matrix(_) => return Err(err("a matrix element must be a number", it.span)),
+                        Value::Matrix(_) => {
+                            return Err(err("a matrix element must be a number", it.span));
+                        }
                     }
                 }
                 Value::Matrix(Matrix::new(*rows, *cols, data))
@@ -325,23 +426,43 @@ impl Env {
                 self.assign(target, v.clone(), frame, depth)?;
                 v
             }
-            ExprKind::Unary { op: UnOp::Neg, expr } => self.eval_in(expr, frame, depth, units_first)?.neg(),
-            ExprKind::Unary { op: UnOp::Unit, expr } => self.eval_in(expr, frame, depth, true)?,
-            ExprKind::Unary { op: UnOp::Factorial, expr } => {
+            ExprKind::Unary {
+                op: UnOp::Neg,
+                expr,
+            } => self.eval_in(expr, frame, depth, units_first)?.neg(),
+            ExprKind::Unary {
+                op: UnOp::Unit,
+                expr,
+            } => self.eval_in(expr, frame, depth, true)?,
+            ExprKind::Unary {
+                op: UnOp::Factorial,
+                expr,
+            } => {
                 let v = self.eval_in(expr, frame, depth, units_first)?;
                 let n = match v.quantity() {
-                    Some(q) if q.is_dimensionless() && q.value >= 0.0 && q.value.fract() == 0.0 => q.value,
+                    Some(q) if q.is_dimensionless() && q.value >= 0.0 && q.value.fract() == 0.0 => {
+                        q.value
+                    }
                     _ => return Err(err("factorial needs a non-negative whole number", e.span)),
                 };
                 Value::number((1..=(n.min(171.0) as u64)).fold(1.0, |acc, k| acc * k as f64))
             }
             // A^T transposes, unless T is defined
-            ExprKind::Binary { op: BinOp::Pow, lhs, rhs }
-                if matches!(&rhs.kind, ExprKind::Var(t) if t == "T") && self.current("T", frame).is_none() =>
+            ExprKind::Binary {
+                op: BinOp::Pow,
+                lhs,
+                rhs,
+            } if matches!(&rhs.kind, ExprKind::Var(t) if t == "T")
+                && self.current("T", frame).is_none() =>
             {
                 match self.eval_in(lhs, frame, depth, units_first)? {
                     Value::Matrix(m) => Value::Matrix(m.transpose()),
-                    _ => return Err(err("'T' is not defined (A^T transposes a matrix)", rhs.span)),
+                    _ => {
+                        return Err(err(
+                            "'T' is not defined (A^T transposes a matrix)",
+                            rhs.span,
+                        ));
+                    }
                 }
             }
             ExprKind::Binary { op, lhs, rhs } => {
@@ -349,7 +470,9 @@ impl Env {
                 let b = self.eval_in(rhs, frame, depth, units_first)?;
                 binary(*op, &a, &b, e.span, rhs.span)?
             }
-            ExprKind::Call { name, args } => self.call(name, args, e.span, frame, depth, units_first)?,
+            ExprKind::Call { name, args } => {
+                self.call(name, args, e.span, frame, depth, units_first)?
+            }
         };
         // the constant NaN itself (a gap marker for plotted point lists)
         if matches!(&e.kind, ExprKind::Var(n) if n == "NaN") {
@@ -362,13 +485,26 @@ impl Env {
     fn assign(&self, target: &Expr, v: Value, frame: &mut Frame, depth: usize) -> Result<()> {
         let (name, new) = match &target.kind {
             ExprKind::Var(name) => (name.clone(), v),
-            ExprKind::Index { target: inner, indices } => {
+            ExprKind::Index {
+                target: inner,
+                indices,
+            } => {
                 let name = var_name(inner, "the matrix")?;
                 let idx = self.indices(indices, frame, depth)?;
-                let s = v.scalar().ok_or_else(|| err("a matrix element must be a number", target.span))?;
-                (name.clone(), index_set(self.current(&name, frame), &idx, s, target.span)?)
+                let s = v
+                    .scalar()
+                    .ok_or_else(|| err("a matrix element must be a number", target.span))?;
+                (
+                    name.clone(),
+                    index_set(self.current(&name, frame), &idx, s, target.span)?,
+                )
             }
-            _ => return Err(err("left side of ':=' must be a name or an element like v[i]", target.span)),
+            _ => {
+                return Err(err(
+                    "left side of ':=' must be a name or an element like v[i]",
+                    target.span,
+                ));
+            }
         };
         match frame.iter_mut().rev().find(|(n, _)| *n == name) {
             Some(slot) => slot.1 = new,
@@ -388,18 +524,33 @@ impl Env {
             return Ok(u.into());
         }
         if self.funcs.contains_key(name) || builtins::is_builtin(name) {
-            return Err(err(format!("'{name}' is a function — call it like {name}(x)"), span));
+            return Err(err(
+                format!("'{name}' is a function — call it like {name}(x)"),
+                span,
+            ));
         }
         Err(err(format!("'{name}' is not defined"), span))
     }
 
     /// Current value of `name` (local first), if any.
     fn current(&self, name: &str, frame: &Frame) -> Option<Value> {
-        frame.iter().rev().find(|(n, _)| n == name).map(|(_, v)| v.clone()).or_else(|| self.vars.get(name).cloned())
+        frame
+            .iter()
+            .rev()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.clone())
+            .or_else(|| self.vars.get(name).cloned())
     }
 
     /// Evaluate `body` with `var` bound to `val`, then forget the binding.
-    fn with_var(&self, body: &Expr, var: &str, val: Value, frame: &mut Frame, depth: usize) -> Result<Value> {
+    fn with_var(
+        &self,
+        body: &Expr,
+        var: &str,
+        val: Value,
+        frame: &mut Frame,
+        depth: usize,
+    ) -> Result<Value> {
         let mark = frame.len();
         frame.push((var.to_string(), val));
         let r = self.eval_in(body, frame, depth, false);
@@ -421,14 +572,27 @@ impl Env {
         move |t: f64| {
             let x = Value::Scalar(Scalar::new(t, 0.0, dim));
             let v = match &body.kind {
-                ExprKind::Binary { op: BinOp::Eq, lhs, rhs } => {
-                    let a = self.with_var(lhs, var, x.clone(), frame, depth).map_err(|e| e.message)?;
-                    let b = self.with_var(rhs, var, x, frame, depth).map_err(|e| e.message)?;
+                ExprKind::Binary {
+                    op: BinOp::Eq,
+                    lhs,
+                    rhs,
+                } => {
+                    let a = self
+                        .with_var(lhs, var, x.clone(), frame, depth)
+                        .map_err(|e| e.message)?;
+                    let b = self
+                        .with_var(rhs, var, x, frame, depth)
+                        .map_err(|e| e.message)?;
                     a.sub(&b)?
                 }
-                _ => self.with_var(body, var, x, frame, depth).map_err(|e| e.message)?,
+                _ => self
+                    .with_var(body, var, x, frame, depth)
+                    .map_err(|e| e.message)?,
             };
-            let s = v.scalar().filter(Scalar::is_real).ok_or("the function must give a real number")?;
+            let s = v
+                .scalar()
+                .filter(Scalar::is_real)
+                .ok_or("the function must give a real number")?;
             match out_dim {
                 Some(d) if *d != s.dim => return Err("the function's unit changes".into()),
                 Some(_) => {}
@@ -448,15 +612,28 @@ impl Env {
         units_first: bool,
     ) -> Result<Value> {
         if crate::symbolic::SYMBOLIC_ONLY.contains(&name) && !self.funcs.contains_key(name) {
-            return Err(err(format!("{name}(…) works symbolically: end the line with → (type ->) instead of ="), span));
+            return Err(err(
+                format!("{name}(…) works symbolically: end the line with → (type ->) instead of ="),
+                span,
+            ));
         }
         // User functions win over built-ins, so users can redefine e.g. `log`.
         if let Some(f) = self.funcs.get(name) {
             if f.params.len() != args.len() {
-                return Err(err(format!("{name} takes {} argument(s) but got {}", f.params.len(), args.len()), span));
+                return Err(err(
+                    format!(
+                        "{name} takes {} argument(s) but got {}",
+                        f.params.len(),
+                        args.len()
+                    ),
+                    span,
+                ));
             }
             if depth >= MAX_CALL_DEPTH {
-                return Err(err(format!("{name}: too many nested calls (infinite recursion?)"), span));
+                return Err(err(
+                    format!("{name}: too many nested calls (infinite recursion?)"),
+                    span,
+                ));
             }
             let mut inner = Frame::with_capacity(args.len());
             for (p, a) in f.params.iter().zip(args) {
@@ -467,7 +644,11 @@ impl Env {
 
         let usage = |sig: &str| err(format!("usage: {sig}"), span);
         let limit = |n: usize| {
-            if n > MAX_ITERATIONS { Err(err("the loop ran too long (endless loop?)", span)) } else { Ok(()) }
+            if n > MAX_ITERATIONS {
+                Err(err("the loop ran too long (endless loop?)", span))
+            } else {
+                Ok(())
+            }
         };
         match (name, args) {
             // `if` is lazy so recursive definitions like fact(n) := if(n<=1, 1, n*fact(n-1)) terminate.
@@ -486,7 +667,8 @@ impl Env {
             }
             ("line", _) => return Err(usage("line(step1, step2, …)")),
             ("for", [var, range, body]) => {
-                let var_expr = Expr::new(ExprKind::Var(var_name(var, "the loop variable")?), var.span);
+                let var_expr =
+                    Expr::new(ExprKind::Var(var_name(var, "the loop variable")?), var.span);
                 let values = match self.eval_in(range, frame, depth, units_first)? {
                     Value::Matrix(m) => m.data,
                     Value::Scalar(s) => vec![s],
@@ -528,8 +710,16 @@ impl Env {
             ("solve", _) => return Err(usage("solve(f, x) or solve(f, x, a, b)")),
             ("integral", [f, x, a, b]) => {
                 let var = var_name(x, "the integration variable")?;
-                let a = real(&self.eval_in(a, frame, depth, false)?, "the lower limit", span)?;
-                let b = real(&self.eval_in(b, frame, depth, false)?, "the upper limit", span)?;
+                let a = real(
+                    &self.eval_in(a, frame, depth, false)?,
+                    "the lower limit",
+                    span,
+                )?;
+                let b = real(
+                    &self.eval_in(b, frame, depth, false)?,
+                    "the upper limit",
+                    span,
+                )?;
                 if a.dim != b.dim {
                     return Err(err("the limits need the same unit", span));
                 }
@@ -542,7 +732,10 @@ impl Env {
                 return Ok(Value::Scalar(Scalar::new(v, 0.0, dim)));
             }
             ("integral", [_, _]) => {
-                return Err(err("integral(f, x) gives the antiderivative symbolically: end the line with → (type ->)", span));
+                return Err(err(
+                    "integral(f, x) gives the antiderivative symbolically: end the line with → (type ->)",
+                    span,
+                ));
             }
             ("integral", _) => return Err(usage("integral(f, x, a, b)")),
             ("diff", [f, x, at @ ..]) if at.len() <= 1 => {
@@ -559,14 +752,22 @@ impl Env {
                     let mut g = self.real_fn(f, &var, at.dim, frame, depth, &mut fdim);
                     numeric::derivative(&mut g, at.re).map_err(|m| err(m, span))?
                 };
-                return Ok(Value::Scalar(Scalar::new(v, 0.0, dim_div(fdim.unwrap_or_default(), at.dim))));
+                return Ok(Value::Scalar(Scalar::new(
+                    v,
+                    0.0,
+                    dim_div(fdim.unwrap_or_default(), at.dim),
+                )));
             }
             ("diff", _) => return Err(usage("diff(f, x) or diff(f, x, at)")),
             ("sum" | "product", [f, i, a, b]) => {
                 let var = var_name(i, "the index")?;
                 let a = real(&self.eval_in(a, frame, depth, false)?, "the start", span)?;
                 let b = real(&self.eval_in(b, frame, depth, false)?, "the end", span)?;
-                if !a.is_dimensionless() || !b.is_dimensionless() || a.re.fract() != 0.0 || b.re.fract() != 0.0 {
+                if !a.is_dimensionless()
+                    || !b.is_dimensionless()
+                    || a.re.fract() != 0.0
+                    || b.re.fract() != 0.0
+                {
                     return Err(err("the index range must be whole numbers", span));
                 }
                 if b.re - a.re >= MAX_ITERATIONS as f64 {
@@ -583,7 +784,9 @@ impl Env {
                     });
                     k += 1.0;
                 }
-                return Ok(acc.unwrap_or_else(|| Value::number(if name == "sum" { 0.0 } else { 1.0 })));
+                return Ok(
+                    acc.unwrap_or_else(|| Value::number(if name == "sum" { 0.0 } else { 1.0 }))
+                );
             }
             _ => {}
         }
@@ -602,12 +805,28 @@ impl Env {
         }
     }
 
-    fn solve(&self, f: &Expr, x: &Expr, bounds: &[Expr], span: Span, frame: &mut Frame, depth: usize) -> Result<Value> {
+    fn solve(
+        &self,
+        f: &Expr,
+        x: &Expr,
+        bounds: &[Expr],
+        span: Span,
+        frame: &mut Frame,
+        depth: usize,
+    ) -> Result<Value> {
         let var = var_name(x, "the unknown")?;
         let (bounds, guess, dim) = match bounds {
             [a, b] => {
-                let a = real(&self.eval_in(a, frame, depth, false)?, "the lower bound", span)?;
-                let b = real(&self.eval_in(b, frame, depth, false)?, "the upper bound", span)?;
+                let a = real(
+                    &self.eval_in(a, frame, depth, false)?,
+                    "the lower bound",
+                    span,
+                )?;
+                let b = real(
+                    &self.eval_in(b, frame, depth, false)?,
+                    "the upper bound",
+                    span,
+                )?;
                 if a.dim != b.dim {
                     return Err(err("the bounds need the same unit", span));
                 }
@@ -615,7 +834,11 @@ impl Env {
             }
             _ => {
                 let q = self.current(&var, frame).and_then(|v| v.quantity());
-                (None, q.map_or(1.0, |q| q.value), q.map(|q| q.dim).unwrap_or_default())
+                (
+                    None,
+                    q.map_or(1.0, |q| q.value),
+                    q.map(|q| q.dim).unwrap_or_default(),
+                )
             }
         };
         let mut fdim = None;
@@ -631,21 +854,42 @@ impl Env {
         let to_scalar = |r: f64| Scalar::new(r, 0.0, dim);
         match roots.as_slice() {
             [] if bounds.is_some() => Err(err("no solution found between the bounds", span)),
-            [] => Err(err("no solution found (try solve(f, x, a, b) with bounds)", span)),
+            [] => Err(err(
+                "no solution found (try solve(f, x, a, b) with bounds)",
+                span,
+            )),
             [r] => Ok(Value::Scalar(to_scalar(*r))),
-            many => Ok(Value::Matrix(Matrix::column(many.iter().map(|r| to_scalar(*r)).collect()))),
+            many => Ok(Value::Matrix(Matrix::column(
+                many.iter().map(|r| to_scalar(*r)).collect(),
+            ))),
         }
     }
 }
 
 fn binary(op: BinOp, a: &Value, b: &Value, span: Span, rhs_span: Span) -> Result<Value> {
     let wrap = |r: std::result::Result<Value, String>| {
-        r.map_err(|m| if m.starts_with("division by zero") && op == BinOp::Div { err(m, rhs_span) } else { err(m, span) })
+        r.map_err(|m| {
+            if m.starts_with("division by zero") && op == BinOp::Div {
+                err(m, rhs_span)
+            } else {
+                err(m, span)
+            }
+        })
     };
     let cmp = |f: fn(f64, f64, f64) -> bool| -> Result<Value> {
-        let (x, y) = (real(a, "a compared value", span)?, real(b, "a compared value", span)?);
+        let (x, y) = (
+            real(a, "a compared value", span)?,
+            real(b, "a compared value", span)?,
+        );
         if x.dim != y.dim {
-            return Err(err(format!("units do not match: {} and {}", unit_name(&x.dim), unit_name(&y.dim)), span));
+            return Err(err(
+                format!(
+                    "units do not match: {} and {}",
+                    unit_name(&x.dim),
+                    unit_name(&y.dim)
+                ),
+                span,
+            ));
         }
         let tol = 1e-12 * x.re.abs().max(y.re.abs()).max(1.0);
         Ok(Value::number(if f(x.re, y.re, tol) { 1.0 } else { 0.0 }))
@@ -661,7 +905,11 @@ fn binary(op: BinOp, a: &Value, b: &Value, span: Span, rhs_span: Span) -> Result
             // complex numbers can be tested for equality, not ordered
             (Some(x), Some(y)) if !x.is_real() || !y.is_real() => {
                 let d = x.sub(y).map_err(|m| err(m, span))?;
-                Ok(Value::number(if d.abs() <= 1e-12 * x.abs().max(1.0) { 1.0 } else { 0.0 }))
+                Ok(Value::number(if d.abs() <= 1e-12 * x.abs().max(1.0) {
+                    1.0
+                } else {
+                    0.0
+                }))
             }
             _ => cmp(|x, y, t| (x - y).abs() <= t),
         },
@@ -679,7 +927,9 @@ fn check_finite(v: Value, span: Span) -> Result<Value> {
     }
     // NaN inside a matrix is allowed: a [NaN, NaN] row breaks a plotted line
     if let Value::Matrix(m) = &v
-        && m.data.iter().all(|s| s.re.is_nan() || s.im.is_nan() || (s.re.is_finite() && s.im.is_finite()))
+        && m.data
+            .iter()
+            .all(|s| s.re.is_nan() || s.im.is_nan() || (s.re.is_finite() && s.im.is_finite()))
     {
         return Ok(v);
     }
@@ -730,7 +980,10 @@ mod tests {
 
     fn approx(src: &str, want: f64) {
         let got = run(src).unwrap_or_else(|e| panic!("{src}: {e}"));
-        assert!((got - want).abs() <= 1e-9 * want.abs().max(1.0), "{src}: got {got}, want {want}");
+        assert!(
+            (got - want).abs() <= 1e-9 * want.abs().max(1.0),
+            "{src}: got {got}, want {want}"
+        );
     }
 
     #[test]
@@ -793,7 +1046,10 @@ mod tests {
         approx("x := 10; f(x) := x + 1; f(2)", 3.0); // parameter shadows global
         approx("k := 3; f(x) := k*x; f(2)", 6.0); // globals visible in body
         approx("fact(n) := if(n <= 1, 1, n*fact(n-1)); fact(10)", 3628800.0);
-        approx("fib(n) := if(n < 2, n, fib(n-1) + fib(n-2)); fib(15)", 610.0);
+        approx(
+            "fib(n) := if(n < 2, n, fib(n-1) + fib(n-2)); fib(15)",
+            610.0,
+        );
         approx("x := 1; x := x + 1; x", 2.0);
     }
 
@@ -836,7 +1092,11 @@ mod tests {
     #[test]
     fn unit_errors() {
         let msg = |s: &str| run(s).unwrap_err().message;
-        assert!(msg("1 m + 1 s").contains("units do not match"), "{}", msg("1 m + 1 s"));
+        assert!(
+            msg("1 m + 1 s").contains("units do not match"),
+            "{}",
+            msg("1 m + 1 s")
+        );
         assert!(msg("5 kN = m").contains("units do not match"));
         assert!(msg("sin(2 m)").contains("must not have a unit"));
         assert!(msg("2^(1 m)").contains("exponent"));
@@ -890,7 +1150,11 @@ mod tests {
         approx("norm([3; 4])", 5.0);
         approx("rows([1, 2; 3, 4; 5, 6])", 3.0);
         let msg = |s: &str| run(s).unwrap_err().message;
-        assert!(msg("[1, 2] * [3, 4]").contains("cannot multiply"), "{}", msg("[1, 2] * [3, 4]"));
+        assert!(
+            msg("[1, 2] * [3, 4]").contains("cannot multiply"),
+            "{}",
+            msg("[1, 2] * [3, 4]")
+        );
         assert!(msg("[1, 2] + 1").contains("cannot add"));
         assert!(msg("v := [1; 2]; v[3]").contains("outside"));
         assert!(msg("inverse([1, 2; 2, 4])").contains("singular"));
@@ -899,11 +1163,26 @@ mod tests {
 
     #[test]
     fn programming() {
-        approx("s(n) := line(t := 0, for(k, 1..n, t := t + k), t); s(10)", 55.0);
-        approx("g(x) := line(n := 0, while(x > 1, line(x := x/2, n := n + 1)), n); g(1024)", 10.0);
-        approx("fib(n) := line(a := 0, b := 1, for(k, 1..n, line(c := a + b, a := b, b := c)), a); fib(30)", 832040.0);
-        assert_eq!(show("sq(n) := line(for(k, 1..n, v[k] := k^2), v); sq(4)"), "[1; 4; 9; 16]");
-        approx("f(n) := line(t := 0, for(k := 1, k <= n, k := k + 1, t := t + k), t); f(4)", 10.0);
+        approx(
+            "s(n) := line(t := 0, for(k, 1..n, t := t + k), t); s(10)",
+            55.0,
+        );
+        approx(
+            "g(x) := line(n := 0, while(x > 1, line(x := x/2, n := n + 1)), n); g(1024)",
+            10.0,
+        );
+        approx(
+            "fib(n) := line(a := 0, b := 1, for(k, 1..n, line(c := a + b, a := b, b := c)), a); fib(30)",
+            832040.0,
+        );
+        assert_eq!(
+            show("sq(n) := line(for(k, 1..n, v[k] := k^2), v); sq(4)"),
+            "[1; 4; 9; 16]"
+        );
+        approx(
+            "f(n) := line(t := 0, for(k := 1, k <= n, k := k + 1, t := t + k), t); f(4)",
+            10.0,
+        );
         approx("x := 3; line(x := 10, x*2)", 20.0);
         approx("x := 3; line(x := 10, 0); x", 3.0); // the block's x is local
         assert!(run("while(1, 0)").unwrap_err().message.contains("too long"));
@@ -925,8 +1204,18 @@ mod tests {
         approx("product(k, k, 1, 5)", 120.0);
         assert_eq!(show("polyroots([2; -3; 1])"), "[1; 2]");
         assert_eq!(show("polyroots([1; 0; 1])"), "[-i; i]");
-        assert!(run("solve(x^2 + 1, x, -5, 5)").unwrap_err().message.contains("no solution"));
-        assert!(run("diff(y^2, y)").unwrap_err().message.contains("has no value"));
+        assert!(
+            run("solve(x^2 + 1, x, -5, 5)")
+                .unwrap_err()
+                .message
+                .contains("no solution")
+        );
+        assert!(
+            run("diff(y^2, y)")
+                .unwrap_err()
+                .message
+                .contains("has no value")
+        );
     }
 
     #[test]

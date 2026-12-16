@@ -39,7 +39,11 @@ impl Number {
         if q < 0 {
             (p, q) = (-p, -q);
         }
-        if p.abs() > LIMIT || q > LIMIT { Number::Float(p as f64 / q as f64) } else { Number::Rat(p, q) }
+        if p.abs() > LIMIT || q > LIMIT {
+            Number::Float(p as f64 / q as f64)
+        } else {
+            Number::Rat(p, q)
+        }
     }
 
     /// Exact form of a decimal such as `0.25` or `1.5e3`; other values stay floats.
@@ -105,7 +109,8 @@ impl Number {
 
     pub fn add(self, o: Self) -> Self {
         if let (Number::Rat(a, b), Number::Rat(c, d)) = (self, o)
-            && let (Some(x), Some(y), Some(q)) = (a.checked_mul(d), c.checked_mul(b), b.checked_mul(d))
+            && let (Some(x), Some(y), Some(q)) =
+                (a.checked_mul(d), c.checked_mul(b), b.checked_mul(d))
             && let Some(p) = x.checked_add(y)
         {
             return Self::rat(p, q);
@@ -180,11 +185,17 @@ mod tests {
 
     #[test]
     fn exact_arithmetic() {
-        assert_eq!(Number::from_f64(0.1).add(Number::from_f64(0.2)), Number::rat(3, 10));
+        assert_eq!(
+            Number::from_f64(0.1).add(Number::from_f64(0.2)),
+            Number::rat(3, 10)
+        );
         assert_eq!(Number::rat(1, 3).add(Number::rat(1, 6)), Number::rat(1, 2));
         assert_eq!(Number::rat(2, 3).pow_int(-2), Some(Number::rat(9, 4)));
         assert_eq!(Number::from_f64(1.5e3), Number::int(1500));
-        assert!(matches!(Number::from_f64(std::f64::consts::PI), Number::Float(_)));
+        assert!(matches!(
+            Number::from_f64(std::f64::consts::PI),
+            Number::Float(_)
+        ));
         assert_eq!(extract_power(72, 2), (6, 2));
         assert_eq!(extract_power(54, 3), (3, 2));
     }

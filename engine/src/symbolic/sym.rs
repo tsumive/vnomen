@@ -100,8 +100,14 @@ pub fn split_coeff(t: Sym) -> (Number, Sym) {
     match t {
         Sym::Num(n) => (n, Sym::int(1)),
         Sym::Mul(mut fs) if matches!(fs.first(), Some(Sym::Num(_))) => {
-            let Sym::Num(c) = fs.remove(0) else { unreachable!() };
-            let rest = if fs.len() == 1 { fs.pop().expect("one factor") } else { Sym::Mul(fs) };
+            let Sym::Num(c) = fs.remove(0) else {
+                unreachable!()
+            };
+            let rest = if fs.len() == 1 {
+                fs.pop().expect("one factor")
+            } else {
+                Sym::Mul(fs)
+            };
             (c, rest)
         }
         t => (Number::ONE, t),
@@ -139,7 +145,11 @@ pub fn add(terms: Vec<Sym>) -> Sym {
             }
         }
     }
-    let mut out: Vec<Sym> = groups.into_iter().filter(|(_, c)| !c.is_zero()).map(|(r, c)| with_coeff(c, r)).collect();
+    let mut out: Vec<Sym> = groups
+        .into_iter()
+        .filter(|(_, c)| !c.is_zero())
+        .map(|(r, c)| with_coeff(c, r))
+        .collect();
     out.sort_by(cmp);
     if !constant.is_zero() {
         out.insert(0, Sym::Num(constant));
@@ -180,7 +190,11 @@ pub fn mul(factors: Vec<Sym>) -> Sym {
     }
     let mut out = Vec::new();
     for (b, mut es) in groups {
-        let e = if es.len() == 1 { es.pop().expect("one exponent") } else { add(es) };
+        let e = if es.len() == 1 {
+            es.pop().expect("one exponent")
+        } else {
+            add(es)
+        };
         match pow(b, e) {
             Sym::Num(n) => coef = coef.mul(n),
             Sym::Mul(fs) => {
@@ -199,7 +213,10 @@ pub fn mul(factors: Vec<Sym>) -> Sym {
         Sym::Pow(b, _) => (**b).clone(),
         f => f.clone(),
     };
-    let has_dupes = out.iter().enumerate().any(|(i, f)| out[i + 1..].iter().any(|g| base(f) == base(g)));
+    let has_dupes = out
+        .iter()
+        .enumerate()
+        .any(|(i, f)| out[i + 1..].iter().any(|g| base(f) == base(g)));
     if has_dupes {
         out.push(Sym::Num(coef));
         return mul(out);
@@ -246,15 +263,22 @@ pub fn pow(b: Sym, e: Sym) -> Sym {
                 _ => Sym::Mul(vec![Sym::int(-1), b]),
             };
         }
-        (Sym::Var(v), Sym::Func(f, a)) if v == "e" && f == "ln" && a.len() == 1 => return a[0].clone(),
+        (Sym::Var(v), Sym::Func(f, a)) if v == "e" && f == "ln" && a.len() == 1 => {
+            return a[0].clone();
+        }
         // Euler: e^(k·i·π) for whole or half k
-        (Sym::Var(v), Sym::Mul(fs)) if v == "e" && fs.contains(&Sym::var("i")) && fs.contains(&Sym::var("π")) => {
+        (Sym::Var(v), Sym::Mul(fs))
+            if v == "e" && fs.contains(&Sym::var("i")) && fs.contains(&Sym::var("π")) =>
+        {
             let k = match fs.len() {
                 2 => Some(Number::ONE),
                 3 => fs[0].num(),
                 _ => None,
             };
-            if let Some(k) = k.map(|k| k.mul(Number::int(2))).and_then(Number::as_integer) {
+            if let Some(k) = k
+                .map(|k| k.mul(Number::int(2)))
+                .and_then(Number::as_integer)
+            {
                 return pow(Sym::var("i"), Sym::int(k));
             }
         }
@@ -278,7 +302,12 @@ fn pow_num(x: Number, n: Number) -> Option<Sym> {
     };
     if a < 0 {
         // (-a)^(p/2) · i^p; other roots of negative numbers stay as they are
-        return (q == 2).then(|| mul(vec![pow(Sym::rat(-a, b), Sym::rat(p, q)), pow(Sym::var("i"), Sym::int(p))]));
+        return (q == 2).then(|| {
+            mul(vec![
+                pow(Sym::rat(-a, b), Sym::rat(p, q)),
+                pow(Sym::var("i"), Sym::int(p)),
+            ])
+        });
     }
     let whole = p.div_euclid(q);
     let r = p.rem_euclid(q);
@@ -329,8 +358,10 @@ pub fn func(name: &str, args: Vec<Sym>) -> Sym {
     }
     let all_num = args.iter().all(|a| matches!(a, Sym::Num(_)));
     if all_num && args.iter().any(|a| matches!(a, Sym::Num(Number::Float(_)))) {
-        let qs: Vec<crate::units::Quantity> =
-            args.iter().map(|a| crate::units::Quantity::number(a.num().expect("number").to_f64())).collect();
+        let qs: Vec<crate::units::Quantity> = args
+            .iter()
+            .map(|a| crate::units::Quantity::number(a.num().expect("number").to_f64()))
+            .collect();
         if let Some(Ok(q)) = crate::builtins::call(name, &qs) {
             return Sym::Num(Number::Float(q.value));
         }
@@ -349,7 +380,13 @@ mod tests {
     #[test]
     fn collects_terms_and_powers() {
         // 2x + 3x = 5x
-        assert_eq!(add(vec![mul(vec![Sym::int(2), x()]), mul(vec![Sym::int(3), x()])]), mul(vec![Sym::int(5), x()]));
+        assert_eq!(
+            add(vec![
+                mul(vec![Sym::int(2), x()]),
+                mul(vec![Sym::int(3), x()])
+            ]),
+            mul(vec![Sym::int(5), x()])
+        );
         // x - x = 0
         assert_eq!(sub(x(), x()), Sym::int(0));
         // x·x² = x³
@@ -357,7 +394,10 @@ mod tests {
         // x/x = 1
         assert_eq!(div(x(), x()), Sym::int(1));
         // (x²)³ = x⁶
-        assert_eq!(pow(pow(x(), Sym::int(2)), Sym::int(3)), pow(x(), Sym::int(6)));
+        assert_eq!(
+            pow(pow(x(), Sym::int(2)), Sym::int(3)),
+            pow(x(), Sym::int(6))
+        );
         // i² = -1
         assert_eq!(pow(Sym::var("i"), Sym::int(2)), Sym::int(-1));
     }
@@ -367,11 +407,20 @@ mod tests {
         assert_eq!(pow(Sym::int(9), Sym::rat(1, 2)), Sym::int(3));
         assert_eq!(pow(Sym::rat(4, 9), Sym::rat(1, 2)), Sym::rat(2, 3));
         let r8 = pow(Sym::int(8), Sym::rat(1, 2));
-        assert_eq!(r8, mul(vec![Sym::int(2), Sym::Pow(Box::new(Sym::int(2)), Box::new(Sym::rat(1, 2)))]));
+        assert_eq!(
+            r8,
+            mul(vec![
+                Sym::int(2),
+                Sym::Pow(Box::new(Sym::int(2)), Box::new(Sym::rat(1, 2)))
+            ])
+        );
         // √2·√2 = 2
         let r2 = pow(Sym::int(2), Sym::rat(1, 2));
         assert_eq!(mul(vec![r2.clone(), r2]), Sym::int(2));
         // √-4 = 2i
-        assert_eq!(pow(Sym::int(-4), Sym::rat(1, 2)), mul(vec![Sym::int(2), Sym::var("i")]));
+        assert_eq!(
+            pow(Sym::int(-4), Sym::rat(1, 2)),
+            mul(vec![Sym::int(2), Sym::var("i")])
+        );
     }
 }

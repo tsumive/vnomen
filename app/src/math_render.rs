@@ -6,12 +6,12 @@
 //! baseline; y grows downwards (egui convention), so text above the baseline
 //! has negative y.
 
+use crate::editor::{Cursor, Node, Row, is_operand_char, matching_close};
 use eframe::egui::{
     Color32, FontId, Galley, Painter, Pos2, Shape, Stroke, Vec2,
     text::{LayoutJob, TextFormat},
     vec2,
 };
-use crate::editor::{Cursor, Node, Row, is_operand_char, matching_close};
 use engine::{BinOp, Expr, ExprKind, Stmt, UnOp};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -53,10 +53,23 @@ const MIN_SIZE: f32 = 9.0;
 enum Prim {
     /// `offset` is the galley's top-left corner.
     /// `faded`: drawn grey (a result not yet confirmed, see [`MathBox::fade`]).
-    Text { offset: Vec2, galley: Arc<Galley>, faded: bool },
-    Path { points: Vec<Vec2>, width: f32, faded: bool },
+    Text {
+        offset: Vec2,
+        galley: Arc<Galley>,
+        faded: bool,
+    },
+    Path {
+        points: Vec<Vec2>,
+        width: f32,
+        faded: bool,
+    },
     /// Invisible caret position (baseline point) for cursor `key` of the editor.
-    Anchor { key: usize, at: Vec2, ascent: f32, descent: f32 },
+    Anchor {
+        key: usize,
+        at: Vec2,
+        ascent: f32,
+        descent: f32,
+    },
 }
 
 /// A caret position found in a laid-out row.
@@ -72,9 +85,35 @@ pub struct CaretSpot {
 impl Prim {
     fn shifted(self, d: Vec2) -> Prim {
         match self {
-            Prim::Text { offset, galley, faded } => Prim::Text { offset: offset + d, galley, faded },
-            Prim::Path { points, width, faded } => Prim::Path { points: points.into_iter().map(|p| p + d).collect(), width, faded },
-            Prim::Anchor { key, at, ascent, descent } => Prim::Anchor { key, at: at + d, ascent, descent },
+            Prim::Text {
+                offset,
+                galley,
+                faded,
+            } => Prim::Text {
+                offset: offset + d,
+                galley,
+                faded,
+            },
+            Prim::Path {
+                points,
+                width,
+                faded,
+            } => Prim::Path {
+                points: points.into_iter().map(|p| p + d).collect(),
+                width,
+                faded,
+            },
+            Prim::Anchor {
+                key,
+                at,
+                ascent,
+                descent,
+            } => Prim::Anchor {
+                key,
+                at: at + d,
+                ascent,
+                descent,
+            },
         }
     }
 }
@@ -93,12 +132,16 @@ impl MathBox {
     }
 
     fn space(width: f32) -> Self {
-        Self { width, ..Default::default() }
+        Self {
+            width,
+            ..Default::default()
+        }
     }
 
     /// Draw `other`'s primitives with its baseline origin at `at` (no metric update).
     fn place(&mut self, other: MathBox, at: Vec2) {
-        self.prims.extend(other.prims.into_iter().map(|p| p.shifted(at)));
+        self.prims
+            .extend(other.prims.into_iter().map(|p| p.shifted(at)));
     }
 
     /// Append `other` to the right, its baseline moved by `dy` (positive = down).
@@ -111,7 +154,11 @@ impl MathBox {
     }
 
     fn path(&mut self, points: Vec<Vec2>, width: f32) {
-        self.prims.push(Prim::Path { points, width, faded: false });
+        self.prims.push(Prim::Path {
+            points,
+            width,
+            faded: false,
+        });
     }
 
     /// Caret positions recorded by [`MathLayout::edit_row`], resolved to cursors.
@@ -119,7 +166,12 @@ impl MathBox {
         self.prims
             .iter()
             .filter_map(|p| match p {
-                Prim::Anchor { key, at, ascent, descent } => Some(CaretSpot {
+                Prim::Anchor {
+                    key,
+                    at,
+                    ascent,
+                    descent,
+                } => Some(CaretSpot {
                     cursor: keys[*key].clone(),
                     at: *at,
                     ascent: *ascent,
@@ -150,12 +202,31 @@ impl MathBox {
     pub fn paint(&self, painter: &Painter, origin: Pos2, color: Color32) {
         for p in &self.prims {
             match p {
-                Prim::Text { offset, galley, faded: false } => painter.galley(origin + *offset, galley.clone(), color),
-                Prim::Text { offset, galley, faded: true } => {
+                Prim::Text {
+                    offset,
+                    galley,
+                    faded: false,
+                } => painter.galley(origin + *offset, galley.clone(), color),
+                Prim::Text {
+                    offset,
+                    galley,
+                    faded: true,
+                } => {
                     let grey = faded_color(painter);
-                    painter.add(eframe::egui::epaint::TextShape::new(origin + *offset, galley.clone(), grey).with_override_text_color(grey));
+                    painter.add(
+                        eframe::egui::epaint::TextShape::new(
+                            origin + *offset,
+                            galley.clone(),
+                            grey,
+                        )
+                        .with_override_text_color(grey),
+                    );
                 }
-                Prim::Path { points, width, faded } => {
+                Prim::Path {
+                    points,
+                    width,
+                    faded,
+                } => {
                     let pts: Vec<Pos2> = points.iter().map(|p| origin + *p).collect();
                     let c = if *faded { faded_color(painter) } else { color };
                     painter.add(Shape::line(pts, Stroke::new(*width, c)));
@@ -208,8 +279,14 @@ fn prec(e: &Expr) -> u8 {
         ExprKind::Assign { .. } => 0,
         ExprKind::Binary { op: BinOp::Div, .. } => 100,
         ExprKind::Unary { op: UnOp::Neg, .. } => 7,
-        ExprKind::Unary { op: UnOp::Factorial, .. } => 11,
-        ExprKind::Unary { op: UnOp::Unit, expr } => prec(expr),
+        ExprKind::Unary {
+            op: UnOp::Factorial,
+            ..
+        } => 11,
+        ExprKind::Unary {
+            op: UnOp::Unit,
+            expr,
+        } => prec(expr),
         ExprKind::Binary { op, .. } => op.precedence(),
     }
 }
@@ -259,7 +336,13 @@ pub struct MathLayout<'a> {
 
 impl<'a> MathLayout<'a> {
     pub fn new(painter: &'a Painter) -> Self {
-        Self { painter, pending: std::cell::Cell::new(false), unit_only: std::cell::Cell::new(false), denominator_of_unit: std::cell::Cell::new(false), hidden_units: Default::default() }
+        Self {
+            painter,
+            pending: std::cell::Cell::new(false),
+            unit_only: std::cell::Cell::new(false),
+            denominator_of_unit: std::cell::Cell::new(false),
+            hidden_units: Default::default(),
+        }
     }
 
     /// Unit names hidden by variables defined above the next region laid out.
@@ -270,12 +353,24 @@ impl<'a> MathLayout<'a> {
     // ── Leaves ───────────────────────────────────────────────────────
 
     pub fn text(&self, s: &str, size: f32, italic: bool) -> MathBox {
-        self.styled_text(s, size, italic, Color32::PLACEHOLDER, crate::fonts::math_family())
+        self.styled_text(
+            s,
+            size,
+            italic,
+            Color32::PLACEHOLDER,
+            crate::fonts::math_family(),
+        )
     }
 
     /// Ordinary prose (text regions) in the interface font, not the math font.
     pub fn plain_text(&self, s: &str, size: f32) -> MathBox {
-        self.styled_text(s, size, false, Color32::PLACEHOLDER, eframe::egui::FontFamily::Proportional)
+        self.styled_text(
+            s,
+            size,
+            false,
+            Color32::PLACEHOLDER,
+            eframe::egui::FontFamily::Proportional,
+        )
     }
 
     /// Math text in a fixed colour (the blue result `=` in natural view).
@@ -283,14 +378,30 @@ impl<'a> MathLayout<'a> {
         self.styled_text(s, size, false, color, crate::fonts::math_family())
     }
 
-    fn styled_text(&self, s: &str, size: f32, italic: bool, color: Color32, family: eframe::egui::FontFamily) -> MathBox {
+    fn styled_text(
+        &self,
+        s: &str,
+        size: f32,
+        italic: bool,
+        color: Color32,
+        family: eframe::egui::FontFamily,
+    ) -> MathBox {
         let real_italic = italic && MATH_ITALIC.load(Ordering::Relaxed);
-        let shown: String = if real_italic { s.chars().map(math_italic).collect() } else { s.to_string() };
+        let shown: String = if real_italic {
+            s.chars().map(math_italic).collect()
+        } else {
+            s.to_string()
+        };
         let mut job = LayoutJob::default();
         job.append(
             &shown,
             0.0,
-            TextFormat { font_id: FontId::new(size, family), color, italics: italic && !real_italic, ..Default::default() },
+            TextFormat {
+                font_id: FontId::new(size, family),
+                color,
+                italics: italic && !real_italic,
+                ..Default::default()
+            },
         );
         let galley = self.painter.layout_job(job);
         let h = galley.size().y;
@@ -303,7 +414,11 @@ impl<'a> MathLayout<'a> {
             width: galley.size().x,
             ascent,
             descent: h - ascent,
-            prims: vec![Prim::Text { offset: vec2(0.0, -ascent), galley, faded: false }],
+            prims: vec![Prim::Text {
+                offset: vec2(0.0, -ascent),
+                galley,
+                faded: false,
+            }],
         }
     }
 
@@ -345,9 +460,11 @@ impl<'a> MathLayout<'a> {
     pub fn statement(&self, stmt: &Stmt, result: Option<&str>) -> MathBox {
         let s = BASE_SIZE;
         match stmt {
-            Stmt::Assign { name, expr } => {
-                Self::row([self.name(name, s), self.op(":=", s, 0.3), self.expr(expr, s)])
-            }
+            Stmt::Assign { name, expr } => Self::row([
+                self.name(name, s),
+                self.op(":=", s, 0.3),
+                self.expr(expr, s),
+            ]),
             Stmt::FnDef { name, params, body } => {
                 let mut args = MathBox::default();
                 for (i, p) in params.iter().enumerate() {
@@ -356,7 +473,12 @@ impl<'a> MathLayout<'a> {
                     }
                     args.append(self.name(p, s), 0.0);
                 }
-                Self::row([self.text(name, s, false), self.parens(args, s), self.op(":=", s, 0.3), self.expr(body, s)])
+                Self::row([
+                    self.text(name, s, false),
+                    self.parens(args, s),
+                    self.op(":=", s, 0.3),
+                    self.expr(body, s),
+                ])
             }
             Stmt::Symbolic { expr } => Self::row([self.expr(expr, s), self.op("→", s, 0.25)]),
             Stmt::Eval { expr, .. } => {
@@ -406,28 +528,54 @@ impl<'a> MathLayout<'a> {
                 }
                 self.subscript(self.wrapped(target, prec(target) < 100, size), list, size)
             }
-            ExprKind::Assign { target, value } => {
-                Self::row([self.expr(target, size), self.op(":=", size, 0.25), self.expr(value, size)])
-            }
-            ExprKind::Unary { op: UnOp::Neg, expr } => {
+            ExprKind::Assign { target, value } => Self::row([
+                self.expr(target, size),
+                self.op(":=", size, 0.25),
+                self.expr(value, size),
+            ]),
+            ExprKind::Unary {
+                op: UnOp::Neg,
+                expr,
+            } => {
                 // −2·x and −a/b need no parentheses
                 let inner = self.wrapped(expr, prec(expr) < 5, size);
                 Self::row([self.text("−", size, false), inner])
             }
-            ExprKind::Unary { op: UnOp::Factorial, expr } => {
+            ExprKind::Unary {
+                op: UnOp::Factorial,
+                expr,
+            } => {
                 let inner = self.wrapped(expr, prec(expr) < 100, size);
                 Self::row([inner, self.text("!", size, false)])
             }
             // units upright and coloured, as typed: `kN*m`
-            ExprKind::Unary { op: UnOp::Unit, expr } => Self::row([MathBox::space(size * 0.15), self.unit_text(&expr.to_string(), size)]),
+            ExprKind::Unary {
+                op: UnOp::Unit,
+                expr,
+            } => Self::row([
+                MathBox::space(size * 0.15),
+                self.unit_text(&expr.to_string(), size),
+            ]),
             // a quantity, `5 m`: the number and its unit, no "·" between
-            ExprKind::Binary { op: BinOp::Mul, lhs, rhs } if is_quantity(e) => Self::row([self.expr(lhs, size), self.expr(rhs, size)]),
-            ExprKind::Binary { op: BinOp::Div, lhs, rhs } => {
-                self.fraction(self.expr(lhs, size), self.expr(rhs, size), size)
-            }
-            ExprKind::Binary { op: BinOp::Pow, lhs, rhs } => {
+            ExprKind::Binary {
+                op: BinOp::Mul,
+                lhs,
+                rhs,
+            } if is_quantity(e) => Self::row([self.expr(lhs, size), self.expr(rhs, size)]),
+            ExprKind::Binary {
+                op: BinOp::Div,
+                lhs,
+                rhs,
+            } => self.fraction(self.expr(lhs, size), self.expr(rhs, size), size),
+            ExprKind::Binary {
+                op: BinOp::Pow,
+                lhs,
+                rhs,
+            } => {
                 // A fraction as a base needs parentheses: (a/b)^2.
-                let paren = prec(lhs) <= 9 || is_quantity(lhs) || matches!(lhs.kind, ExprKind::Binary { op: BinOp::Div, .. });
+                let paren = prec(lhs) <= 9
+                    || is_quantity(lhs)
+                    || matches!(lhs.kind, ExprKind::Binary { op: BinOp::Div, .. });
                 let base = self.wrapped(lhs, paren, size);
                 let exp = self.expr(rhs, script(size));
                 self.superscript(base, exp, size)
@@ -441,9 +589,15 @@ impl<'a> MathLayout<'a> {
             }
             ExprKind::Call { name, args } => match (name.as_str(), args.as_slice()) {
                 ("sqrt", [x]) => self.radical(self.expr(x, size), None, size),
-                ("root", [x, n]) => self.radical(self.expr(x, size), Some(self.expr(n, script(size))), size),
+                ("root", [x, n]) => {
+                    self.radical(self.expr(x, size), Some(self.expr(n, script(size))), size)
+                }
                 ("abs", [x]) => self.bars(self.expr(x, size), size),
-                ("exp", [x]) => self.superscript(self.text("e", size, false), self.expr(x, script(size)), size),
+                ("exp", [x]) => self.superscript(
+                    self.text("e", size, false),
+                    self.expr(x, script(size)),
+                    size,
+                ),
                 _ => {
                     let mut list = MathBox::default();
                     for (i, a) in args.iter().enumerate() {
@@ -488,7 +642,12 @@ impl<'a> MathLayout<'a> {
                 })
                 .collect()
         };
-        let mut b = MathBox { width: 0.0, ascent: -top, descent: bottom, prims: Vec::new() };
+        let mut b = MathBox {
+            width: 0.0,
+            ascent: -top,
+            descent: bottom,
+            prims: Vec::new(),
+        };
         b.path(curve(pad + bow, pad - bow * 0.15), lw);
         let x0 = 2.0 * pad + bow;
         let w = inner.width;
@@ -506,7 +665,12 @@ impl<'a> MathLayout<'a> {
         let bottom = inner.descent.max(size * 0.2);
         let pad = size * 0.12;
         let lw = line_width(size);
-        let mut b = MathBox { width: 0.0, ascent: -top, descent: bottom, prims: Vec::new() };
+        let mut b = MathBox {
+            width: 0.0,
+            ascent: -top,
+            descent: bottom,
+            prims: Vec::new(),
+        };
         b.path(vec![vec2(pad, top), vec2(pad, bottom)], lw);
         let w = inner.width;
         b.place(inner, vec2(2.0 * pad, 0.0));
@@ -540,17 +704,39 @@ impl<'a> MathLayout<'a> {
     /// Cells laid out in a grid (row-major) between square brackets, centred on the math axis.
     pub fn matrix(&self, cells: Vec<MathBox>, rows: usize, cols: usize, size: f32) -> MathBox {
         let (col_gap, row_gap) = (size * 0.75, size * 0.22);
-        let col_w: Vec<f32> = (0..cols).map(|c| (0..rows).map(|r| cells[r * cols + c].width).fold(0.0, f32::max)).collect();
-        let asc: Vec<f32> =
-            (0..rows).map(|r| (0..cols).map(|c| cells[r * cols + c].ascent).fold(size * 0.7, f32::max)).collect();
-        let desc: Vec<f32> =
-            (0..rows).map(|r| (0..cols).map(|c| cells[r * cols + c].descent).fold(size * 0.2, f32::max)).collect();
-        let height: f32 = asc.iter().zip(&desc).map(|(a, d)| a + d).sum::<f32>() + row_gap * (rows - 1) as f32;
+        let col_w: Vec<f32> = (0..cols)
+            .map(|c| {
+                (0..rows)
+                    .map(|r| cells[r * cols + c].width)
+                    .fold(0.0, f32::max)
+            })
+            .collect();
+        let asc: Vec<f32> = (0..rows)
+            .map(|r| {
+                (0..cols)
+                    .map(|c| cells[r * cols + c].ascent)
+                    .fold(size * 0.7, f32::max)
+            })
+            .collect();
+        let desc: Vec<f32> = (0..rows)
+            .map(|r| {
+                (0..cols)
+                    .map(|c| cells[r * cols + c].descent)
+                    .fold(size * 0.2, f32::max)
+            })
+            .collect();
+        let height: f32 =
+            asc.iter().zip(&desc).map(|(a, d)| a + d).sum::<f32>() + row_gap * (rows - 1) as f32;
         let top = -axis(size) - height / 2.0;
         let (pad, arm, lw) = (size * 0.12, size * 0.22, line_width(size));
         let inner_x = pad + arm + size * 0.12;
         let inner_w: f32 = col_w.iter().sum::<f32>() + col_gap * (cols - 1) as f32;
-        let mut b = MathBox { width: 0.0, ascent: -top + 2.0, descent: top + height + 2.0, prims: Vec::new() };
+        let mut b = MathBox {
+            width: 0.0,
+            ascent: -top + 2.0,
+            descent: top + height + 2.0,
+            prims: Vec::new(),
+        };
         let mut y = top;
         let mut cells = cells.into_iter();
         for r in 0..rows {
@@ -566,8 +752,24 @@ impl<'a> MathLayout<'a> {
         }
         let (y0, y1) = (top - 2.0, top + height + 2.0);
         let xr = inner_x + inner_w + size * 0.12;
-        b.path(vec![vec2(pad + arm, y0), vec2(pad, y0), vec2(pad, y1), vec2(pad + arm, y1)], lw);
-        b.path(vec![vec2(xr, y0), vec2(xr + arm, y0), vec2(xr + arm, y1), vec2(xr, y1)], lw);
+        b.path(
+            vec![
+                vec2(pad + arm, y0),
+                vec2(pad, y0),
+                vec2(pad, y1),
+                vec2(pad + arm, y1),
+            ],
+            lw,
+        );
+        b.path(
+            vec![
+                vec2(xr, y0),
+                vec2(xr + arm, y0),
+                vec2(xr + arm, y1),
+                vec2(xr, y1),
+            ],
+            lw,
+        );
         b.width = xr + arm + pad;
         b
     }
@@ -622,7 +824,9 @@ impl<'a> MathLayout<'a> {
     pub fn unit_text(&self, unit: &str, size: f32) -> MathBox {
         let row = crate::editor::from_text(unit);
         self.unit_only.set(true);
-        let b = self.edit_row(&row, size, &mut Vec::new(), &mut Vec::new()).strip_anchors();
+        let b = self
+            .edit_row(&row, size, &mut Vec::new(), &mut Vec::new())
+            .strip_anchors();
         self.unit_only.set(false);
         b
     }
@@ -632,7 +836,11 @@ impl<'a> MathLayout<'a> {
         match cells {
             Some(rows) if !rows.is_empty() => {
                 let cols = rows[0].len();
-                let boxes = rows.iter().flatten().map(|c| self.value_text(c, size)).collect();
+                let boxes = rows
+                    .iter()
+                    .flatten()
+                    .map(|c| self.value_text(c, size))
+                    .collect();
                 self.matrix(boxes, rows.len(), cols, size)
             }
             _ => self.value_text(display, size),
@@ -659,10 +867,17 @@ impl<'a> MathLayout<'a> {
         let lw = line_width(size);
         let (x_tick, x_low, x_top) = (size * 0.22, size * 0.42, size * 0.72);
         // Room on the left for the index (∛ etc.).
-        let shift = index.as_ref().map_or(0.0, |i| (i.width - x_low * 0.8).max(0.0));
+        let shift = index
+            .as_ref()
+            .map_or(0.0, |i| (i.width - x_low * 0.8).max(0.0));
         let inner_x = shift + x_top + gap;
         let end_x = inner_x + inner.width + gap;
-        let mut b = MathBox { width: end_x + size * 0.08, ascent: -top + lw, descent: bottom, prims: Vec::new() };
+        let mut b = MathBox {
+            width: end_x + size * 0.08,
+            ascent: -top + lw,
+            descent: bottom,
+            prims: Vec::new(),
+        };
         b.path(
             vec![
                 vec2(shift, bottom - h * 0.42),
@@ -688,7 +903,13 @@ impl<'a> MathLayout<'a> {
     /// placed right after the `=` and before the unit:
     /// `M = 15 kN·m`. The unit part stays editable; with no unit typed the
     /// automatic SI unit is shown.
-    pub fn region(&self, row: &Row, result: Option<ResultView<'_>>, size: f32, keys: &mut Vec<Cursor>) -> MathBox {
+    pub fn region(
+        &self,
+        row: &Row,
+        result: Option<ResultView<'_>>,
+        size: f32,
+        keys: &mut Vec<Cursor>,
+    ) -> MathBox {
         let Some(view) = result else {
             return self.edit_row(row, size, &mut Vec::new(), keys);
         };
@@ -729,7 +950,10 @@ impl<'a> MathLayout<'a> {
                 let mut b = self.edit_row(row, size, path, keys);
                 if natural() {
                     b.append(MathBox::space(size * 0.25), 0.0);
-                    b.append(self.colored_text("=", size, crate::palette::result_eq()), 0.0);
+                    b.append(
+                        self.colored_text("=", size, crate::palette::result_eq()),
+                        0.0,
+                    );
                     b.append(MathBox::space(size * 0.25), 0.0);
                 } else {
                     b.append(shown(self.op("=", size, 0.25)), 0.0);
@@ -744,7 +968,14 @@ impl<'a> MathLayout<'a> {
     /// Formula – Substitution – Answer, one line under the other, the `=` of
     /// each line under the first relation: the `:=` of a definition, or the
     /// `=` after a shown expression (which keeps the substitution beside it).
-    pub fn fsa(&self, row: &Row, subst: &Expr, answer: ResultView<'_>, size: f32, keys: &mut Vec<Cursor>) -> MathBox {
+    pub fn fsa(
+        &self,
+        row: &Row,
+        subst: &Expr,
+        answer: ResultView<'_>,
+        size: f32,
+        keys: &mut Vec<Cursor>,
+    ) -> MathBox {
         let path = &mut Vec::new();
         let ch = |i: usize| match row.get(i) {
             Some(Node::Char(c)) => Some(*c),
@@ -766,8 +997,14 @@ impl<'a> MathLayout<'a> {
         }
         let lines = match assign {
             Some(j) => {
-                let x = self.edit_range(row, 0, j, size, &mut Vec::new(), &mut Vec::new()).width;
-                vec![formula, eq_line(x, self.expr(subst, size)), eq_line(x, answer_box)]
+                let x = self
+                    .edit_range(row, 0, j, size, &mut Vec::new(), &mut Vec::new())
+                    .width;
+                vec![
+                    formula,
+                    eq_line(x, self.expr(subst, size)),
+                    eq_line(x, answer_box),
+                ]
             }
             None => {
                 let x = formula.width;
@@ -791,22 +1028,58 @@ impl<'a> MathLayout<'a> {
 
     /// Lay out an editor row. Every gap between nodes records a caret anchor;
     /// `keys[i]` is the cursor for anchor `i`.
-    pub fn edit_row(&self, row: &Row, size: f32, path: &mut Vec<(usize, usize)>, keys: &mut Vec<Cursor>) -> MathBox {
+    pub fn edit_row(
+        &self,
+        row: &Row,
+        size: f32,
+        path: &mut Vec<(usize, usize)>,
+        keys: &mut Vec<Cursor>,
+    ) -> MathBox {
         if row.is_empty() {
             // Empty slot: a small placeholder box you can click into.
             let (w, h) = (size * 0.5, size * 0.66);
-            let mut b = MathBox { width: w + size * 0.16, ascent: h, descent: size * 0.06, prims: Vec::new() };
+            let mut b = MathBox {
+                width: w + size * 0.16,
+                ascent: h,
+                descent: size * 0.06,
+                prims: Vec::new(),
+            };
             let (x0, x1, y0, y1) = (size * 0.08, size * 0.08 + w, -h, 0.0);
-            b.path(vec![vec2(x0, y0), vec2(x1, y0), vec2(x1, y1), vec2(x0, y1), vec2(x0, y0)], 0.8);
+            b.path(
+                vec![
+                    vec2(x0, y0),
+                    vec2(x1, y0),
+                    vec2(x1, y1),
+                    vec2(x0, y1),
+                    vec2(x0, y0),
+                ],
+                0.8,
+            );
             self.anchor(&mut b, path, 0, size, keys, size * 0.08);
             return b;
         }
         self.edit_range(row, 0, row.len(), size, path, keys)
     }
 
-    fn anchor(&self, b: &mut MathBox, path: &[(usize, usize)], idx: usize, size: f32, keys: &mut Vec<Cursor>, x: f32) {
-        keys.push(Cursor { path: path.to_vec(), idx });
-        b.prims.push(Prim::Anchor { key: keys.len() - 1, at: vec2(x, 0.0), ascent: size * 0.8, descent: size * 0.22 });
+    fn anchor(
+        &self,
+        b: &mut MathBox,
+        path: &[(usize, usize)],
+        idx: usize,
+        size: f32,
+        keys: &mut Vec<Cursor>,
+        x: f32,
+    ) {
+        keys.push(Cursor {
+            path: path.to_vec(),
+            idx,
+        });
+        b.prims.push(Prim::Anchor {
+            key: keys.len() - 1,
+            at: vec2(x, 0.0),
+            ascent: size * 0.8,
+            descent: size * 0.22,
+        });
     }
 
     /// Lay out nodes `start..end` of `row`, with anchors for gaps `start..=end`.
@@ -840,7 +1113,9 @@ impl<'a> MathLayout<'a> {
                 Node::Char('_') => {
                     // Subscript part of a name: x_max
                     let mut k = i + 1;
-                    while k < end && matches!(row[k], Node::Char(c) if is_operand_char(c) && c != '_') {
+                    while k < end
+                        && matches!(row[k], Node::Char(c) if is_operand_char(c) && c != '_')
+                    {
                         k += 1;
                     }
                     let sub = self.edit_range(row, i + 1, k, script(size), path, keys);
@@ -852,7 +1127,13 @@ impl<'a> MathLayout<'a> {
                 }
                 Node::Char(c) => {
                     let c = *c;
-                    let next = row.get(i + 1).and_then(|n| if let Node::Char(c) = n { Some(*c) } else { None });
+                    let next = row.get(i + 1).and_then(|n| {
+                        if let Node::Char(c) = n {
+                            Some(*c)
+                        } else {
+                            None
+                        }
+                    });
                     // a structure before (x², a fraction, a matrix) ends an operand like ')'
                     let prev = match i.checked_sub(1).map(|k| &row[k]) {
                         Some(Node::Char(p)) => Some(*p),
@@ -948,7 +1229,15 @@ impl<'a> MathLayout<'a> {
 
     /// One character with math spacing: `*` → `·`, `-` → `−`, spaced operators,
     /// italic Latin letters in names (but not in function names).
-    fn edit_char(&self, row: &Row, i: usize, c: char, prev: Option<char>, next: Option<char>, size: f32) -> MathBox {
+    fn edit_char(
+        &self,
+        row: &Row,
+        i: usize,
+        c: char,
+        prev: Option<char>,
+        next: Option<char>,
+        size: f32,
+    ) -> MathBox {
         let spaced = |s: &str, left: f32, right: f32| {
             let mut b = MathBox::space(size * left);
             b.append(self.text(s, size, false), 0.0);
@@ -963,7 +1252,11 @@ impl<'a> MathLayout<'a> {
             '-' | '−' => {
                 // Unary minus (start, after operator or '(') gets no left space.
                 let unary = prev.is_none_or(|p| !is_operand_char(p) && p != ')');
-                if unary { spaced("−", 0.0, 0.04) } else { spaced("−", 0.2, 0.2) }
+                if unary {
+                    spaced("−", 0.0, 0.04)
+                } else {
+                    spaced("−", 0.2, 0.2)
+                }
             }
             // natural view: ":=" reads as "="
             ':' if natural && joins_eq => MathBox::space(size * 0.25),
@@ -976,11 +1269,17 @@ impl<'a> MathLayout<'a> {
             '!' if joins_eq => spaced("≠", 0.2, 0.2),
             '=' => {
                 let joined = matches!(prev, Some(':' | '='));
-                let (left, right) = (if joined { 0.0 } else { 0.25 }, if joins_eq { 0.0 } else { 0.25 });
+                let (left, right) = (
+                    if joined { 0.0 } else { 0.25 },
+                    if joins_eq { 0.0 } else { 0.25 },
+                );
                 if natural && !joined && display_eq(row) == Some(i) {
                     // the "=" that shows a result, in blue
                     let mut b = MathBox::space(size * left);
-                    b.append(self.colored_text("=", size, crate::palette::result_eq()), 0.0);
+                    b.append(
+                        self.colored_text("=", size, crate::palette::result_eq()),
+                        0.0,
+                    );
                     b.append(MathBox::space(size * right), 0.0);
                     b
                 } else {
@@ -990,7 +1289,9 @@ impl<'a> MathLayout<'a> {
             '<' | '>' | '≤' | '≥' | '≠' => spaced(&c.to_string(), 0.2, 0.2),
             ',' => spaced(",", 0.0, 0.15),
             // "4i": the imaginary unit, upright and without a gap
-            'i' if prev.is_some_and(|p| p.is_ascii_digit() || p == '.') && !next.is_some_and(is_operand_char) => {
+            'i' if prev.is_some_and(|p| p.is_ascii_digit() || p == '.')
+                && !next.is_some_and(is_operand_char) =>
+            {
                 self.text("i", size, false)
             }
             _ => {
@@ -1001,7 +1302,10 @@ impl<'a> MathLayout<'a> {
                     self.text(&c.to_string(), size, italic)
                 };
                 // thin space between a number and its unit: "5 m"
-                if (c.is_alphabetic() || c == '°') && prev.is_some_and(|p| p.is_ascii_digit() || p == '.') && c != 'e' {
+                if (c.is_alphabetic() || c == '°')
+                    && prev.is_some_and(|p| p.is_ascii_digit() || p == '.')
+                    && c != 'e'
+                {
                     let mut b = MathBox::space(if c == '°' { 0.0 } else { size * 0.15 });
                     b.append(glyph, 0.0);
                     b
@@ -1023,7 +1327,10 @@ impl<'a> MathLayout<'a> {
         while is_name(z + 1) {
             z += 1;
         }
-        let word: String = row[a..=z].iter().map(|n| if let Node::Char(c) = n { *c } else { ' ' }).collect();
+        let word: String = row[a..=z]
+            .iter()
+            .map(|n| if let Node::Char(c) = n { *c } else { ' ' })
+            .collect();
         (a, z, word)
     }
 
@@ -1031,15 +1338,20 @@ impl<'a> MathLayout<'a> {
     /// variable) right after a number, '=', '*' or '/', or anywhere in a unit
     /// laid out on its own.
     fn in_unit(&self, row: &Row, i: usize) -> bool {
-        if !matches!(row.get(i), Some(Node::Char(c)) if c.is_alphabetic() || *c == '°' || *c == 'µ' || *c == 'Ω') {
+        if !matches!(row.get(i), Some(Node::Char(c)) if c.is_alphabetic() || *c == '°' || *c == 'µ' || *c == 'Ω')
+        {
             return false;
         }
         let (mut a, z, _) = Self::name_at(row, i);
         // "12kN": the unit starts after the number
-        while a < i && matches!(row.get(a), Some(Node::Char(c)) if c.is_ascii_digit() || *c == '.') {
+        while a < i && matches!(row.get(a), Some(Node::Char(c)) if c.is_ascii_digit() || *c == '.')
+        {
             a += 1;
         }
-        let word: String = row[a..=z].iter().map(|n| if let Node::Char(c) = n { *c } else { ' ' }).collect();
+        let word: String = row[a..=z]
+            .iter()
+            .map(|n| if let Node::Char(c) = n { *c } else { ' ' })
+            .collect();
         if a > 0 && matches!(row.get(a - 1), Some(Node::Char('_'))) {
             return false;
         }
@@ -1050,7 +1362,10 @@ impl<'a> MathLayout<'a> {
         };
         // after ":=" (or "<=" …) comes a value, not a unit
         let after_define = before == Some('=')
-            && matches!(a.checked_sub(2).and_then(|k| row.get(k)), Some(Node::Char(':' | '<' | '>' | '!' | '=')));
+            && matches!(
+                a.checked_sub(2).and_then(|k| row.get(k)),
+                Some(Node::Char(':' | '<' | '>' | '!' | '='))
+            );
         // right after a number ("5 A", "5A") a name is always the unit, as in the engine
         let mut k = a;
         while k > 0 && matches!(row.get(k - 1), Some(Node::Char(' '))) {
@@ -1062,13 +1377,20 @@ impl<'a> MathLayout<'a> {
         };
         let after_number = prev(k).is_some_and(|c| c.is_ascii_digit() || c == '.');
         // "x = A": the display unit after the result "=" (not ":=", "<=" …)
-        let after_show = prev(k) == Some('=') && k >= 1 && !matches!(prev(k - 1), Some(':' | '<' | '>' | '!' | '='));
+        let after_show = prev(k) == Some('=')
+            && k >= 1
+            && !matches!(prev(k - 1), Some(':' | '<' | '>' | '!' | '='));
         engine::is_unit(&word)
             && !after_define
-            && (after_number || after_show || self.unit_only.get() || !self.hidden_units.borrow().contains(&word))
+            && (after_number
+                || after_show
+                || self.unit_only.get()
+                || !self.hidden_units.borrow().contains(&word))
             && (self.unit_only.get()
                 || (a == 0 && self.denominator_of_unit.get())
-                || before.is_some_and(|p| p.is_ascii_digit() || matches!(p, '.' | '=' | '*' | '/' | ' ')))
+                || before.is_some_and(|p| {
+                    p.is_ascii_digit() || matches!(p, '.' | '=' | '*' | '/' | ' ')
+                }))
     }
 
     /// True when the name containing position `i` starts with a Latin letter and
@@ -1095,7 +1417,10 @@ fn display_eq(row: &Row) -> Option<usize> {
     };
     (0..row.len()).rev().find(|&i| {
         ch(i) == Some('=')
-            && !matches!(i.checked_sub(1).and_then(ch), Some(':' | '<' | '>' | '!' | '='))
+            && !matches!(
+                i.checked_sub(1).and_then(ch),
+                Some(':' | '<' | '>' | '!' | '=')
+            )
             && ch(i + 1) != Some('=')
     })
 }

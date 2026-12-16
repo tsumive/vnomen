@@ -38,21 +38,48 @@ impl VnomenApp {
         // the definitions in calculation order: (region, y, name, value or parameters)
         let mut defs: Vec<(u64, f32, String, String, bool)> = Vec::new();
         for id in self.ws.evaluation_order() {
-            let Some(r) = self.results.get(&id) else { continue };
-            let y = self.ws.regions.iter().find(|g| g.id == id).map_or(0.0, |g| g.y);
+            let Some(r) = self.results.get(&id) else {
+                continue;
+            };
+            let y = self
+                .ws
+                .regions
+                .iter()
+                .find(|g| g.id == id)
+                .map_or(0.0, |g| g.y);
             match (r.kind, &r.name) {
                 // "x := …", and "σ := F/A = MPa" (defined and shown, in its unit)
                 (ResultKind::Define | ResultKind::Eval, Some(name)) => {
                     let value = match (&r.display, &r.unit) {
                         (Some(d), Some(u)) => format!("{d} {u}"),
                         (Some(d), None) => d.clone(),
-                        _ => r.text.as_deref().and_then(|t| t.split_once(":=")).map(|(_, v)| v.trim().to_string()).unwrap_or_default(),
+                        _ => r
+                            .text
+                            .as_deref()
+                            .and_then(|t| t.split_once(":="))
+                            .map(|(_, v)| v.trim().to_string())
+                            .unwrap_or_default(),
                     };
                     defs.push((id, y, name.clone(), value, false));
                 }
                 (ResultKind::Function, Some(name)) => {
-                    let head = r.input.split(":=").next().unwrap_or(name).trim().to_string();
-                    defs.push((id, y, head, r.input.split_once(":=").map(|(_, b)| b.trim().to_string()).unwrap_or_default(), true));
+                    let head = r
+                        .input
+                        .split(":=")
+                        .next()
+                        .unwrap_or(name)
+                        .trim()
+                        .to_string();
+                    defs.push((
+                        id,
+                        y,
+                        head,
+                        r.input
+                            .split_once(":=")
+                            .map(|(_, b)| b.trim().to_string())
+                            .unwrap_or_default(),
+                        true,
+                    ));
                 }
                 _ => {}
             }
@@ -177,7 +204,10 @@ pub(crate) fn quantity(dim: &engine::units::Dim) -> String {
         ([2, 1, -3, -2, 0, 0, 0], "resistance"),
         ([-2, -1, 4, 2, 0, 0, 0], "capacitance"),
     ];
-    NAMES.iter().find(|(d, _)| d == dim).map_or_else(|| engine::value::unit_name(dim), |(_, n)| (*n).to_string())
+    NAMES
+        .iter()
+        .find(|(d, _)| d == dim)
+        .map_or_else(|| engine::value::unit_name(dim), |(_, n)| (*n).to_string())
 }
 
 /// The VAR / UNIT badge as a grid cell.

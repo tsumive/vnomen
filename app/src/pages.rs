@@ -43,7 +43,15 @@ impl PageGeom {
         }
         let (w, h) = setup.paper_pt();
         let (cw, ch) = setup.content_pt();
-        Self { paged, width: w, margin_left: setup.margins.left * PX_PER_MM, margin_top: setup.margins.top * PX_PER_MM, content_w: cw, content_h: ch, pitch: h }
+        Self {
+            paged,
+            width: w,
+            margin_left: setup.margins.left * PX_PER_MM,
+            margin_top: setup.margins.top * PX_PER_MM,
+            content_w: cw,
+            content_h: ch,
+            pitch: h,
+        }
     }
 
     /// Number of sheets for content reaching down to `bottom` (one more, empty, to add to).
@@ -53,7 +61,11 @@ impl PageGeom {
 
     /// Total height of the drawn page.
     pub fn height(&self, bottom: f32, min_height: f32) -> f32 {
-        if self.paged { self.sheets(bottom) as f32 * self.pitch } else { min_height.max(bottom + 2.0 * PAGE_MARGIN + 300.0) }
+        if self.paged {
+            self.sheets(bottom) as f32 * self.pitch
+        } else {
+            min_height.max(bottom + 2.0 * PAGE_MARGIN + 300.0)
+        }
     }
 
     /// The sheet holding content height `y`, and whether `y` lies in the margins between sheets.
@@ -76,7 +88,14 @@ impl VnomenApp {
 
     /// Draw the sheets (page view) over the page rect: gaps between sheets,
     /// the margins as faint lines, and page numbers.
-    pub(crate) fn paint_sheets(&self, painter: &Painter, page: Rect, page_fill: Color32, background: Color32, dark: bool) {
+    pub(crate) fn paint_sheets(
+        &self,
+        painter: &Painter,
+        page: Rect,
+        page_fill: Color32,
+        background: Color32,
+        dark: bool,
+    ) {
         let g = self.geom();
         if !g.paged {
             return;
@@ -84,21 +103,40 @@ impl VnomenApp {
         let z = self.canvas_zoom;
         let n = (page.height() / (g.pitch * z)).round() as usize;
         let gap = SHEET_GAP * z;
-        let guide = if dark { Color32::from_gray(70) } else { Color32::from_gray(205) };
-        let number = if dark { Color32::from_gray(110) } else { Color32::from_gray(150) };
+        let guide = if dark {
+            Color32::from_gray(70)
+        } else {
+            Color32::from_gray(205)
+        };
+        let number = if dark {
+            Color32::from_gray(110)
+        } else {
+            Color32::from_gray(150)
+        };
         let clip = painter.clip_rect();
         for k in 0..n {
             let top = page.min.y + k as f32 * g.pitch * z;
-            let sheet = Rect::from_min_max(pos2(page.min.x, top), pos2(page.max.x, top + g.pitch * z));
+            let sheet =
+                Rect::from_min_max(pos2(page.min.x, top), pos2(page.max.x, top + g.pitch * z));
             if !sheet.expand(gap).intersects(clip) {
                 continue;
             }
             if k > 0 {
                 // the gap between this sheet and the one above
-                let band = Rect::from_min_max(pos2(page.min.x - 2.0, top - gap / 2.0), pos2(page.max.x + 2.0, top + gap / 2.0));
+                let band = Rect::from_min_max(
+                    pos2(page.min.x - 2.0, top - gap / 2.0),
+                    pos2(page.max.x + 2.0, top + gap / 2.0),
+                );
                 painter.rect_filled(band, 0, background);
                 let shadow = Color32::from_black_alpha(if dark { 90 } else { 30 });
-                painter.rect_filled(Rect::from_min_max(pos2(page.min.x, band.min.y), pos2(page.max.x, band.min.y + 3.0)), 0, shadow);
+                painter.rect_filled(
+                    Rect::from_min_max(
+                        pos2(page.min.x, band.min.y),
+                        pos2(page.max.x, band.min.y + 3.0),
+                    ),
+                    0,
+                    shadow,
+                );
             }
             let _ = page_fill;
             // margins
@@ -117,7 +155,10 @@ impl VnomenApp {
                 painter.line_segment([p, p + vec2(0.0, dy * corner)], Stroke::new(1.0, guide));
             }
             painter.text(
-                pos2(sheet.center().x, sheet.max.y - (g.pitch - g.margin_top - g.content_h) * z / 2.0 - gap / 4.0),
+                pos2(
+                    sheet.center().x,
+                    sheet.max.y - (g.pitch - g.margin_top - g.content_h) * z / 2.0 - gap / 4.0,
+                ),
                 egui::Align2::CENTER_CENTER,
                 format!("{}", k + 1),
                 egui::FontId::proportional(11.0 * z),
@@ -133,19 +174,32 @@ impl VnomenApp {
         if !g.paged || !self.moving.is_empty() || self.ws.sections.iter().any(|s| s.collapsed) {
             return;
         }
-        let mut rects: Vec<(u64, Rect)> =
-            self.ws.regions.iter().filter_map(|r| self.region_rects.get(&r.id).map(|rect| (r.id, *rect))).collect();
+        let mut rects: Vec<(u64, Rect)> = self
+            .ws
+            .regions
+            .iter()
+            .filter_map(|r| self.region_rects.get(&r.id).map(|rect| (r.id, *rect)))
+            .collect();
         let mut changed = false;
         for _ in 0..500 {
-            rects.sort_by(|a, b| a.1.min.y.total_cmp(&b.1.min.y).then(a.1.min.x.total_cmp(&b.1.min.x)));
-            let Some(i) = rects.iter().position(|(id, r)| self.misplaced(*id, r, &g)) else { break };
+            rects.sort_by(|a, b| {
+                a.1.min
+                    .y
+                    .total_cmp(&b.1.min.y)
+                    .then(a.1.min.x.total_cmp(&b.1.min.x))
+            });
+            let Some(i) = rects.iter().position(|(id, r)| self.misplaced(*id, r, &g)) else {
+                break;
+            };
             let (id, r) = rects[i];
             changed = true;
             if r.max.x > g.content_w + 0.5 && r.min.x > 0.5 {
                 // past the right margin: to the left edge, below its row
                 let row_bottom = rects
                     .iter()
-                    .filter(|(o, q)| *o != id && q.min.y < r.max.y && q.max.y > r.min.y && q.min.x < r.width())
+                    .filter(|(o, q)| {
+                        *o != id && q.min.y < r.max.y && q.max.y > r.min.y && q.min.x < r.width()
+                    })
                     .map(|(_, q)| q.max.y)
                     .fold(f32::NEG_INFINITY, f32::max);
                 if row_bottom.is_finite() {
@@ -182,7 +236,9 @@ impl VnomenApp {
     }
 
     fn misplaced(&self, _id: u64, r: &Rect, g: &PageGeom) -> bool {
-        if r.max.x > g.content_w + 0.5 && (r.min.x > 0.5 || r.width() <= g.content_w + 0.5 || self.is_wrappable(_id)) {
+        if r.max.x > g.content_w + 0.5
+            && (r.min.x > 0.5 || r.width() <= g.content_w + 0.5 || self.is_wrappable(_id))
+        {
             return true;
         }
         let (k, in_margin) = g.sheet_of(r.min.y);
@@ -191,7 +247,10 @@ impl VnomenApp {
     }
 
     fn is_wrappable(&self, id: u64) -> bool {
-        self.ws.regions.iter().any(|r| r.id == id && matches!(&r.kind, RegionKind::Text { format, .. } if format.width.is_none()))
+        self.ws.regions.iter().any(|r| {
+            r.id == id
+                && matches!(&r.kind, RegionKind::Text { format, .. } if format.width.is_none())
+        })
     }
 
     fn wrap_text(&mut self, id: u64, width: f32) {
@@ -261,19 +320,23 @@ impl VnomenApp {
         let mut open = true;
         let before = self.ws.page;
         let mut setup = self.ws.page;
-        egui::Window::new("Page setup").open(&mut open).resizable(false).collapsible(false).show(ctx, |ui| {
-            page_setup_ui(ui, &mut setup);
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if ui.button("Reset to A4").clicked() {
-                    setup = PageSetup::default();
-                }
-                if !self.prefs.page_view && ui.button("Show page view").clicked() {
-                    self.prefs.page_view = true;
-                    self.prefs.save();
-                }
+        egui::Window::new("Page setup")
+            .open(&mut open)
+            .resizable(false)
+            .collapsible(false)
+            .show(ctx, |ui| {
+                page_setup_ui(ui, &mut setup);
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Reset to A4").clicked() {
+                        setup = PageSetup::default();
+                    }
+                    if !self.prefs.page_view && ui.button("Show page view").clicked() {
+                        self.prefs.page_view = true;
+                        self.prefs.save();
+                    }
+                });
             });
-        });
         if setup != before {
             self.push_undo(self.ws.clone());
             self.ws.page = setup;
@@ -285,51 +348,81 @@ impl VnomenApp {
 
 /// Paper, orientation and margins (also used by the Print dialog).
 pub(crate) fn page_setup_ui(ui: &mut Ui, setup: &mut PageSetup) {
-    egui::Grid::new("vnomen-page-setup").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-        ui.label("Paper");
-        egui::ComboBox::from_id_salt("vnomen-paper").selected_text(setup.paper.name()).width(230.0).show_ui(ui, |ui| {
-            for p in Paper::ALL {
-                ui.selectable_value(&mut setup.paper, p, p.name());
-            }
-        });
-        ui.end_row();
-        ui.label("Orientation");
-        ui.horizontal(|ui| {
-            ui.radio_value(&mut setup.landscape, false, "Portrait");
-            ui.radio_value(&mut setup.landscape, true, "Landscape");
-        });
-        ui.end_row();
-        ui.label("Margins (mm)");
-        let m: &mut Margins = &mut setup.margins;
-        egui::Grid::new("vnomen-margins").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
-            let field = |ui: &mut Ui, label: &str, v: &mut f32| {
-                ui.label(label);
-                let mut mm = (*v * 10.0).round() / 10.0;
-                if ui.add(egui::DragValue::new(&mut mm).range(0.0..=80.0).speed(0.5).max_decimals(1)).changed() {
-                    *v = mm;
-                }
-            };
-            field(ui, "Top", &mut m.top);
-            field(ui, "Bottom", &mut m.bottom);
+    egui::Grid::new("vnomen-page-setup")
+        .num_columns(2)
+        .spacing([12.0, 8.0])
+        .show(ui, |ui| {
+            ui.label("Paper");
+            egui::ComboBox::from_id_salt("vnomen-paper")
+                .selected_text(setup.paper.name())
+                .width(230.0)
+                .show_ui(ui, |ui| {
+                    for p in Paper::ALL {
+                        ui.selectable_value(&mut setup.paper, p, p.name());
+                    }
+                });
             ui.end_row();
-            field(ui, "Left", &mut m.left);
-            field(ui, "Right", &mut m.right);
+            ui.label("Orientation");
+            ui.horizontal(|ui| {
+                ui.radio_value(&mut setup.landscape, false, "Portrait");
+                ui.radio_value(&mut setup.landscape, true, "Landscape");
+            });
+            ui.end_row();
+            ui.label("Margins (mm)");
+            let m: &mut Margins = &mut setup.margins;
+            egui::Grid::new("vnomen-margins")
+                .num_columns(4)
+                .spacing([6.0, 4.0])
+                .show(ui, |ui| {
+                    let field = |ui: &mut Ui, label: &str, v: &mut f32| {
+                        ui.label(label);
+                        let mut mm = (*v * 10.0).round() / 10.0;
+                        if ui
+                            .add(
+                                egui::DragValue::new(&mut mm)
+                                    .range(0.0..=80.0)
+                                    .speed(0.5)
+                                    .max_decimals(1),
+                            )
+                            .changed()
+                        {
+                            *v = mm;
+                        }
+                    };
+                    field(ui, "Top", &mut m.top);
+                    field(ui, "Bottom", &mut m.bottom);
+                    ui.end_row();
+                    field(ui, "Left", &mut m.left);
+                    field(ui, "Right", &mut m.right);
+                    ui.end_row();
+                });
+            ui.end_row();
+            ui.label("");
+            ui.horizontal(|ui| {
+                for (name, mm) in [("Narrow", 12.7), ("Normal", 25.4), ("Wide", 38.1)] {
+                    if ui
+                        .small_button(name)
+                        .on_hover_text(format!("{mm} mm all round"))
+                        .clicked()
+                    {
+                        *m = Margins {
+                            top: mm,
+                            bottom: mm,
+                            left: mm,
+                            right: mm,
+                        };
+                    }
+                }
+                if ui
+                    .small_button("Default")
+                    .on_hover_text("10.6 mm (40 pt), as the endless page")
+                    .clicked()
+                {
+                    *m = Margins::default();
+                }
+            });
             ui.end_row();
         });
-        ui.end_row();
-        ui.label("");
-        ui.horizontal(|ui| {
-            for (name, mm) in [("Narrow", 12.7), ("Normal", 25.4), ("Wide", 38.1)] {
-                if ui.small_button(name).on_hover_text(format!("{mm} mm all round")).clicked() {
-                    *m = Margins { top: mm, bottom: mm, left: mm, right: mm };
-                }
-            }
-            if ui.small_button("Default").on_hover_text("10.6 mm (40 pt), as the endless page").clicked() {
-                *m = Margins::default();
-            }
-        });
-        ui.end_row();
-    });
     let (w, h) = setup.paper_pt();
     let (cw, ch) = setup.content_pt();
     ui.weak(format!(

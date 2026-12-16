@@ -48,9 +48,12 @@ impl VnomenApp {
         self.dirty = false;
         let ws = self.ws.clone();
         let (tx, rx) = mpsc::channel();
-        let spawned = std::thread::Builder::new().name("recalculate".into()).stack_size(16 << 20).spawn(move || {
-            let _ = tx.send(ws.recalculate());
-        });
+        let spawned = std::thread::Builder::new()
+            .name("recalculate".into())
+            .stack_size(16 << 20)
+            .spawn(move || {
+                let _ = tx.send(ws.recalculate());
+            });
         if spawned.is_err() {
             // no thread to be had: work here
             let results = self.ws.recalculate();
@@ -59,7 +62,11 @@ impl VnomenApp {
         }
         // screenshots and printing from the command line want the results now
         // (VNOMEN_ASYNC=1: as in the window, to see the loading look)
-        let wait = if self.shot.is_some() && std::env::var_os("VNOMEN_ASYNC").is_none() { Duration::from_secs(600) } else { SLOW };
+        let wait = if self.shot.is_some() && std::env::var_os("VNOMEN_ASYNC").is_none() {
+            Duration::from_secs(600)
+        } else {
+            SLOW
+        };
         match rx.recv_timeout(wait) {
             Ok(results) => {
                 self.calc_job = None;
@@ -79,7 +86,9 @@ impl VnomenApp {
 
     fn calc_failed(&mut self) {
         self.calc_job = None;
-        self.status = "The calculation stopped with an internal error (the results shown are from before)".into();
+        self.status =
+            "The calculation stopped with an internal error (the results shown are from before)"
+                .into();
     }
 
     /// Each frame: pick up a finished recalculation; run deferred work once
@@ -110,10 +119,25 @@ impl VnomenApp {
     /// Run `work` (on this thread). When this kind of work (`key`) took over
     /// [`SLOW`] last time, the loading look is drawn first and it runs a frame
     /// later.
-    pub(crate) fn run_slow(&mut self, key: &'static str, label: impl Into<String>, work: impl FnOnce(&mut Self, &egui::Context) + 'static, ctx: &egui::Context) {
-        let slow = self.slow_ms.get(key).is_some_and(|ms| *ms > SLOW.as_secs_f64() * 1000.0);
+    pub(crate) fn run_slow(
+        &mut self,
+        key: &'static str,
+        label: impl Into<String>,
+        work: impl FnOnce(&mut Self, &egui::Context) + 'static,
+        ctx: &egui::Context,
+    ) {
+        let slow = self
+            .slow_ms
+            .get(key)
+            .is_some_and(|ms| *ms > SLOW.as_secs_f64() * 1000.0);
         if slow && self.deferred.is_none() {
-            self.deferred = Some(Deferred { key, label: label.into(), since: Instant::now() - SLOW, frames: 0, run: Box::new(work) });
+            self.deferred = Some(Deferred {
+                key,
+                label: label.into(),
+                since: Instant::now() - SLOW,
+                frames: 0,
+                run: Box::new(work),
+            });
             ctx.request_repaint();
         } else {
             self.time_slow(key, ctx, Box::new(work));
@@ -133,7 +157,10 @@ impl VnomenApp {
         {
             return Some(d.label.clone());
         }
-        self.calc_job.as_ref().filter(|j| j.started.elapsed() >= SLOW).map(|_| "Calculating…".to_string())
+        self.calc_job
+            .as_ref()
+            .filter(|j| j.started.elapsed() >= SLOW)
+            .map(|_| "Calculating…".to_string())
     }
 
     /// Grey over the canvas while something loads; it takes the clicks.
@@ -147,7 +174,11 @@ impl VnomenApp {
             .interactable(true)
             .show(ctx, |ui| {
                 let (rect, resp) = ui.allocate_exact_size(canvas.size(), Sense::click_and_drag());
-                let grey = if ui.visuals().dark_mode { Color32::from_black_alpha(120) } else { Color32::from_gray(128).gamma_multiply(0.45) };
+                let grey = if ui.visuals().dark_mode {
+                    Color32::from_black_alpha(120)
+                } else {
+                    Color32::from_gray(128).gamma_multiply(0.45)
+                };
                 ui.painter().rect_filled(rect, 0, grey);
                 resp.on_hover_cursor(CursorIcon::Progress);
             });
@@ -163,10 +194,18 @@ pub(crate) fn loading_bar(ui: &mut Ui) {
     let w = rect.width() * 0.35;
     // from just off the left end to just off the right end
     let x0 = rect.left() - w + t * (rect.width() + w);
-    let block = Rect::from_min_max(egui::pos2(x0.max(rect.left()), rect.top()), egui::pos2((x0 + w).min(rect.right()), rect.bottom()));
+    let block = Rect::from_min_max(
+        egui::pos2(x0.max(rect.left()), rect.top()),
+        egui::pos2((x0 + w).min(rect.right()), rect.bottom()),
+    );
     if block.width() > 0.0 {
         ui.painter().rect_filled(block, 3, v.selection.bg_fill);
     }
-    ui.painter().rect_stroke(rect, 3, egui::Stroke::new(1.0, v.widgets.noninteractive.bg_stroke.color), egui::StrokeKind::Inside);
+    ui.painter().rect_stroke(
+        rect,
+        3,
+        egui::Stroke::new(1.0, v.widgets.noninteractive.bg_stroke.color),
+        egui::StrokeKind::Inside,
+    );
     ui.ctx().request_repaint();
 }

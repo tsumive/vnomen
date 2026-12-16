@@ -26,7 +26,10 @@ pub struct Quantity {
 
 impl Quantity {
     pub fn number(value: f64) -> Self {
-        Self { value, dim: DIMENSIONLESS }
+        Self {
+            value,
+            dim: DIMENSIONLESS,
+        }
     }
 
     pub fn is_dimensionless(&self) -> bool {
@@ -44,8 +47,20 @@ pub struct UnitInfo {
     pub name: &'static str,
 }
 
-const fn u(symbol: &'static str, factor: f64, dim: Dim, prefixable: bool, name: &'static str) -> UnitInfo {
-    UnitInfo { symbol, factor, dim, prefixable, name }
+const fn u(
+    symbol: &'static str,
+    factor: f64,
+    dim: Dim,
+    prefixable: bool,
+    name: &'static str,
+) -> UnitInfo {
+    UnitInfo {
+        symbol,
+        factor,
+        dim,
+        prefixable,
+        name,
+    }
 }
 
 const LENGTH: Dim = dim(1, 0, 0, 0, 0, 0, 0);
@@ -84,29 +99,95 @@ pub const UNITS: &[UnitInfo] = &[
     u("ha", 1e4, dim(2, 0, 0, 0, 0, 0, 0), false, "hectare"),
     u("liter", 1e-3, dim(3, 0, 0, 0, 0, 0, 0), false, "litre"),
     u("mL", 1e-6, dim(3, 0, 0, 0, 0, 0, 0), false, "millilitre"),
-    u("gal", 3.785_411_784e-3, dim(3, 0, 0, 0, 0, 0, 0), false, "US gallon"),
-    u("acre", 4_046.856_422_4, dim(2, 0, 0, 0, 0, 0, 0), false, "acre"),
+    u(
+        "gal",
+        3.785_411_784e-3,
+        dim(3, 0, 0, 0, 0, 0, 0),
+        false,
+        "US gallon",
+    ),
+    u(
+        "acre",
+        4_046.856_422_4,
+        dim(2, 0, 0, 0, 0, 0, 0),
+        false,
+        "acre",
+    ),
     // Mass
     u("t", 1000.0, MASS, false, "tonne"),
     u("lb", 0.453_592_37, MASS, false, "pound"),
     u("oz", 0.028_349_523_125, MASS, false, "ounce"),
     u("ton", 907.184_74, MASS, false, "short ton (2000 lb)"),
     // US loads used in structural work
-    u("plf", 14.593_902_937_206, dim(0, 1, -2, 0, 0, 0, 0), false, "pound-force per foot"),
-    u("klf", 14_593.902_937_206, dim(0, 1, -2, 0, 0, 0, 0), false, "kip per foot"),
-    u("psf", 47.880_258_980_336, PRESSURE, false, "pound-force per square foot"),
-    u("ksf", 47_880.258_980_336, PRESSURE, false, "kip per square foot"),
-    u("pcf", 157.087_463_844_3, dim(-2, 1, -2, 0, 0, 0, 0), false, "pound-force per cubic foot"),
-    u("kcf", 157_087.463_844_3, dim(-2, 1, -2, 0, 0, 0, 0), false, "kip per cubic foot"),
-    u("mph", 0.447_04, dim(1, 0, -1, 0, 0, 0, 0), false, "mile per hour"),
-    u("BTU", 1_055.055_852_62, ENERGY, false, "British thermal unit"),
+    u(
+        "plf",
+        14.593_902_937_206,
+        dim(0, 1, -2, 0, 0, 0, 0),
+        false,
+        "pound-force per foot",
+    ),
+    u(
+        "klf",
+        14_593.902_937_206,
+        dim(0, 1, -2, 0, 0, 0, 0),
+        false,
+        "kip per foot",
+    ),
+    u(
+        "psf",
+        47.880_258_980_336,
+        PRESSURE,
+        false,
+        "pound-force per square foot",
+    ),
+    u(
+        "ksf",
+        47_880.258_980_336,
+        PRESSURE,
+        false,
+        "kip per square foot",
+    ),
+    u(
+        "pcf",
+        157.087_463_844_3,
+        dim(-2, 1, -2, 0, 0, 0, 0),
+        false,
+        "pound-force per cubic foot",
+    ),
+    u(
+        "kcf",
+        157_087.463_844_3,
+        dim(-2, 1, -2, 0, 0, 0, 0),
+        false,
+        "kip per cubic foot",
+    ),
+    u(
+        "mph",
+        0.447_04,
+        dim(1, 0, -1, 0, 0, 0, 0),
+        false,
+        "mile per hour",
+    ),
+    u(
+        "BTU",
+        1_055.055_852_62,
+        ENERGY,
+        false,
+        "British thermal unit",
+    ),
     // Time
     u("min", 60.0, TIME, false, "minute"),
     u("h", 3600.0, TIME, false, "hour"),
     u("hr", 3600.0, TIME, false, "hour"),
     u("day", 86400.0, TIME, false, "day"),
     u("yr", 3.155_76e7, TIME, false, "year"),
-    u("rpm", 1.0 / 60.0, dim(0, 0, -1, 0, 0, 0, 0), false, "revolutions per minute"),
+    u(
+        "rpm",
+        1.0 / 60.0,
+        dim(0, 0, -1, 0, 0, 0, 0),
+        false,
+        "revolutions per minute",
+    ),
     // Force
     u("kgf", 9.806_65, FORCE, false, "kilogram-force"),
     u("tf", 9806.65, FORCE, false, "tonne-force"),
@@ -115,8 +196,20 @@ pub const UNITS: &[UnitInfo] = &[
     // Pressure
     u("bar", 1e5, PRESSURE, true, "bar"),
     u("atm", 101_325.0, PRESSURE, false, "atmosphere"),
-    u("psi", 6_894.757_293_168, PRESSURE, false, "pound per square inch"),
-    u("ksi", 6_894_757.293_168, PRESSURE, false, "kip per square inch"),
+    u(
+        "psi",
+        6_894.757_293_168,
+        PRESSURE,
+        false,
+        "pound per square inch",
+    ),
+    u(
+        "ksi",
+        6_894_757.293_168,
+        PRESSURE,
+        false,
+        "kip per square inch",
+    ),
     // Energy, power
     u("Wh", 3600.0, ENERGY, true, "watt-hour"),
     u("cal", 4.184, ENERGY, true, "calorie"),
@@ -145,13 +238,19 @@ const PREFIXES: &[(&str, f64)] = &[
 /// One `name` of the unit as a quantity, e.g. `kN` → 1000 N.
 pub fn lookup_unit(name: &str) -> Option<Quantity> {
     if let Some(info) = UNITS.iter().find(|u| u.symbol == name) {
-        return Some(Quantity { value: info.factor, dim: info.dim });
+        return Some(Quantity {
+            value: info.factor,
+            dim: info.dim,
+        });
     }
     for (prefix, scale) in PREFIXES {
         if let Some(rest) = name.strip_prefix(prefix)
             && let Some(info) = UNITS.iter().find(|u| u.symbol == rest && u.prefixable)
         {
-            return Some(Quantity { value: info.factor * scale, dim: info.dim });
+            return Some(Quantity {
+                value: info.factor * scale,
+                dim: info.dim,
+            });
         }
     }
     None
@@ -200,11 +299,37 @@ pub fn dim_text(d: &Dim) -> String {
         return (*name).to_string();
     }
     // mass first, as in kg·m²/s²
-    const ORDER: [(usize, &str); 7] = [(1, "kg"), (0, "m"), (2, "s"), (3, "A"), (4, "K"), (5, "mol"), (6, "cd")];
-    let part = |sym: &str, e: i8| if e == 1 { sym.to_string() } else { format!("{sym}^{e}") };
-    let num: Vec<String> = ORDER.iter().filter(|(i, _)| d[*i] > 0).map(|(i, s)| part(s, d[*i])).collect();
-    let den: Vec<String> = ORDER.iter().filter(|(i, _)| d[*i] < 0).map(|(i, s)| part(s, -d[*i])).collect();
-    let num_text = if num.is_empty() { "1".to_string() } else { num.join("*") };
+    const ORDER: [(usize, &str); 7] = [
+        (1, "kg"),
+        (0, "m"),
+        (2, "s"),
+        (3, "A"),
+        (4, "K"),
+        (5, "mol"),
+        (6, "cd"),
+    ];
+    let part = |sym: &str, e: i8| {
+        if e == 1 {
+            sym.to_string()
+        } else {
+            format!("{sym}^{e}")
+        }
+    };
+    let num: Vec<String> = ORDER
+        .iter()
+        .filter(|(i, _)| d[*i] > 0)
+        .map(|(i, s)| part(s, d[*i]))
+        .collect();
+    let den: Vec<String> = ORDER
+        .iter()
+        .filter(|(i, _)| d[*i] < 0)
+        .map(|(i, s)| part(s, -d[*i]))
+        .collect();
+    let num_text = if num.is_empty() {
+        "1".to_string()
+    } else {
+        num.join("*")
+    };
     match den.len() {
         0 => num_text,
         1 => format!("{num_text}/{}", den[0]),
@@ -220,7 +345,13 @@ mod tests {
     fn lookup_with_prefixes() {
         assert_eq!(lookup_unit("kN").unwrap().value, 1000.0);
         assert_eq!(lookup_unit("mm").unwrap().value, 1e-3);
-        assert_eq!(lookup_unit("kg").unwrap(), Quantity { value: 1.0, dim: MASS });
+        assert_eq!(
+            lookup_unit("kg").unwrap(),
+            Quantity {
+                value: 1.0,
+                dim: MASS
+            }
+        );
         assert_eq!(lookup_unit("MPa").unwrap().value, 1e6);
         assert_eq!(lookup_unit("min").unwrap().value, 60.0); // not milli-inch
         assert!((lookup_unit("kWh").unwrap().value - 3.6e6).abs() < 1e-6);
@@ -325,7 +456,11 @@ pub fn format_factor(x: f64) -> String {
     let magnitude = x.abs().log10().floor() as i32;
     let decimals = (5 - magnitude).clamp(0, 12) as usize;
     let s = format!("{x:.decimals$}");
-    if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s }
+    if s.contains('.') {
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
+    } else {
+        s
+    }
 }
 
 /// The metric ↔ US customary table (temperature is a formula, see [`fahrenheit`]).
@@ -335,7 +470,12 @@ pub fn conversions() -> Vec<Conversion> {
         .filter_map(|&(quantity, metric, us)| {
             let (m, u) = (unit_expr(metric)?, unit_expr(us)?);
             debug_assert_eq!(m.dim, u.dim, "{metric} vs {us}");
-            Some(Conversion { quantity, metric, us, factor: m.value / u.value })
+            Some(Conversion {
+                quantity,
+                metric,
+                us,
+                factor: m.value / u.value,
+            })
         })
         .collect()
 }
@@ -347,14 +487,23 @@ mod conversion_tests {
     #[test]
     fn table_is_complete_and_right() {
         let t = conversions();
-        assert_eq!(t.len(), CONVERSIONS.len(), "every row has known, matching units");
-        let f = |m: &str, u: &str| t.iter().find(|c| c.metric == m && c.us == u).unwrap().factor;
+        assert_eq!(
+            t.len(),
+            CONVERSIONS.len(),
+            "every row has known, matching units"
+        );
+        let f = |m: &str, u: &str| {
+            t.iter()
+                .find(|c| c.metric == m && c.us == u)
+                .unwrap()
+                .factor
+        };
         let close = |a: f64, b: f64| (a - b).abs() < 1e-6 * b.abs();
         assert!(close(f("mm", "in"), 1.0 / 25.4));
         assert!(close(f("kN", "kip"), 0.224_808_943));
         assert!(close(f("MPa", "ksi"), 0.145_037_738));
         assert!(close(f("kN/m^3", "pcf"), 6.365_880_2));
         assert!(close(f("kN*m", "kip*ft"), 0.737_562_149));
-        assert!(close(f("mm^4", "in^4"), 1.0 / 416_231.4256));
+        assert!(close(f("mm^4", "in^4"), 1.0 / 416_231.425_6));
     }
 }

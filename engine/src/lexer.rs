@@ -139,16 +139,23 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>> {
                 }
             }
             let text: String = chars[start..i].iter().collect();
-            let value: f64 = text
-                .parse()
-                .map_err(|_| MathError::new(format!("invalid number '{text}'"), Span::new(start, i)))?;
+            let value: f64 = text.parse().map_err(|_| {
+                MathError::new(format!("invalid number '{text}'"), Span::new(start, i))
+            })?;
             // "4i": imaginary literal (but not "4in" or "4 i")
-            if i < n && chars[i] == 'i' && !chars.get(i + 1).is_some_and(|c| is_ident_continue(*c)) {
+            if i < n && chars[i] == 'i' && !chars.get(i + 1).is_some_and(|c| is_ident_continue(*c))
+            {
                 i += 1;
-                out.push(Token { tok: Tok::Imag(value), span: Span::new(start, i) });
+                out.push(Token {
+                    tok: Tok::Imag(value),
+                    span: Span::new(start, i),
+                });
                 continue;
             }
-            out.push(Token { tok: Tok::Num(value), span: Span::new(start, i) });
+            out.push(Token {
+                tok: Tok::Num(value),
+                span: Span::new(start, i),
+            });
             continue;
         }
 
@@ -159,7 +166,10 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>> {
                 i += 1;
             }
             let name: String = chars[start..i].iter().collect();
-            out.push(Token { tok: Tok::Ident(name), span: Span::new(start, i) });
+            out.push(Token {
+                tok: Tok::Ident(name),
+                span: Span::new(start, i),
+            });
             continue;
         }
 
@@ -201,10 +211,16 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>> {
             }
         };
         i += len;
-        out.push(Token { tok, span: Span::new(start, i) });
+        out.push(Token {
+            tok,
+            span: Span::new(start, i),
+        });
     }
 
-    out.push(Token { tok: Tok::Eof, span: Span::new(n, n) });
+    out.push(Token {
+        tok: Tok::Eof,
+        span: Span::new(n, n),
+    });
     Ok(out)
 }
 
@@ -220,12 +236,24 @@ mod tests {
     fn numbers() {
         assert_eq!(toks("1.5e3"), vec![Tok::Num(1500.0), Tok::Eof]);
         assert_eq!(toks(".5"), vec![Tok::Num(0.5), Tok::Eof]);
-        assert_eq!(toks("2e"), vec![Tok::Num(2.0), Tok::Ident("e".into()), Tok::Eof]);
+        assert_eq!(
+            toks("2e"),
+            vec![Tok::Num(2.0), Tok::Ident("e".into()), Tok::Eof]
+        );
         assert_eq!(toks("2.5E-2"), vec![Tok::Num(0.025), Tok::Eof]);
-        assert_eq!(toks("1..5"), vec![Tok::Num(1.0), Tok::DotDot, Tok::Num(5.0), Tok::Eof]);
+        assert_eq!(
+            toks("1..5"),
+            vec![Tok::Num(1.0), Tok::DotDot, Tok::Num(5.0), Tok::Eof]
+        );
         assert_eq!(toks("4i"), vec![Tok::Imag(4.0), Tok::Eof]);
-        assert_eq!(toks("4in"), vec![Tok::Num(4.0), Tok::Ident("in".into()), Tok::Eof]);
-        assert_eq!(toks("2.5i+1"), vec![Tok::Imag(2.5), Tok::Plus, Tok::Num(1.0), Tok::Eof]);
+        assert_eq!(
+            toks("4in"),
+            vec![Tok::Num(4.0), Tok::Ident("in".into()), Tok::Eof]
+        );
+        assert_eq!(
+            toks("2.5i+1"),
+            vec![Tok::Imag(2.5), Tok::Plus, Tok::Num(1.0), Tok::Eof]
+        );
     }
 
     #[test]
@@ -241,7 +269,15 @@ mod tests {
                 Tok::Eof
             ]
         );
-        assert_eq!(toks("a<=b"), vec![Tok::Ident("a".into()), Tok::Le, Tok::Ident("b".into()), Tok::Eof]);
+        assert_eq!(
+            toks("a<=b"),
+            vec![
+                Tok::Ident("a".into()),
+                Tok::Le,
+                Tok::Ident("b".into()),
+                Tok::Eof
+            ]
+        );
     }
 
     #[test]

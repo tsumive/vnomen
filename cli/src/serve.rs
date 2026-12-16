@@ -11,23 +11,49 @@
 //! definitions made earlier stay visible to later calculations.
 
 use engine::worksheet::{evaluate_one, region_height, split_statements};
-use engine::{FormatOptions, PlotSpec, Region, RegionKind, RegionResult, ResultKind, Worksheet, document};
+use engine::{
+    FormatOptions, PlotSpec, Region, RegionKind, RegionResult, ResultKind, Worksheet, document,
+};
 use serde_json::{Value as Json, json};
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 
 /// Commands of the JSON-lines protocol, with their parameters (for `commands`).
 pub const COMMANDS: &[(&str, &str)] = &[
-    ("eval", "expr: statements separated by ';' or newlines — evaluated after the worksheet's definitions, not stored"),
-    ("define", "expr: statements to append to the worksheet (kept for later requests)"),
-    ("add_region", "kind: math|text|plot; source | text | traces, x_min, x_max, y_min?, y_max?, styles? (auto|line|dots|both per trace); x?, y? (points)"),
+    (
+        "eval",
+        "expr: statements separated by ';' or newlines — evaluated after the worksheet's definitions, not stored",
+    ),
+    (
+        "define",
+        "expr: statements to append to the worksheet (kept for later requests)",
+    ),
+    (
+        "add_region",
+        "kind: math|text|plot; source | text | traces, x_min, x_max, y_min?, y_max?, styles? (auto|line|dots|both per trace); x?, y? (points)",
+    ),
     ("update_region", "region_id; source (math) or text (text)"),
     ("remove_region", "region_id"),
-    ("list_regions", "(none) — every region with its id, position and content"),
-    ("results", "region_id? — results of the whole worksheet, or of one region"),
-    ("load", "path (.vnomen or text script) or text (script / .vnomen JSON)"),
-    ("save", "path? — write the worksheet as .vnomen (default: the file last loaded or saved)"),
-    ("export", "path — write an .html page (2-D math and plots), a .docx Word document (equations) or an .vnomen file"),
+    (
+        "list_regions",
+        "(none) — every region with its id, position and content",
+    ),
+    (
+        "results",
+        "region_id? — results of the whole worksheet, or of one region",
+    ),
+    (
+        "load",
+        "path (.vnomen or text script) or text (script / .vnomen JSON)",
+    ),
+    (
+        "save",
+        "path? — write the worksheet as .vnomen (default: the file last loaded or saved)",
+    ),
+    (
+        "export",
+        "path — write an .html page (2-D math and plots), a .docx Word document (equations) or an .vnomen file",
+    ),
     ("set_format", "decimals?, sci_above?, sci_below?"),
     ("reset", "(none) — start an empty worksheet"),
     ("commands", "(none) — this list"),
@@ -53,11 +79,15 @@ fn obj(v: Json) -> serde_json::Map<String, Json> {
 }
 
 fn str_param<'a>(req: &'a Json, names: &[&str]) -> Option<&'a str> {
-    names.iter().find_map(|n| req.get(*n).and_then(Json::as_str))
+    names
+        .iter()
+        .find_map(|n| req.get(*n).and_then(Json::as_str))
 }
 
 fn region_id(req: &Json) -> Result<u64, String> {
-    req.get("region_id").and_then(Json::as_u64).ok_or_else(|| "this command needs \"region_id\" (a number)".into())
+    req.get("region_id")
+        .and_then(Json::as_u64)
+        .ok_or_else(|| "this command needs \"region_id\" (a number)".into())
 }
 
 /// The value part of a result, e.g. `"15 kN*m"`, `"3*x^2"`, `"[1, 2; 3, 4]"`.
@@ -67,7 +97,10 @@ pub fn value_text(r: &RegionResult) -> Option<String> {
     }
     let text = r.text.as_deref()?;
     // "M = 15 kN*m" → "15 kN*m"; "F := 12000 N" → "12000 N"
-    let after = text.rsplit_once(" = ").or_else(|| text.split_once(" := ")).map(|(_, v)| v);
+    let after = text
+        .rsplit_once(" = ")
+        .or_else(|| text.split_once(" := "))
+        .map(|(_, v)| v);
     Some(after.unwrap_or(text).to_string())
 }
 
@@ -77,7 +110,11 @@ impl Session {
     }
 
     fn results(&self) -> Vec<RegionResult> {
-        self.ws.recalculate().into_iter().map(|r| self.trim(r)).collect()
+        self.ws
+            .recalculate()
+            .into_iter()
+            .map(|r| self.trim(r))
+            .collect()
     }
 
     /// Without sampled points a plot result is small (labels, ranges and errors stay).
@@ -116,7 +153,11 @@ impl Session {
                 let failed = body.get("results").and_then(Json::as_array).and_then(|rs| {
                     rs.iter().find_map(|r| {
                         let e = r.get("error")?;
-                        Some(format!("{}: {}", r.get("input").and_then(Json::as_str).unwrap_or("").trim(), e.get("message")?.as_str()?))
+                        Some(format!(
+                            "{}: {}",
+                            r.get("input").and_then(Json::as_str).unwrap_or("").trim(),
+                            e.get("message")?.as_str()?
+                        ))
                     })
                 });
                 out.insert("ok".into(), json!(failed.is_none()));
@@ -136,7 +177,8 @@ impl Session {
     pub fn command(&mut self, cmd: &str, req: &Json) -> Reply {
         match cmd {
             "eval" => {
-                let src = str_param(req, &["expr", "statements", "source"]).ok_or("eval needs \"expr\"")?;
+                let src = str_param(req, &["expr", "statements", "source"])
+                    .ok_or("eval needs \"expr\"")?;
                 let (_, mut env) = self.ws.run();
                 let results: Vec<RegionResult> = split_statements(src)
                     .into_iter()
@@ -146,22 +188,39 @@ impl Session {
                     .collect();
                 let last = results.iter().rev().find(|r| r.kind != ResultKind::Empty);
                 let mut body = json!({ "results": results });
-                if let Some(v) = last.filter(|r| r.kind != ResultKind::Error).and_then(value_text) {
+                if let Some(v) = last
+                    .filter(|r| r.kind != ResultKind::Error)
+                    .and_then(value_text)
+                {
                     body["result"] = json!(v);
                 }
                 Ok(obj(body))
             }
             "define" => {
-                let src = str_param(req, &["expr", "statements", "source"]).ok_or("define needs \"expr\"")?;
+                let src = str_param(req, &["expr", "statements", "source"])
+                    .ok_or("define needs \"expr\"")?;
                 let mut y = self.bottom();
                 let mut ids = Vec::new();
-                for stmt in split_statements(src).into_iter().map(str::trim).filter(|s| !s.is_empty()) {
+                for stmt in split_statements(src)
+                    .into_iter()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
                     let id = self.ws.add_math(0.0, y, stmt);
                     let r = self.ws.recalculate().into_iter().find(|r| r.id == id);
-                    y += region_height(&RegionKind::Math { source: stmt.into() }, r.as_ref());
+                    y += region_height(
+                        &RegionKind::Math {
+                            source: stmt.into(),
+                        },
+                        r.as_ref(),
+                    );
                     ids.push(id);
                 }
-                let results: Vec<RegionResult> = self.results().into_iter().filter(|r| ids.contains(&r.id)).collect();
+                let results: Vec<RegionResult> = self
+                    .results()
+                    .into_iter()
+                    .filter(|r| ids.contains(&r.id))
+                    .collect();
                 Ok(obj(json!({ "region_ids": ids, "results": results })))
             }
             "add_region" => {
@@ -172,30 +231,58 @@ impl Session {
                     None => self.bottom(),
                 };
                 let id = match kind {
-                    "math" => self.ws.add_math(x, y, str_param(req, &["source", "expr"]).ok_or("a math region needs \"source\"")?),
-                    "text" => self.ws.add_text(x, y, str_param(req, &["text"]).ok_or("a text region needs \"text\"")?),
+                    "math" => self.ws.add_math(
+                        x,
+                        y,
+                        str_param(req, &["source", "expr"])
+                            .ok_or("a math region needs \"source\"")?,
+                    ),
+                    "text" => self.ws.add_text(
+                        x,
+                        y,
+                        str_param(req, &["text"]).ok_or("a text region needs \"text\"")?,
+                    ),
                     "plot" => {
-                        let mut spec: PlotSpec = serde_json::from_value(req.clone()).map_err(|e| format!("plot: {e}"))?;
+                        let mut spec: PlotSpec = serde_json::from_value(req.clone())
+                            .map_err(|e| format!("plot: {e}"))?;
                         spec.traces.retain(|t| !t.trim().is_empty());
                         if spec.traces.is_empty() {
                             return Err("a plot needs \"traces\", e.g. [\"sin(x)\"]".into());
                         }
                         self.ws.add_plot(x, y, spec)
                     }
-                    other => return Err(format!("unknown region kind '{other}' (math, text or plot)")),
+                    other => {
+                        return Err(format!(
+                            "unknown region kind '{other}' (math, text or plot)"
+                        ));
+                    }
                 };
                 let result = self.results().into_iter().find(|r| r.id == id);
-                Ok(obj(json!({ "region_id": id, "results": result.into_iter().collect::<Vec<_>>() })))
+                Ok(obj(
+                    json!({ "region_id": id, "results": result.into_iter().collect::<Vec<_>>() }),
+                ))
             }
             "update_region" => {
                 let id = region_id(req)?;
-                let region = self.ws.region_mut(id).ok_or(format!("there is no region {id}"))?;
+                let region = self
+                    .ws
+                    .region_mut(id)
+                    .ok_or(format!("there is no region {id}"))?;
                 match &mut region.kind {
-                    RegionKind::Math { source } => *source = str_param(req, &["source", "expr"]).ok_or("needs \"source\"")?.into(),
-                    RegionKind::Text { text, .. } => *text = str_param(req, &["text"]).ok_or("needs \"text\"")?.into(),
+                    RegionKind::Math { source } => {
+                        *source = str_param(req, &["source", "expr"])
+                            .ok_or("needs \"source\"")?
+                            .into()
+                    }
+                    RegionKind::Text { text, .. } => {
+                        *text = str_param(req, &["text"]).ok_or("needs \"text\"")?.into()
+                    }
                     RegionKind::Plot(spec) => {
                         let mut v = serde_json::to_value(&*spec).map_err(|e| e.to_string())?;
-                        for k in ["traces", "x_min", "x_max", "y_min", "y_max", "width", "height", "grid", "legend", "styles"] {
+                        for k in [
+                            "traces", "x_min", "x_max", "y_min", "y_max", "width", "height",
+                            "grid", "legend", "styles",
+                        ] {
                             if let Some(new) = req.get(k) {
                                 v[k] = new.clone();
                             }
@@ -224,14 +311,20 @@ impl Session {
             }
             "list_regions" => {
                 let order = self.ws.evaluation_order();
-                let regions: Vec<&Region> = order.iter().filter_map(|id| self.ws.regions.iter().find(|r| r.id == *id)).collect();
+                let regions: Vec<&Region> = order
+                    .iter()
+                    .filter_map(|id| self.ws.regions.iter().find(|r| r.id == *id))
+                    .collect();
                 Ok(obj(json!({ "regions": regions })))
             }
             "results" => {
                 let results = self.results();
                 match req.get("region_id").and_then(Json::as_u64) {
                     Some(id) => {
-                        let r = results.into_iter().find(|r| r.id == id).ok_or(format!("region {id} has no result"))?;
+                        let r = results
+                            .into_iter()
+                            .find(|r| r.id == id)
+                            .ok_or(format!("region {id} has no result"))?;
                         Ok(obj(json!({ "results": [r] })))
                     }
                     None => Ok(obj(json!({ "results": results }))),
@@ -250,27 +343,58 @@ impl Session {
                 };
                 self.ws = ws;
                 self.file = file;
-                Ok(obj(json!({ "regions": self.ws.regions.len(), "results": self.results() })))
+                Ok(obj(
+                    json!({ "regions": self.ws.regions.len(), "results": self.results() }),
+                ))
             }
             "save" => {
-                let path = str_param(req, &["path"]).map(PathBuf::from).or_else(|| self.file.clone());
-                let mut path = path.ok_or("save needs \"path\" (nothing was loaded from a file)")?;
+                let path = str_param(req, &["path"])
+                    .map(PathBuf::from)
+                    .or_else(|| self.file.clone());
+                let mut path =
+                    path.ok_or("save needs \"path\" (nothing was loaded from a file)")?;
                 if path.extension().is_none() {
                     path.set_extension(document::EXTENSION);
                 }
                 document::save(&path, &self.ws)?;
                 self.file = Some(path.clone());
-                Ok(obj(json!({ "path": path.display().to_string(), "regions": self.ws.regions.len() })))
+                Ok(obj(
+                    json!({ "path": path.display().to_string(), "regions": self.ws.regions.len() }),
+                ))
             }
             "export" => {
-                let path = PathBuf::from(str_param(req, &["path"]).ok_or("export needs \"path\" (.html, .docx or .vnomen)")?);
-                let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-                let title = self.file.as_deref().and_then(|p| p.file_stem()).and_then(|s| s.to_str()).unwrap_or("Worksheet");
+                let path = PathBuf::from(
+                    str_param(req, &["path"])
+                        .ok_or("export needs \"path\" (.html, .docx or .vnomen)")?,
+                );
+                let ext = path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("")
+                    .to_lowercase();
+                let title = self
+                    .file
+                    .as_deref()
+                    .and_then(|p| p.file_stem())
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("Worksheet");
                 let content = match ext.as_str() {
-                    "html" | "htm" => engine::export::to_html(&self.ws, &self.ws.recalculate(), title).into_bytes(),
-                    "docx" => engine::docx::to_docx(&self.ws, &self.ws.recalculate(), title, &crate::svg_png::svg_to_png),
+                    "html" | "htm" => {
+                        engine::export::to_html(&self.ws, &self.ws.recalculate(), title)
+                            .into_bytes()
+                    }
+                    "docx" => engine::docx::to_docx(
+                        &self.ws,
+                        &self.ws.recalculate(),
+                        title,
+                        &crate::svg_png::svg_to_png,
+                    ),
                     "vnomen" | "rmath" | "json" => document::to_json(&self.ws).into_bytes(),
-                    _ => return Err(format!("cannot export to '.{ext}': use .html, .docx or .vnomen")),
+                    _ => {
+                        return Err(format!(
+                            "cannot export to '.{ext}': use .html, .docx or .vnomen"
+                        ));
+                    }
                 };
                 document::write_atomic(&path, &content)?;
                 Ok(obj(json!({ "path": path.display().to_string() })))
@@ -286,7 +410,9 @@ impl Session {
                 if let Some(v) = req.get("sci_below").and_then(Json::as_f64) {
                     f.sci_below = v;
                 }
-                Ok(obj(json!({ "format": self.ws.format, "results": self.results() })))
+                Ok(obj(
+                    json!({ "format": self.ws.format, "results": self.results() }),
+                ))
             }
             "reset" => {
                 let format: FormatOptions = self.ws.format;
@@ -296,18 +422,26 @@ impl Session {
                 Ok(obj(json!({})))
             }
             "commands" | "help" => {
-                let list: Vec<Json> = COMMANDS.iter().map(|(c, p)| json!({ "cmd": c, "params": p })).collect();
+                let list: Vec<Json> = COMMANDS
+                    .iter()
+                    .map(|(c, p)| json!({ "cmd": c, "params": p }))
+                    .collect();
                 Ok(obj(json!({ "commands": list })))
             }
             "" => Err("missing \"cmd\" (try {\"cmd\":\"commands\"})".into()),
-            other => Err(format!("unknown command '{other}' (try {{\"cmd\":\"commands\"}})")),
+            other => Err(format!(
+                "unknown command '{other}' (try {{\"cmd\":\"commands\"}})"
+            )),
         }
     }
 }
 
 /// `vnomen-cli serve --stdio`: JSON lines until end of input or `quit`.
 pub fn serve_stdio(plot_points: bool) {
-    let mut session = Session { plot_points, ..Session::default() };
+    let mut session = Session {
+        plot_points,
+        ..Session::default()
+    };
     let stdin = io::stdin();
     let mut stdout = io::stdout().lock();
     for line in stdin.lock().lines() {
@@ -317,7 +451,10 @@ pub fn serve_stdio(plot_points: bool) {
         }
         let (reply, quit) = match serde_json::from_str::<Json>(&line) {
             Ok(req) if req.is_object() => {
-                let quit = req.get("cmd").and_then(Json::as_str).is_some_and(|c| c == "quit" || c == "exit");
+                let quit = req
+                    .get("cmd")
+                    .and_then(Json::as_str)
+                    .is_some_and(|c| c == "quit" || c == "exit");
                 let reply = if quit {
                     let mut r = json!({ "ok": true });
                     if let Some(id) = req.get("id") {
@@ -329,10 +466,20 @@ pub fn serve_stdio(plot_points: bool) {
                 };
                 (reply, quit)
             }
-            Ok(_) => (json!({ "ok": false, "error": "each line must be a JSON object, e.g. {\"cmd\":\"eval\",\"expr\":\"2+3\"}" }), false),
-            Err(e) => (json!({ "ok": false, "error": format!("not valid JSON: {e}") }), false),
+            Ok(_) => (
+                json!({ "ok": false, "error": "each line must be a JSON object, e.g. {\"cmd\":\"eval\",\"expr\":\"2+3\"}" }),
+                false,
+            ),
+            Err(e) => (
+                json!({ "ok": false, "error": format!("not valid JSON: {e}") }),
+                false,
+            ),
         };
-        if writeln!(stdout, "{reply}").and_then(|_| stdout.flush()).is_err() || quit {
+        if writeln!(stdout, "{reply}")
+            .and_then(|_| stdout.flush())
+            .is_err()
+            || quit
+        {
             break;
         }
     }
@@ -355,37 +502,89 @@ fn tools() -> Vec<(&'static str, &'static str, Json, &'static str)> {
         "properties": { "expr": { "type": "string", "description": "Statements separated by ';' or newlines, e.g. \"F := 12 kN; L := 5 m; F*L/4 = kN*m\"" } },
         "required": ["expr"]
     });
-    let path = |what: &str| json!({
-        "type": "object",
-        "properties": { "path": { "type": "string", "description": what } },
-        "required": ["path"]
-    });
+    let path = |what: &str| {
+        json!({
+            "type": "object",
+            "properties": { "path": { "type": "string", "description": what } },
+            "required": ["path"]
+        })
+    };
     vec![
-        ("calculate", "Evaluate statements (with units, matrices, complex numbers; '->' for symbolic results) after the worksheet's definitions. Nothing is kept.", statements.clone(), "eval"),
-        ("define", "Append statements to the session worksheet, so later calculations can use them. Returns their results.", statements, "define"),
-        ("worksheet", "List the session worksheet: every region with its id and its result.", json!({ "type": "object", "properties": {} }), "list_regions"),
-        ("update_region", "Replace the source of a math region (or the text of a text region) by id; returns all results.", json!({
-            "type": "object",
-            "properties": { "region_id": { "type": "integer" }, "source": { "type": "string" }, "text": { "type": "string" } },
-            "required": ["region_id"]
-        }), "update_region"),
-        ("remove_region", "Delete a region by id; returns all results.", json!({
-            "type": "object", "properties": { "region_id": { "type": "integer" } }, "required": ["region_id"]
-        }), "remove_region"),
-        ("add_plot", "Add a plot of functions of x to the worksheet.", json!({
-            "type": "object",
-            "properties": {
-                "traces": { "type": "array", "items": { "type": "string" }, "description": "Functions of x, e.g. [\"sin(x)\", \"f\"]" },
-                "x_min": { "type": "number" }, "x_max": { "type": "number" },
-                "y_min": { "type": "number" }, "y_max": { "type": "number" },
-                "styles": { "type": "array", "items": { "enum": ["auto", "line", "dots", "both"] }, "description": "How each trace is drawn, in order: line, dots (a scatter plot of point data) or both" }
-            },
-            "required": ["traces", "x_min", "x_max"]
-        }), "add_region"),
-        ("load_worksheet", "Open a .vnomen worksheet or a text script (one statement per line) as the session worksheet.", path("File to open"), "load"),
-        ("save_worksheet", "Save the session worksheet as a .vnomen file (opens in the vNomen app).", path("File to write, e.g. beam.vnomen"), "save"),
-        ("export_html", "Write the session worksheet as a web page with 2-D math and plots.", path("File to write, e.g. beam.html"), "export"),
-        ("reset", "Start an empty worksheet.", json!({ "type": "object", "properties": {} }), "reset"),
+        (
+            "calculate",
+            "Evaluate statements (with units, matrices, complex numbers; '->' for symbolic results) after the worksheet's definitions. Nothing is kept.",
+            statements.clone(),
+            "eval",
+        ),
+        (
+            "define",
+            "Append statements to the session worksheet, so later calculations can use them. Returns their results.",
+            statements,
+            "define",
+        ),
+        (
+            "worksheet",
+            "List the session worksheet: every region with its id and its result.",
+            json!({ "type": "object", "properties": {} }),
+            "list_regions",
+        ),
+        (
+            "update_region",
+            "Replace the source of a math region (or the text of a text region) by id; returns all results.",
+            json!({
+                "type": "object",
+                "properties": { "region_id": { "type": "integer" }, "source": { "type": "string" }, "text": { "type": "string" } },
+                "required": ["region_id"]
+            }),
+            "update_region",
+        ),
+        (
+            "remove_region",
+            "Delete a region by id; returns all results.",
+            json!({
+                "type": "object", "properties": { "region_id": { "type": "integer" } }, "required": ["region_id"]
+            }),
+            "remove_region",
+        ),
+        (
+            "add_plot",
+            "Add a plot of functions of x to the worksheet.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "traces": { "type": "array", "items": { "type": "string" }, "description": "Functions of x, e.g. [\"sin(x)\", \"f\"]" },
+                    "x_min": { "type": "number" }, "x_max": { "type": "number" },
+                    "y_min": { "type": "number" }, "y_max": { "type": "number" },
+                    "styles": { "type": "array", "items": { "enum": ["auto", "line", "dots", "both"] }, "description": "How each trace is drawn, in order: line, dots (a scatter plot of point data) or both" }
+                },
+                "required": ["traces", "x_min", "x_max"]
+            }),
+            "add_region",
+        ),
+        (
+            "load_worksheet",
+            "Open a .vnomen worksheet or a text script (one statement per line) as the session worksheet.",
+            path("File to open"),
+            "load",
+        ),
+        (
+            "save_worksheet",
+            "Save the session worksheet as a .vnomen file (opens in the vNomen app).",
+            path("File to write, e.g. beam.vnomen"),
+            "save",
+        ),
+        (
+            "export_html",
+            "Write the session worksheet as a web page with 2-D math and plots.",
+            path("File to write, e.g. beam.html"),
+            "export",
+        ),
+        (
+            "reset",
+            "Start an empty worksheet.",
+            json!({ "type": "object", "properties": {} }),
+            "reset",
+        ),
     ]
 }
 
@@ -402,9 +601,23 @@ fn reply_text(reply: &Json, session: &Session) -> String {
                 _ => {
                     let res = results.iter().find(|x| x.id == id);
                     let shown = res.and_then(|x| crate::text_line(x, true));
-                    let src = kind.get("source").and_then(Json::as_str).map(String::from).unwrap_or_else(|| {
-                        format!("plot of {}", kind["traces"].as_array().map(|t| t.iter().filter_map(Json::as_str).collect::<Vec<_>>().join(", ")).unwrap_or_default())
-                    });
+                    let src = kind
+                        .get("source")
+                        .and_then(Json::as_str)
+                        .map(String::from)
+                        .unwrap_or_else(|| {
+                            format!(
+                                "plot of {}",
+                                kind["traces"]
+                                    .as_array()
+                                    .map(|t| t
+                                        .iter()
+                                        .filter_map(Json::as_str)
+                                        .collect::<Vec<_>>()
+                                        .join(", "))
+                                    .unwrap_or_default()
+                            )
+                        });
                     match shown {
                         Some(s) if s != src => format!("[{id}] {src}   →   {s}"),
                         _ => format!("[{id}] {src}"),
@@ -429,7 +642,11 @@ fn reply_text(reply: &Json, session: &Session) -> String {
         lines.push(format!("wrote {p}"));
     }
     if lines.is_empty() {
-        lines.push(if reply["ok"] == json!(true) { "done".into() } else { String::new() });
+        lines.push(if reply["ok"] == json!(true) {
+            "done".into()
+        } else {
+            String::new()
+        });
     }
     // a failed statement already shows as "error in '…': …"
     if let Some(e) = reply.get("error").and_then(Json::as_str)
@@ -466,7 +683,11 @@ pub fn mcp_handle(session: &mut Session, msg: &Json) -> Option<Json> {
             match tools().into_iter().find(|t| t.0 == name) {
                 None => Err((-32602, format!("unknown tool '{name}'"))),
                 Some((_, _, _, cmd)) => {
-                    let mut req = params.get("arguments").cloned().filter(Json::is_object).unwrap_or(json!({}));
+                    let mut req = params
+                        .get("arguments")
+                        .cloned()
+                        .filter(Json::is_object)
+                        .unwrap_or(json!({}));
                     req["cmd"] = json!(cmd);
                     if name == "add_plot" {
                         req["kind"] = json!("plot");
@@ -485,7 +706,9 @@ pub fn mcp_handle(session: &mut Session, msg: &Json) -> Option<Json> {
     };
     Some(match result {
         Ok(r) => json!({ "jsonrpc": "2.0", "id": id, "result": r }),
-        Err((code, message)) => json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } }),
+        Err((code, message)) => {
+            json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+        }
     })
 }
 
@@ -501,10 +724,14 @@ pub fn serve_mcp() {
         }
         let reply = match serde_json::from_str::<Json>(&line) {
             Ok(msg) => mcp_handle(&mut session, &msg),
-            Err(e) => Some(json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": format!("parse error: {e}") } })),
+            Err(e) => Some(
+                json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": format!("parse error: {e}") } }),
+            ),
         };
         if let Some(reply) = reply
-            && writeln!(stdout, "{reply}").and_then(|_| stdout.flush()).is_err()
+            && writeln!(stdout, "{reply}")
+                .and_then(|_| stdout.flush())
+                .is_err()
         {
             break;
         }

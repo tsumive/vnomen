@@ -74,13 +74,19 @@ pub struct ParagraphStyle {
     #[serde(default, skip_serializing_if = "is_default")]
     pub align: TextAlign,
     /// Line spacing: 1, 1.15, 1.5, 2, 2.5 or 3 (× single).
-    #[serde(default = "default_spacing", skip_serializing_if = "is_default_spacing")]
+    #[serde(
+        default = "default_spacing",
+        skip_serializing_if = "is_default_spacing"
+    )]
     pub spacing: f32,
 }
 
 impl Default for ParagraphStyle {
     fn default() -> Self {
-        Self { align: TextAlign::Left, spacing: DEFAULT_SPACING }
+        Self {
+            align: TextAlign::Left,
+            spacing: DEFAULT_SPACING,
+        }
     }
 }
 
@@ -100,7 +106,12 @@ pub struct TextFormat {
 
 impl TextFormat {
     pub fn is_plain(&self) -> bool {
-        self.runs.is_empty() && self.paragraphs.iter().all(|p| *p == ParagraphStyle::default()) && self.width.is_none()
+        self.runs.is_empty()
+            && self
+                .paragraphs
+                .iter()
+                .all(|p| *p == ParagraphStyle::default())
+            && self.width.is_none()
     }
 
     /// The style of every character of a text with `len` characters.
@@ -123,7 +134,11 @@ impl TextFormat {
             }
             match runs.last_mut() {
                 Some(r) if r.end == i && r.style == *s => r.end = i + 1,
-                _ => runs.push(TextRun { start: i, end: i + 1, style: s.clone() }),
+                _ => runs.push(TextRun {
+                    start: i,
+                    end: i + 1,
+                    style: s.clone(),
+                }),
             }
         }
         runs
@@ -156,7 +171,12 @@ pub struct TextDefaults {
 
 impl Default for TextDefaults {
     fn default() -> Self {
-        Self { font: DEFAULT_FONT.into(), size: DEFAULT_SIZE, align: TextAlign::Left, spacing: DEFAULT_SPACING }
+        Self {
+            font: DEFAULT_FONT.into(),
+            size: DEFAULT_SIZE,
+            align: TextAlign::Left,
+            spacing: DEFAULT_SPACING,
+        }
     }
 }
 
@@ -175,19 +195,28 @@ impl TextDefaults {
     }
 
     pub fn paragraph(&self) -> ParagraphStyle {
-        ParagraphStyle { align: self.align, spacing: self.spacing }
+        ParagraphStyle {
+            align: self.align,
+            spacing: self.spacing,
+        }
     }
 
     /// The format of a new text region holding `len` characters (one paragraph).
     pub fn format_for(&self, len: usize) -> TextFormat {
-        let mut f = TextFormat { runs: TextFormat::runs_from(&vec![self.style(); len]), ..Default::default() };
+        let mut f = TextFormat {
+            runs: TextFormat::runs_from(&vec![self.style(); len]),
+            ..Default::default()
+        };
         f.set_paragraphs(vec![self.paragraph()]);
         f
     }
 }
 
 fn escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 /// A text region as HTML: one `<p>` per paragraph, styled spans inside.
@@ -260,32 +289,67 @@ mod tests {
 
     #[test]
     fn runs_round_trip() {
-        let bold = TextStyle { bold: true, ..Default::default() };
+        let bold = TextStyle {
+            bold: true,
+            ..Default::default()
+        };
         let mut styles = vec![TextStyle::default(); 6];
         styles[1] = bold.clone();
         styles[2] = bold.clone();
-        styles[4] = TextStyle { script: Script::Super, ..Default::default() };
+        styles[4] = TextStyle {
+            script: Script::Super,
+            ..Default::default()
+        };
         let runs = TextFormat::runs_from(&styles);
         assert_eq!(runs.len(), 2);
         assert_eq!((runs[0].start, runs[0].end), (1, 3));
-        let f = TextFormat { runs, ..Default::default() };
+        let f = TextFormat {
+            runs,
+            ..Default::default()
+        };
         assert_eq!(f.char_styles(6), styles);
         let json = serde_json::to_string(&f).unwrap();
-        assert_eq!(json, r#"{"runs":[{"start":1,"end":3,"bold":true},{"start":4,"end":5,"script":"super"}]}"#);
+        assert_eq!(
+            json,
+            r#"{"runs":[{"start":1,"end":3,"bold":true},{"start":4,"end":5,"script":"super"}]}"#
+        );
         assert!(TextFormat::default().is_plain());
     }
 
     #[test]
     fn html_paragraphs() {
         let f = TextFormat {
-            runs: vec![TextRun { start: 0, end: 2, style: TextStyle { italic: true, ..Default::default() } }],
-            paragraphs: vec![ParagraphStyle::default(), ParagraphStyle { align: TextAlign::Center, spacing: 2.0 }],
+            runs: vec![TextRun {
+                start: 0,
+                end: 2,
+                style: TextStyle {
+                    italic: true,
+                    ..Default::default()
+                },
+            }],
+            paragraphs: vec![
+                ParagraphStyle::default(),
+                ParagraphStyle {
+                    align: TextAlign::Center,
+                    spacing: 2.0,
+                },
+            ],
             width: None,
         };
         let h = to_html("ab c\nm2", &f);
-        assert!(h.contains("<span style=\"font-style:italic;\">ab</span> c</p>"), "{h}");
-        assert!(h.contains("text-align:center;line-height:2.5\">m2</p>"), "{h}");
-        let d = TextDefaults { font: "Georgia".into(), size: 14.0, ..Default::default() };
+        assert!(
+            h.contains("<span style=\"font-style:italic;\">ab</span> c</p>"),
+            "{h}"
+        );
+        assert!(
+            h.contains("text-align:center;line-height:2.5\">m2</p>"),
+            "{h}"
+        );
+        let d = TextDefaults {
+            font: "Georgia".into(),
+            size: 14.0,
+            ..Default::default()
+        };
         let f = d.format_for(3);
         assert_eq!(f.runs.len(), 1);
         assert_eq!(f.runs[0].style.font.as_deref(), Some("Georgia"));

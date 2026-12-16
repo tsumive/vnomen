@@ -42,7 +42,21 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { recent: Vec::new(), autosave_minutes: 5, show_sections: true, dark: false, format: FormatOptions::default(), ui_scale: 1.0, canvas_zoom: 1.0, math_font: None, strict_names: false, natural: false, grid: true, page_view: false, copy_define: false }
+        Self {
+            recent: Vec::new(),
+            autosave_minutes: 5,
+            show_sections: true,
+            dark: false,
+            format: FormatOptions::default(),
+            ui_scale: 1.0,
+            canvas_zoom: 1.0,
+            math_font: None,
+            strict_names: false,
+            natural: false,
+            grid: true,
+            page_view: false,
+            copy_define: false,
+        }
     }
 }
 
@@ -56,12 +70,20 @@ fn renamed(path: &Path) -> PathBuf {
     let folder: PathBuf = path
         .components()
         .map(|c| match c {
-            std::path::Component::Normal(n) if n.eq_ignore_ascii_case("rustmath") => std::path::Component::Normal("vnomen".as_ref()),
+            std::path::Component::Normal(n) if n.eq_ignore_ascii_case("rustmath") => {
+                std::path::Component::Normal("vnomen".as_ref())
+            }
             c => c,
         })
         .collect();
-    let candidates = [path.with_extension(document::EXTENSION), folder.clone(), folder.with_extension(document::EXTENSION)];
-    let is_old = path.extension().is_some_and(|e| e.eq_ignore_ascii_case(document::OLD_EXTENSION));
+    let candidates = [
+        path.with_extension(document::EXTENSION),
+        folder.clone(),
+        folder.with_extension(document::EXTENSION),
+    ];
+    let is_old = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(document::OLD_EXTENSION));
     candidates
         .into_iter()
         .filter(|c| is_old || c.extension() == path.extension())
@@ -70,9 +92,10 @@ fn renamed(path: &Path) -> PathBuf {
 }
 
 fn prefs_path() -> Option<PathBuf> {
-    let base = std::env::var_os("APPDATA").or_else(|| std::env::var_os("XDG_CONFIG_HOME")).map(PathBuf::from).or_else(
-        || std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")),
-    )?;
+    let base = std::env::var_os("APPDATA")
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
     let path = base.join("vNomen").join("settings.json");
     // settings from before the rename (RustMath) carry over once
     let old = base.join("RustMath").join("settings.json");
@@ -143,19 +166,29 @@ pub struct Saved {
 
 impl Saved {
     pub fn of(ws: &Worksheet) -> Self {
-        Self { regions: ws.regions.clone(), format: ws.format, sections: ws.sections.clone() }
+        Self {
+            regions: ws.regions.clone(),
+            format: ws.format,
+            sections: ws.sections.clone(),
+        }
     }
 }
 
 pub fn display_name(path: Option<&Path>) -> String {
-    path.and_then(|p| p.file_name()).map_or_else(|| "Untitled".into(), |n| n.to_string_lossy().into_owned())
+    path.and_then(|p| p.file_name())
+        .map_or_else(|| "Untitled".into(), |n| n.to_string_lossy().into_owned())
 }
 
 impl VnomenApp {
     pub(crate) fn modified(&self) -> bool {
         // an empty new sheet has nothing worth saving
-        let empty = self.ws.regions.iter().all(|r| matches!(&r.kind, engine::RegionKind::Math { source } if source.trim().is_empty()));
-        (self.ws.regions != self.saved.regions || self.ws.format != self.saved.format || self.ws.sections != self.saved.sections) && !(self.file.is_none() && empty)
+        let empty = self.ws.regions.iter().all(
+            |r| matches!(&r.kind, engine::RegionKind::Math { source } if source.trim().is_empty()),
+        );
+        (self.ws.regions != self.saved.regions
+            || self.ws.format != self.saved.format
+            || self.ws.sections != self.saved.sections)
+            && !(self.file.is_none() && empty)
     }
 
     /// Window title: `beam.vnomen* — vNomen`.
@@ -163,7 +196,11 @@ impl VnomenApp {
         let title = if self.start_open {
             "vNomen".to_string()
         } else {
-            format!("{}{} — vNomen", display_name(self.file.as_deref()), if self.modified() { "*" } else { "" })
+            format!(
+                "{}{} — vNomen",
+                display_name(self.file.as_deref()),
+                if self.modified() { "*" } else { "" }
+            )
         };
         if title != self.title {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
@@ -188,7 +225,10 @@ impl VnomenApp {
             Pending::Open(None) => {
                 let mut dialog = rfd::FileDialog::new()
                     .set_title("Open worksheet")
-                    .add_filter("vNomen worksheet", &[document::EXTENSION, document::OLD_EXTENSION])
+                    .add_filter(
+                        "vNomen worksheet",
+                        &[document::EXTENSION, document::OLD_EXTENSION],
+                    )
                     .add_filter("Text script", &["txt", "rm"])
                     .add_filter("All files", &["*"]);
                 if let Some(dir) = self.file.as_deref().and_then(Path::parent) {
@@ -270,7 +310,14 @@ impl VnomenApp {
         let path = match (&self.file, save_as) {
             (Some(p), false) => p.clone(),
             _ => {
-                let name = format!("{}.{}", self.file.as_deref().and_then(|p| p.file_stem()).map_or("Untitled".into(), |s| s.to_string_lossy().into_owned()), document::EXTENSION);
+                let name = format!(
+                    "{}.{}",
+                    self.file
+                        .as_deref()
+                        .and_then(|p| p.file_stem())
+                        .map_or("Untitled".into(), |s| s.to_string_lossy().into_owned()),
+                    document::EXTENSION
+                );
                 let mut dialog = rfd::FileDialog::new()
                     .set_title("Save worksheet")
                     .add_filter("vNomen worksheet", &[document::EXTENSION])
@@ -304,7 +351,11 @@ impl VnomenApp {
     /// File → Export as Word document: equations stay editable in Word.
     pub(crate) fn export_docx(&mut self, ctx: &egui::Context) {
         self.stop_editing();
-        let stem = self.file.as_deref().and_then(|p| p.file_stem()).map_or("Worksheet".into(), |s| s.to_string_lossy().into_owned());
+        let stem = self
+            .file
+            .as_deref()
+            .and_then(|p| p.file_stem())
+            .map_or("Worksheet".into(), |s| s.to_string_lossy().into_owned());
         let test_path = std::env::var_os("VNOMEN_DOCX").map(std::path::PathBuf::from);
         let mut dialog = rfd::FileDialog::new()
             .set_title("Export as Word document")
@@ -313,16 +364,22 @@ impl VnomenApp {
         if let Some(dir) = self.file.as_deref().and_then(Path::parent) {
             dialog = dialog.set_directory(dir);
         }
-        let Some(path) = test_path.or_else(|| dialog.save_file()) else { return };
+        let Some(path) = test_path.or_else(|| dialog.save_file()) else {
+            return;
+        };
         self.run_slow(
             "docx",
             "Exporting as Word document…",
             move |app, _ctx| {
                 let results = app.ws.recalculate();
-                let bytes = engine::docx::to_docx(&app.ws, &results, &stem, &crate::svg_png::svg_to_png);
+                let bytes =
+                    engine::docx::to_docx(&app.ws, &results, &stem, &crate::svg_png::svg_to_png);
                 match document::write_atomic(&path, &bytes) {
                     Ok(()) => {
-                        app.status = format!("Exported {} — formulas are Word equations", display_name(Some(&path)));
+                        app.status = format!(
+                            "Exported {} — formulas are Word equations",
+                            display_name(Some(&path))
+                        );
                         app.last_export = Some(path);
                     }
                     Err(e) => app.error = Some(e),
@@ -335,7 +392,11 @@ impl VnomenApp {
     /// File → Export as web page.
     pub(crate) fn export_html(&mut self) {
         self.stop_editing();
-        let stem = self.file.as_deref().and_then(|p| p.file_stem()).map_or("Worksheet".into(), |s| s.to_string_lossy().into_owned());
+        let stem = self
+            .file
+            .as_deref()
+            .and_then(|p| p.file_stem())
+            .map_or("Worksheet".into(), |s| s.to_string_lossy().into_owned());
         let mut dialog = rfd::FileDialog::new()
             .set_title("Export as web page")
             .add_filter("Web page", &["html"])
@@ -343,12 +404,17 @@ impl VnomenApp {
         if let Some(dir) = self.file.as_deref().and_then(Path::parent) {
             dialog = dialog.set_directory(dir);
         }
-        let Some(path) = dialog.save_file() else { return };
+        let Some(path) = dialog.save_file() else {
+            return;
+        };
         let results = self.ws.recalculate();
         let html = engine::export::to_html(&self.ws, &results, &stem);
         match document::write_atomic(&path, &html) {
             Ok(()) => {
-                self.status = format!("Exported {} — open it in a browser, or print it to PDF", display_name(Some(&path)));
+                self.status = format!(
+                    "Exported {} — open it in a browser, or print it to PDF",
+                    display_name(Some(&path))
+                );
                 self.last_export = Some(path);
             }
             Err(e) => self.error = Some(e),
@@ -365,7 +431,9 @@ impl VnomenApp {
             self.autosave_due = None;
             return;
         }
-        let due = *self.autosave_due.get_or_insert(now + 60.0 * f64::from(minutes));
+        let due = *self
+            .autosave_due
+            .get_or_insert(now + 60.0 * f64::from(minutes));
         if now < due {
             ctx.request_repaint_after(std::time::Duration::from_secs_f64(due - now));
             return;
@@ -374,11 +442,20 @@ impl VnomenApp {
         let (path, own_file) = match &self.file {
             Some(p) => (p.clone(), true),
             None => {
-                let Some(dir) = prefs_path().and_then(|p| p.parent().map(|d| d.join("autosave"))) else { return };
+                let Some(dir) = prefs_path().and_then(|p| p.parent().map(|d| d.join("autosave")))
+                else {
+                    return;
+                };
                 if std::fs::create_dir_all(&dir).is_err() {
                     return;
                 }
-                let path = self.autosave_path.get_or_insert_with(|| dir.join(format!("Untitled {}.{}", crate::crash::timestamp(), document::EXTENSION)));
+                let path = self.autosave_path.get_or_insert_with(|| {
+                    dir.join(format!(
+                        "Untitled {}.{}",
+                        crate::crash::timestamp(),
+                        document::EXTENSION
+                    ))
+                });
                 (path.clone(), false)
             }
         };
@@ -390,7 +467,10 @@ impl VnomenApp {
                 } else {
                     self.prefs.add_recent(&path);
                     self.prefs.save();
-                    self.status = format!("Auto-saved a copy of this untitled worksheet: {}", path.display());
+                    self.status = format!(
+                        "Auto-saved a copy of this untitled worksheet: {}",
+                        path.display()
+                    );
                 }
             }
             Err(e) => self.status = format!("Auto-save failed: {e}"),
@@ -402,8 +482,16 @@ impl VnomenApp {
     pub(crate) fn rescue_after_crash(&mut self) -> ! {
         let report = crate::crash::last_report();
         let saved = crate::crash::dir().and_then(|dir| {
-            let stem = self.file.as_deref().and_then(|p| p.file_stem()).map_or("Untitled".into(), |s| s.to_string_lossy().into_owned());
-            let path = dir.join(format!("{stem} (recovered {}).{}", crate::crash::timestamp(), document::EXTENSION));
+            let stem = self
+                .file
+                .as_deref()
+                .and_then(|p| p.file_stem())
+                .map_or("Untitled".into(), |s| s.to_string_lossy().into_owned());
+            let path = dir.join(format!(
+                "{stem} (recovered {}).{}",
+                crate::crash::timestamp(),
+                document::EXTENSION
+            ));
             document::save(&path, &self.ws).ok().map(|()| path)
         });
         if let Some(p) = &saved {
@@ -412,13 +500,22 @@ impl VnomenApp {
         }
         let mut text = String::from("vNomen ran into a problem and has to close.\n\n");
         match &saved {
-            Some(p) => text += &format!("Your worksheet was saved to:\n{}\n(it is listed under File → Recent)\n\n", p.display()),
+            Some(p) => {
+                text += &format!(
+                    "Your worksheet was saved to:\n{}\n(it is listed under File → Recent)\n\n",
+                    p.display()
+                )
+            }
             None => text += "The worksheet could not be saved.\n\n",
         }
         if let Some(r) = &report {
             text += &format!("A crash report was written to:\n{}", r.display());
         }
-        rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("vNomen crashed").set_description(text).show();
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title("vNomen crashed")
+            .set_description(text)
+            .show();
         std::process::exit(1);
     }
 
@@ -431,7 +528,10 @@ impl VnomenApp {
                 .resizable(false)
                 .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
                 .show(ctx, |ui| {
-                    ui.label(format!("Save the changes to {}?", display_name(self.file.as_deref())));
+                    ui.label(format!(
+                        "Save the changes to {}?",
+                        display_name(self.file.as_deref())
+                    ));
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         if ui.button(RichText::new("Save").strong()).clicked() {
@@ -440,7 +540,9 @@ impl VnomenApp {
                         if ui.button("Don't save").clicked() {
                             answer = Some(2);
                         }
-                        if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        if ui.button("Cancel").clicked()
+                            || ui.input(|i| i.key_pressed(egui::Key::Escape))
+                        {
                             answer = Some(0);
                         }
                     });
@@ -469,7 +571,8 @@ impl VnomenApp {
                 .show(ctx, |ui| {
                     ui.label(RichText::new(format!("⚠ {msg}")).color(ui.visuals().error_fg_color));
                     ui.add_space(6.0);
-                    close = ui.button("OK").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    close =
+                        ui.button("OK").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter));
                 });
             if close {
                 self.error = None;
@@ -479,7 +582,11 @@ impl VnomenApp {
 
     /// Closing the window with unsaved changes asks first.
     pub(crate) fn handle_close(&mut self, ctx: &egui::Context) {
-        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && self.modified() && self.shot.is_none() {
+        if ctx.input(|i| i.viewport().close_requested())
+            && !self.allow_close
+            && self.modified()
+            && self.shot.is_none()
+        {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.stop_editing();
             self.confirm = Some(Pending::Close);

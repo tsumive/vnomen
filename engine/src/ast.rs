@@ -66,14 +66,34 @@ pub enum ExprKind {
     Imag(f64),
     Var(String),
     /// `[1, 2; 3, 4]`, row-major
-    Matrix { rows: usize, cols: usize, items: Vec<Expr> },
+    Matrix {
+        rows: usize,
+        cols: usize,
+        items: Vec<Expr>,
+    },
     /// `A[i]`, `A[i, j]` (1-based)
-    Index { target: Box<Expr>, indices: Vec<Expr> },
+    Index {
+        target: Box<Expr>,
+        indices: Vec<Expr>,
+    },
     /// `x := v` or `A[i] := v` inside `line(...)`, `for(...)` and `while(...)`
-    Assign { target: Box<Expr>, value: Box<Expr> },
-    Unary { op: UnOp, expr: Box<Expr> },
-    Binary { op: BinOp, lhs: Box<Expr>, rhs: Box<Expr> },
-    Call { name: String, args: Vec<Expr> },
+    Assign {
+        target: Box<Expr>,
+        value: Box<Expr>,
+    },
+    Unary {
+        op: UnOp,
+        expr: Box<Expr>,
+    },
+    Binary {
+        op: BinOp,
+        lhs: Box<Expr>,
+        rhs: Box<Expr>,
+    },
+    Call {
+        name: String,
+        args: Vec<Expr>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -110,8 +130,14 @@ impl Expr {
             | ExprKind::Index { .. } => 100,
             ExprKind::Assign { .. } => 0,
             ExprKind::Unary { op: UnOp::Neg, .. } => 7,
-            ExprKind::Unary { op: UnOp::Factorial, .. } => 11,
-            ExprKind::Unary { op: UnOp::Unit, expr } => expr.precedence(),
+            ExprKind::Unary {
+                op: UnOp::Factorial,
+                ..
+            } => 11,
+            ExprKind::Unary {
+                op: UnOp::Unit,
+                expr,
+            } => expr.precedence(),
             ExprKind::Binary { op, .. } => op.precedence(),
         }
     }
@@ -123,9 +149,17 @@ pub enum Stmt {
     /// `x := expr`
     Assign { name: String, expr: Expr },
     /// `f(a, b) := expr`
-    FnDef { name: String, params: Vec<String>, body: Expr },
+    FnDef {
+        name: String,
+        params: Vec<String>,
+        body: Expr,
+    },
     /// `expr =` (explicit display), just `expr`, or `expr = kN*m` (display in a unit)
-    Eval { expr: Expr, explicit: bool, unit: Option<Expr> },
+    Eval {
+        expr: Expr,
+        explicit: bool,
+        unit: Option<Expr>,
+    },
     /// `expr →`: simplify symbolically
     Symbolic { expr: Expr },
 }
@@ -137,7 +171,11 @@ fn is_quantity(e: &Expr) -> bool {
 }
 
 fn write_child(f: &mut fmt::Formatter<'_>, child: &Expr, parens: bool) -> fmt::Result {
-    if parens { write!(f, "({child})") } else { write!(f, "{child}") }
+    if parens {
+        write!(f, "({child})")
+    } else {
+        write!(f, "{child}")
+    }
 }
 
 /// Prints a minimal-parentheses, re-parseable ASCII form, e.g. `2*(x + 1)^2`.
@@ -184,25 +222,41 @@ impl fmt::Display for Expr {
                 }
                 write!(f, ")")
             }
-            ExprKind::Unary { op: UnOp::Neg, expr } => {
+            ExprKind::Unary {
+                op: UnOp::Neg,
+                expr,
+            } => {
                 write!(f, "-")?;
                 // -(a·b) = (-a)·b and -(a/b) = (-a)/b, so products need no parentheses
                 write_child(f, expr, expr.precedence() < 5)
             }
-            ExprKind::Unary { op: UnOp::Factorial, expr } => {
+            ExprKind::Unary {
+                op: UnOp::Factorial,
+                expr,
+            } => {
                 write_child(f, expr, expr.precedence() < 100)?;
                 write!(f, "!")
             }
             // a compound unit keeps its brackets: "2400 (N/m)"
-            ExprKind::Unary { op: UnOp::Unit, expr } => match &expr.kind {
+            ExprKind::Unary {
+                op: UnOp::Unit,
+                expr,
+            } => match &expr.kind {
                 ExprKind::Var(_) => write!(f, "{expr}"),
-                ExprKind::Binary { op: BinOp::Pow, lhs, .. } if matches!(lhs.kind, ExprKind::Var(_)) => write!(f, "{expr}"),
+                ExprKind::Binary {
+                    op: BinOp::Pow,
+                    lhs,
+                    ..
+                } if matches!(lhs.kind, ExprKind::Var(_)) => write!(f, "{expr}"),
                 _ => write!(f, "({expr})"),
             },
             // "5 m": number and unit, written without '*'
-            ExprKind::Binary { op: BinOp::Mul, lhs, rhs }
-                if matches!(lhs.kind, ExprKind::Num(_) | ExprKind::Matrix { .. })
-                    && matches!(rhs.kind, ExprKind::Unary { op: UnOp::Unit, .. }) =>
+            ExprKind::Binary {
+                op: BinOp::Mul,
+                lhs,
+                rhs,
+            } if matches!(lhs.kind, ExprKind::Num(_) | ExprKind::Matrix { .. })
+                && matches!(rhs.kind, ExprKind::Unary { op: UnOp::Unit, .. }) =>
             {
                 write!(f, "{lhs} {rhs}")
             }

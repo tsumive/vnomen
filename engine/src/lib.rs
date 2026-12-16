@@ -18,8 +18,8 @@ pub mod format;
 pub mod lexer;
 pub mod mathbox;
 pub mod numeric;
-pub mod parser;
 pub mod page;
+pub mod parser;
 pub mod plot;
 pub mod richtext;
 pub mod symbolic;
@@ -31,10 +31,15 @@ pub use ast::{BinOp, Expr, ExprKind, Stmt, UnOp};
 pub use error::{MathError, Span};
 pub use eval::{DisplayUnit, Env, Outcome};
 pub use format::{FormatOptions, format_number};
-pub use parser::{parse_expression, parse_statement};
 pub use page::{Margins, PageSetup, Paper};
-pub use plot::{PlotData, PlotSpec, TraceStyle, Trace};
-pub use richtext::{ParagraphStyle, Script, TextAlign, TextDefaults, TextFormat, TextRun, TextStyle};
+pub use parser::{parse_expression, parse_statement};
+pub use plot::{PlotData, PlotSpec, Trace, TraceStyle};
+pub use richtext::{
+    ParagraphStyle, Script, TextAlign, TextDefaults, TextFormat, TextRun, TextStyle,
+};
 pub use units::{Conversion, Quantity, conversions, is_unit, lookup_unit, unit_expr};
 pub use value::{Matrix, Scalar, Value};
-pub use worksheet::{Picture, parses, split_define_show, Region, RegionKind, RegionResult, ResultKind, Section, Worksheet};
+pub use worksheet::{
+    Picture, Region, RegionKind, RegionResult, ResultKind, Section, Worksheet, parses,
+    split_define_show,
+};

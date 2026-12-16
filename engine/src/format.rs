@@ -15,7 +15,11 @@ pub struct FormatOptions {
 
 impl Default for FormatOptions {
     fn default() -> Self {
-        Self { decimals: 6, sci_above: 1e12, sci_below: 1e-4 }
+        Self {
+            decimals: 6,
+            sci_above: 1e12,
+            sci_below: 1e-4,
+        }
     }
 }
 

@@ -44,7 +44,10 @@ struct OnClipboard {
 impl VnomenApp {
     /// The box of region `id` in worksheet coordinates.
     fn ws_rect(&self, r: &Region) -> Rect {
-        let size = self.region_rects.get(&r.id).map_or(vec2(200.0, 20.0), |rc| rc.size());
+        let size = self
+            .region_rects
+            .get(&r.id)
+            .map_or(vec2(200.0, 20.0), |rc| rc.size());
         Rect::from_min_size(pos2(r.x, r.y), size)
     }
 
@@ -52,7 +55,13 @@ impl VnomenApp {
     pub(crate) fn copy_regions(&mut self, #[allow(unused)] ctx: &egui::Context, cut: bool) {
         self.stop_editing();
         let ids = self.selection();
-        let mut chosen: Vec<Region> = self.ws.regions.iter().filter(|r| ids.contains(&r.id)).cloned().collect();
+        let mut chosen: Vec<Region> = self
+            .ws
+            .regions
+            .iter()
+            .filter(|r| ids.contains(&r.id))
+            .cloned()
+            .collect();
         if chosen.is_empty() {
             return;
         }
@@ -65,8 +74,15 @@ impl VnomenApp {
         }
         let n = chosen.len();
         let (html, text) = self.clipboard_views(&chosen);
-        let clip = RegionClip { regions: chosen, size: bounds.size() };
-        let wire = OnClipboard { regions: clip.regions.clone(), width: clip.size.x, height: clip.size.y };
+        let clip = RegionClip {
+            regions: chosen,
+            size: bounds.size(),
+        };
+        let wire = OnClipboard {
+            regions: clip.regions.clone(),
+            width: clip.size.x,
+            height: clip.size.y,
+        };
         if let Ok(json) = serde_json::to_string(&wire) {
             if let Err(e) = system::put(&html, &text, &json) {
                 // the regions still paste within this window
@@ -76,9 +92,17 @@ impl VnomenApp {
             ctx.copy_text(format!("{MARK}{json}"));
         }
         self.region_clip = Some(clip);
-        let what = if n == 1 { "1 region".to_string() } else { format!("{n} regions") };
+        let what = if n == 1 {
+            "1 region".to_string()
+        } else {
+            format!("{n} regions")
+        };
         // say how definitions paste into other programs, and where to change it
-        let math = self.ws.regions.iter().any(|r| ids.contains(&r.id) && matches!(r.kind, engine::RegionKind::Math { .. }));
+        let math = self
+            .ws
+            .regions
+            .iter()
+            .any(|r| ids.contains(&r.id) && matches!(r.kind, engine::RegionKind::Math { .. }));
         let note = if !math {
             String::new()
         } else if self.prefs.copy_define {
@@ -106,20 +130,32 @@ impl VnomenApp {
         self.prune_empty(None);
         let at = match at {
             Some(p) => pos2(snap(p.x.max(0.0)), snap(p.y.max(0.0))),
-            None => match self.selected.and_then(|id| self.ws.regions.iter().find(|r| r.id == id)) {
+            None => match self
+                .selected
+                .and_then(|id| self.ws.regions.iter().find(|r| r.id == id))
+            {
                 Some(r) => {
                     let rc = self.ws_rect(r);
                     pos2(r.x, snap(rc.max.y + GRID))
                 }
                 None => {
-                    let bottom = self.ws.regions.iter().map(|r| self.ws_rect(r).max.y + 2.0 * GRID).fold(0.0, f32::max);
+                    let bottom = self
+                        .ws
+                        .regions
+                        .iter()
+                        .map(|r| self.ws_rect(r).max.y + 2.0 * GRID)
+                        .fold(0.0, f32::max);
                     pos2(0.0, snap(bottom))
                 }
             },
         };
         self.push_undo(self.ws.clone());
         let spot = Rect::from_min_size(at, clip.size);
-        let taken = self.ws.regions.iter().any(|r| self.ws_rect(r).intersects(spot));
+        let taken = self
+            .ws
+            .regions
+            .iter()
+            .any(|r| self.ws_rect(r).intersects(spot));
         if taken {
             // everything from this height down moves below the pasted box
             let shift = snap(clip.size.y + GRID);
@@ -132,15 +168,27 @@ impl VnomenApp {
         }
         let mut ids = Vec::new();
         for r in &clip.regions {
-            let placed = Region { x: r.x + at.x, y: r.y + at.y, ..r.clone() };
+            let placed = Region {
+                x: r.x + at.x,
+                y: r.y + at.y,
+                ..r.clone()
+            };
             ids.push(self.ws.add_copy(&placed));
         }
         self.selected = ids.first().copied();
-        self.group = if ids.len() > 1 { ids.clone() } else { Vec::new() };
+        self.group = if ids.len() > 1 {
+            ids.clone()
+        } else {
+            Vec::new()
+        };
         self.dirty = true;
         self.relayout = true;
         self.recalculate();
-        self.status = if ids.len() == 1 { "Pasted 1 region".into() } else { format!("Pasted {} regions", ids.len()) };
+        self.status = if ids.len() == 1 {
+            "Pasted 1 region".into()
+        } else {
+            format!("Pasted {} regions", ids.len())
+        };
     }
 
     /// The regions as HTML (formulas as MathML) and as plain text, in order.
@@ -154,20 +202,37 @@ impl VnomenApp {
                     let result = self.results.get(&r.id);
                     let laid = engine::mathbox::region(source, result, r.fsa);
                     match laid.math {
-                        Some(m) => html += &format!("<p>{}</p>", engine::mathbox::math_element_with(&m, self.prefs.copy_define)),
+                        Some(m) => {
+                            html += &format!(
+                                "<p>{}</p>",
+                                engine::mathbox::math_element_with(&m, self.prefs.copy_define)
+                            )
+                        }
                         None => html += &format!("<p>{}</p>", engine::export::escape(source)),
                     }
                     let plain = engine::mathbox::plain_text(source, result);
-                    text.push(if self.prefs.copy_define { plain } else { plain.replacen(":=", "=", 1) });
+                    text.push(if self.prefs.copy_define {
+                        plain
+                    } else {
+                        plain.replacen(":=", "=", 1)
+                    });
                 }
                 RegionKind::Text { text: t, format } => {
                     html += &format!("<p>{}</p>", engine::richtext::to_html(t, format));
                     text.push(t.clone());
                 }
                 RegionKind::Image(p) => {
-                    html += &format!("<p><img src=\"data:{};base64,{}\" width=\"{:.0}\" height=\"{:.0}\"></p>", p.mime(), p.data, p.width, p.height);
+                    html += &format!(
+                        "<p><img src=\"data:{};base64,{}\" width=\"{:.0}\" height=\"{:.0}\"></p>",
+                        p.mime(),
+                        p.data,
+                        p.width,
+                        p.height
+                    );
                 }
-                RegionKind::Plot(spec) => text.push(format!("(plot of {})", spec.traces.join(", "))),
+                RegionKind::Plot(spec) => {
+                    text.push(format!("(plot of {})", spec.traces.join(", ")))
+                }
             }
         }
         (html, text.join("\r\n"))
@@ -176,11 +241,17 @@ impl VnomenApp {
     /// Ctrl+C / Ctrl+X / Ctrl+V on the page when nothing is being typed in.
     pub(crate) fn region_clipboard_input(&mut self, ctx: &egui::Context) {
         // a new, still empty math region: copied regions are pasted in its place
-        let fresh = self.editor.as_ref().filter(|ed| ed.source().trim().is_empty()).and_then(|ed| {
-            let r = self.ws.regions.iter().find(|r| r.id == ed.region)?;
-            Some(egui::pos2(r.x, r.y))
-        });
-        if (self.editing.is_some() || self.editor.is_some() || self.text_editor.is_some()) && fresh.is_none() {
+        let fresh = self
+            .editor
+            .as_ref()
+            .filter(|ed| ed.source().trim().is_empty())
+            .and_then(|ed| {
+                let r = self.ws.regions.iter().find(|r| r.id == ed.region)?;
+                Some(egui::pos2(r.x, r.y))
+            });
+        if (self.editing.is_some() || self.editor.is_some() || self.text_editor.is_some())
+            && fresh.is_none()
+        {
             return;
         }
         let has_selection = !self.selection().is_empty();
@@ -197,13 +268,15 @@ impl VnomenApp {
                     copy = Some(true);
                     false
                 }
-                egui::Event::Paste(t) => match system::regions().or_else(|| t.strip_prefix(MARK).map(str::to_string)) {
-                    Some(json) => {
-                        pasted = Some(json);
-                        false
+                egui::Event::Paste(t) => {
+                    match system::regions().or_else(|| t.strip_prefix(MARK).map(str::to_string)) {
+                        Some(json) => {
+                            pasted = Some(json);
+                            false
+                        }
+                        None => true,
                     }
-                    None => true,
-                },
+                }
                 _ => true,
             });
         });
@@ -213,7 +286,10 @@ impl VnomenApp {
         if let Some(json) = pasted {
             match serde_json::from_str::<OnClipboard>(&json) {
                 Ok(w) => {
-                    self.region_clip = Some(RegionClip { regions: w.regions, size: vec2(w.width, w.height) });
+                    self.region_clip = Some(RegionClip {
+                        regions: w.regions,
+                        size: vec2(w.width, w.height),
+                    });
                     self.paste_regions(fresh);
                 }
                 Err(_) => self.status = "The copied regions could not be read".into(),
@@ -230,8 +306,16 @@ impl VnomenApp {
                 app.selected = Some(id);
             }
         };
-        let n = if self.group.contains(&id) { self.group.len() } else { 1 };
-        let many = if n > 1 { format!(" ({n} regions)") } else { String::new() };
+        let n = if self.group.contains(&id) {
+            self.group.len()
+        } else {
+            1
+        };
+        let many = if n > 1 {
+            format!(" ({n} regions)")
+        } else {
+            String::new()
+        };
         if ui.button(format!("Cut{many}")).clicked() {
             select(self);
             self.copy_regions(ui.ctx(), true);
@@ -275,7 +359,8 @@ mod system {
         raw::empty().map_err(|e| e.to_string())?;
         raw::set_string_with(text, clipboard_win::options::NoClear).map_err(|e| e.to_string())?;
         if let Some(html_format) = formats::Html::new() {
-            raw::set_without_clear(html_format.code(), cf_html(html).as_bytes()).map_err(|e| e.to_string())?;
+            raw::set_without_clear(html_format.code(), cf_html(html).as_bytes())
+                .map_err(|e| e.to_string())?;
         }
         if let Some(own) = raw::register_format(FORMAT) {
             raw::set_without_clear(own.get(), regions.as_bytes()).map_err(|e| e.to_string())?;
@@ -287,7 +372,8 @@ mod system {
     /// page with the fragment between markers.
     pub fn cf_html(fragment: &str) -> String {
         const HEAD: &str = "Version:0.9\r\nStartHTML:0000000000\r\nEndHTML:0000000000\r\nStartFragment:0000000000\r\nEndFragment:0000000000\r\n";
-        let pre = "<html>\r\n<head><meta charset=\"utf-8\"></head>\r\n<body>\r\n<!--StartFragment-->";
+        let pre =
+            "<html>\r\n<head><meta charset=\"utf-8\"></head>\r\n<body>\r\n<!--StartFragment-->";
         let post = "<!--EndFragment-->\r\n</body>\r\n</html>";
         let start_html = HEAD.len();
         let start_frag = start_html + pre.len();

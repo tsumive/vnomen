@@ -20,7 +20,11 @@ fn serve(mode: &str, lines: &[Value]) -> Vec<Value> {
     }
     let out = child.wait_with_output().unwrap();
     assert!(out.status.success());
-    String::from_utf8(out.stdout).unwrap().lines().map(|l| serde_json::from_str(l).expect("each reply is JSON")).collect()
+    String::from_utf8(out.stdout)
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).expect("each reply is JSON"))
+        .collect()
 }
 
 #[test]
@@ -47,13 +51,31 @@ fn stdio_session_keeps_definitions() {
     assert_eq!(r[1]["results"][1]["value"], 15.0);
     // eval keeps nothing: M was only defined inside request 2
     assert_eq!(r[2]["ok"], false);
-    assert!(r[2]["error"].as_str().unwrap().contains("'M' is not defined"));
+    assert!(
+        r[2]["error"]
+            .as_str()
+            .unwrap()
+            .contains("'M' is not defined")
+    );
     assert_eq!(r[3]["result"], "3*x^2");
     assert_eq!(r[4]["id"], "a", "ids of any type come back");
-    assert!(r[4]["error"].as_str().unwrap().contains("units do not match"));
-    assert_eq!(r[6]["result"], "50 kN*m", "the update is used by later requests");
+    assert!(
+        r[4]["error"]
+            .as_str()
+            .unwrap()
+            .contains("units do not match")
+    );
+    assert_eq!(
+        r[6]["result"], "50 kN*m",
+        "the update is used by later requests"
+    );
     assert_eq!(r[7]["regions"][0]["kind"]["source"], "F := 10 kN");
-    assert!(r[8]["error"].as_str().unwrap().contains("unknown command 'nope'"));
+    assert!(
+        r[8]["error"]
+            .as_str()
+            .unwrap()
+            .contains("unknown command 'nope'")
+    );
     assert_eq!(r[9], json!({"id": 10, "ok": true}));
 }
 
@@ -78,7 +100,11 @@ fn stdio_files_and_bad_input() {
     );
     assert_eq!(r[0]["regions"], 3);
     assert_eq!(r[0]["results"][2]["kind"], "plot");
-    assert_eq!(r[0]["results"][2]["plot"]["traces"][0]["segments"], json!([]), "no points unless --plot-points");
+    assert_eq!(
+        r[0]["results"][2]["plot"]["traces"][0]["segments"],
+        json!([]),
+        "no points unless --plot-points"
+    );
     assert_eq!(r[1]["ok"], true);
     assert_eq!(r[3]["ok"], false, "reset forgot b");
     assert_eq!(r[5]["result"], "9");
@@ -106,20 +132,42 @@ fn mcp_handshake_and_tools() {
     assert_eq!(r.len(), 8, "the notification gets no reply");
     assert_eq!(r[0]["result"]["protocolVersion"], "2025-06-18");
     assert_eq!(r[0]["result"]["serverInfo"]["name"], "vnomen");
-    let names: Vec<&str> = r[1]["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert!(names.contains(&"calculate") && names.contains(&"define") && names.contains(&"export_html"));
-    let text = |k: usize| r[k]["result"]["content"][0]["text"].as_str().unwrap().to_string();
+    let names: Vec<&str> = r[1]["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect();
+    assert!(
+        names.contains(&"calculate") && names.contains(&"define") && names.contains(&"export_html")
+    );
+    let text = |k: usize| {
+        r[k]["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
     assert_eq!(text(2), "F := 12000 N\nL := 5 m");
     assert_eq!(r[2]["result"]["isError"], false);
     assert_eq!(text(3), "F*L/4 = 15 kN*m");
     assert_eq!(r[4]["result"]["isError"], true);
-    assert_eq!(text(4), "error in 'F + L =': units do not match: N and m (column 1)", "the error is shown once");
+    assert_eq!(
+        text(4),
+        "error in 'F + L =': units do not match: N and m (column 1)",
+        "the error is shown once"
+    );
     assert_eq!(r[5]["result"]["isError"], false, "{}", r[5]);
     assert_eq!(r[6]["id"], 7);
     let sheet = text(6);
-    assert_eq!(sheet.lines().next().unwrap(), "[0] F := 12 kN   →   F := 12000 N");
+    assert_eq!(
+        sheet.lines().next().unwrap(),
+        "[0] F := 12 kN   →   F := 12000 N"
+    );
     assert!(sheet.contains("[2] plot of F/kN*x"), "{sheet}");
-    assert_eq!(r[6]["result"]["structuredContent"]["regions"][2]["kind"]["type"], "plot");
+    assert_eq!(
+        r[6]["result"]["structuredContent"]["regions"][2]["kind"]["type"],
+        "plot"
+    );
     // unknown methods are JSON-RPC errors
     let last = r.last().unwrap();
     assert_eq!(last["error"]["code"], -32601);

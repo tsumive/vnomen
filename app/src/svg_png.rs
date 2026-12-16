@@ -21,11 +21,15 @@ pub fn svg_to_png(svg: &str, w: f32, h: f32) -> Option<Vec<u8>> {
         ..usvg::Options::default()
     };
     let tree = usvg::Tree::from_str(svg, &options).ok()?;
-    let (pw, ph) = ((w * SCALE).ceil().max(1.0) as u32, (h * SCALE).ceil().max(1.0) as u32);
+    let (pw, ph) = (
+        (w * SCALE).ceil().max(1.0) as u32,
+        (h * SCALE).ceil().max(1.0) as u32,
+    );
     let mut pixmap = tiny_skia::Pixmap::new(pw, ph)?;
     pixmap.fill(tiny_skia::Color::WHITE);
     let size = tree.size();
-    let transform = tiny_skia::Transform::from_scale(pw as f32 / size.width(), ph as f32 / size.height());
+    let transform =
+        tiny_skia::Transform::from_scale(pw as f32 / size.width(), ph as f32 / size.height());
     resvg::render(&tree, transform, &mut pixmap.as_mut());
     pixmap.encode_png().ok()
 }

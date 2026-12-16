@@ -28,11 +28,17 @@ pub struct MathError {
 
 impl MathError {
     pub fn new(message: impl Into<String>, span: Span) -> Self {
-        Self { message: message.into(), span: Some(span) }
+        Self {
+            message: message.into(),
+            span: Some(span),
+        }
     }
 
     pub fn without_span(message: impl Into<String>) -> Self {
-        Self { message: message.into(), span: None }
+        Self {
+            message: message.into(),
+            span: None,
+        }
     }
 }
 

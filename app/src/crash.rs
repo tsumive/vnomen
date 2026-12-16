@@ -15,9 +15,10 @@ static LAST_REPORT: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 /// Where crash reports and rescued worksheets go.
 pub(crate) fn dir() -> Option<PathBuf> {
-    let base = std::env::var_os("APPDATA").or_else(|| std::env::var_os("XDG_CONFIG_HOME")).map(PathBuf::from).or_else(
-        || std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")),
-    )?;
+    let base = std::env::var_os("APPDATA")
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
     let dir = base.join("vNomen").join("crashes");
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir)
@@ -25,7 +26,10 @@ pub(crate) fn dir() -> Option<PathBuf> {
 
 /// `2026-12-10 07-45-03` (UTC), safe in file names.
 pub(crate) fn timestamp() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0) as i64;
     // civil date from days since 1970 (Howard Hinnant's algorithm)
     let z = secs.div_euclid(86400) + 719468;
     let era = z.div_euclid(146097);
@@ -37,7 +41,12 @@ pub(crate) fn timestamp() -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
     let t = secs.rem_euclid(86400);
-    format!("{y}-{m:02}-{d:02} {:02}-{:02}-{:02}", t / 3600, t / 60 % 60, t % 60)
+    format!(
+        "{y}-{m:02}-{d:02} {:02}-{:02}-{:02}",
+        t / 3600,
+        t / 60 % 60,
+        t % 60
+    )
 }
 
 /// Write a crash report for every panic; the usual message still goes to the terminal.
@@ -51,12 +60,30 @@ pub(crate) fn install_hook() {
             .map(|s| s.to_string())
             .or_else(|| info.payload().downcast_ref::<String>().cloned())
             .unwrap_or_else(|| "(no message)".into());
-        let place = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_default();
-        let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
+        let place = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_default();
+        let thread = std::thread::current()
+            .name()
+            .unwrap_or("unnamed")
+            .to_string();
         let mut report = String::new();
-        let _ = writeln!(report, "vNomen {} crashed at {} UTC", env!("CARGO_PKG_VERSION"), timestamp());
-        let _ = writeln!(report, "thread: {thread}\nwhere:  {place}\nwhat:   {message}\n");
-        let _ = writeln!(report, "backtrace:\n{}", std::backtrace::Backtrace::force_capture());
+        let _ = writeln!(
+            report,
+            "vNomen {} crashed at {} UTC",
+            env!("CARGO_PKG_VERSION"),
+            timestamp()
+        );
+        let _ = writeln!(
+            report,
+            "thread: {thread}\nwhere:  {place}\nwhat:   {message}\n"
+        );
+        let _ = writeln!(
+            report,
+            "backtrace:\n{}",
+            std::backtrace::Backtrace::force_capture()
+        );
         let Some(dir) = dir() else { return };
         let path = dir.join(format!("crash {}.txt", timestamp()));
         if std::fs::write(&path, report).is_ok() {

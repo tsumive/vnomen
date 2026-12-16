@@ -7,7 +7,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Color32, ColorImage, Id, LayerId, Order, Pos2, Rect, Stroke, StrokeKind, TextureHandle, TextureId, Ui, UiBuilder, Vec2,
+    self, Color32, ColorImage, Id, LayerId, Order, Pos2, Rect, Stroke, StrokeKind, TextureHandle,
+    TextureId, Ui, UiBuilder, Vec2,
     epaint::{ClippedShape, Primitive},
     pos2, vec2,
 };
@@ -163,7 +164,13 @@ pub(crate) struct PrintDialog {
     pub settings: PrintSettings,
     /// Preview pictures of the worksheet's sheets, and what they were made from.
     preview: Vec<TextureHandle>,
-    preview_of: Option<(Vec<engine::Region>, engine::PageSetup, bool, Flagged, Flagged)>,
+    preview_of: Option<(
+        Vec<engine::Region>,
+        engine::PageSetup,
+        bool,
+        Flagged,
+        Flagged,
+    )>,
     preview_sizes: Vec<[f32; 2]>,
     pub shown: usize,
     /// Set by the dialog: write the PDF at the start of the next frame.
@@ -220,35 +227,69 @@ impl Texture<'_> {
 
 /// Draw the tessellated meshes into an RGB image (white paper) `size` px;
 /// mesh point `p` lands on pixel `(p - offset) * scale`.
-fn rasterize(prims: &[egui::ClippedPrimitive], textures: &HashMap<TextureId, Arc<ColorImage>>, offset: Pos2, scale: f32, size: [usize; 2]) -> Vec<[f32; 3]> {
+fn rasterize(
+    prims: &[egui::ClippedPrimitive],
+    textures: &HashMap<TextureId, Arc<ColorImage>>,
+    offset: Pos2,
+    scale: f32,
+    size: [usize; 2],
+) -> Vec<[f32; 3]> {
     let (w, h) = (size[0], size[1]);
     let mut img = vec![[1.0f32; 3]; w * h];
     let to_px = |p: Pos2| ((p - offset) * scale).to_pos2();
     for prim in prims {
-        let Primitive::Mesh(mesh) = &prim.primitive else { continue };
-        let Some(tex) = textures.get(&mesh.texture_id) else { continue };
-        let tex = Texture { size: tex.size, pixels: &tex.pixels };
-        let clip = Rect::from_min_max(to_px(prim.clip_rect.min), to_px(prim.clip_rect.max)).intersect(Rect::from_min_max(Pos2::ZERO, pos2(w as f32, h as f32)));
+        let Primitive::Mesh(mesh) = &prim.primitive else {
+            continue;
+        };
+        let Some(tex) = textures.get(&mesh.texture_id) else {
+            continue;
+        };
+        let tex = Texture {
+            size: tex.size,
+            pixels: &tex.pixels,
+        };
+        let clip = Rect::from_min_max(to_px(prim.clip_rect.min), to_px(prim.clip_rect.max))
+            .intersect(Rect::from_min_max(Pos2::ZERO, pos2(w as f32, h as f32)));
         if !clip.is_positive() {
             continue;
         }
         for tri in mesh.indices.as_chunks::<3>().0 {
-            let v = [&mesh.vertices[tri[0] as usize], &mesh.vertices[tri[1] as usize], &mesh.vertices[tri[2] as usize]];
+            let v = [
+                &mesh.vertices[tri[0] as usize],
+                &mesh.vertices[tri[1] as usize],
+                &mesh.vertices[tri[2] as usize],
+            ];
             let p = [to_px(v[0].pos), to_px(v[1].pos), to_px(v[2].pos)];
-            let area = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[2].x - p[0].x) * (p[1].y - p[0].y);
+            let area =
+                (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[2].x - p[0].x) * (p[1].y - p[0].y);
             if area.abs() < 1e-6 {
                 continue;
             }
             let bb = Rect::from_min_max(
-                pos2(p[0].x.min(p[1].x).min(p[2].x), p[0].y.min(p[1].y).min(p[2].y)),
-                pos2(p[0].x.max(p[1].x).max(p[2].x), p[0].y.max(p[1].y).max(p[2].y)),
+                pos2(
+                    p[0].x.min(p[1].x).min(p[2].x),
+                    p[0].y.min(p[1].y).min(p[2].y),
+                ),
+                pos2(
+                    p[0].x.max(p[1].x).max(p[2].x),
+                    p[0].y.max(p[1].y).max(p[2].y),
+                ),
             )
             .intersect(clip);
             if !bb.is_positive() {
                 continue;
             }
-            let cols: Vec<[f32; 4]> =
-                v.iter().map(|v| [v.color.r() as f32 / 255.0, v.color.g() as f32 / 255.0, v.color.b() as f32 / 255.0, v.color.a() as f32 / 255.0]).collect();
+            let cols: Vec<[f32; 4]> = v
+                .iter()
+                .map(|v| {
+                    [
+                        v.color.r() as f32 / 255.0,
+                        v.color.g() as f32 / 255.0,
+                        v.color.b() as f32 / 255.0,
+                        v.color.a() as f32 / 255.0,
+                    ]
+                })
+                .collect();
             let (x0, x1) = (bb.min.x.floor() as usize, (bb.max.x.ceil() as usize).min(w));
             let (y0, y1) = (bb.min.y.floor() as usize, (bb.max.y.ceil() as usize).min(h));
             for y in y0..y1 {
@@ -291,7 +332,11 @@ fn to_color_image(px: &[[f32; 3]], size: [usize; 2], gray: bool) -> ColorImage {
                 let l = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) * 255.0;
                 Color32::from_gray(l.round() as u8)
             } else {
-                Color32::from_rgb((c[0] * 255.0).round() as u8, (c[1] * 255.0).round() as u8, (c[2] * 255.0).round() as u8)
+                Color32::from_rgb(
+                    (c[0] * 255.0).round() as u8,
+                    (c[1] * 255.0).round() as u8,
+                    (c[2] * 255.0).round() as u8,
+                )
             }
         })
         .collect();
@@ -302,19 +347,36 @@ impl VnomenApp {
     /// The sheets of paper the worksheet fills (at least one).
     pub(crate) fn sheet_count(&self) -> usize {
         let g = PageGeom::of(&self.ws.page, true);
-        let bottom = self.region_rects.values().map(|r| r.max.y).fold(0.0, f32::max);
+        let bottom = self
+            .region_rects
+            .values()
+            .map(|r| r.max.y)
+            .fold(0.0, f32::max);
         ((bottom - 1.0).max(0.0) / g.pitch).floor() as usize + 1
     }
 
     /// Draw every sheet of the worksheet at `dpi`; returns their pixels.
     /// Done at the start of a frame, off screen, on a layer of its own.
-    pub(crate) fn render_sheets(&mut self, ctx: &egui::Context, dpi: f32, gray: bool) -> Vec<ColorImage> {
+    pub(crate) fn render_sheets(
+        &mut self,
+        ctx: &egui::Context,
+        dpi: f32,
+        gray: bool,
+    ) -> Vec<ColorImage> {
         let g = PageGeom::of(&self.ws.page, true);
         let ppp = ctx.pixels_per_point();
         let z = dpi / 96.0 / ppp;
         let n = self.sheet_count();
         // what the drawing changes, put back afterwards
-        let saved = (self.canvas_zoom, self.region_rects.clone(), self.selected, self.group.clone(), self.enter_ready, self.flash, self.caret_page);
+        let saved = (
+            self.canvas_zoom,
+            self.region_rects.clone(),
+            self.selected,
+            self.group.clone(),
+            self.enter_ready,
+            self.flash,
+            self.caret_page,
+        );
         let saved_overlapping = self.overlapping.clone();
         let saved_page_view = self.prefs.page_view;
         self.selected = None;
@@ -330,7 +392,11 @@ impl VnomenApp {
         let layer = LayerId::new(Order::Background, Id::unique("vnomen-print-layer"));
         let base = pos2(FAR, FAR);
         let area = Rect::from_min_size(base, vec2(g.width, g.pitch * n as f32) * z);
-        let mut ui = Ui::new(ctx.clone(), Id::unique("vnomen-print"), UiBuilder::new().layer_id(layer).max_rect(area));
+        let mut ui = Ui::new(
+            ctx.clone(),
+            Id::unique("vnomen-print"),
+            UiBuilder::new().layer_id(layer).max_rect(area),
+        );
         ui.set_clip_rect(area);
         ui.style_mut().visuals = egui::Visuals::light();
         let origin = base + vec2(g.margin_left, g.margin_top) * z;
@@ -349,12 +415,23 @@ impl VnomenApp {
         ctx.options_mut(|o| o.warn_on_id_clash = warn);
         self.printing = false;
         self.prefs.page_view = saved_page_view;
-        (self.canvas_zoom, self.region_rects, self.selected, self.group, self.enter_ready, self.flash, self.caret_page) = saved;
+        (
+            self.canvas_zoom,
+            self.region_rects,
+            self.selected,
+            self.group,
+            self.enter_ready,
+            self.flash,
+            self.caret_page,
+        ) = saved;
         self.overlapping = saved_overlapping;
 
         let mut textures: HashMap<TextureId, Arc<ColorImage>> = self.pictures.all_pixels();
         textures.insert(TextureId::default(), Arc::new(ctx.fonts(|f| f.image())));
-        let size = [(g.width * dpi / 96.0).round() as usize, (g.pitch * dpi / 96.0).round() as usize];
+        let size = [
+            (g.width * dpi / 96.0).round() as usize,
+            (g.pitch * dpi / 96.0).round() as usize,
+        ];
         (0..n)
             .map(|k| {
                 let top = base + vec2(0.0, k as f32 * g.pitch * z);
@@ -380,7 +457,13 @@ impl VnomenApp {
             return;
         }
         let s = &self.print.settings;
-        let key = (self.ws.regions.clone(), self.ws.page, s.grayscale, s.errors, s.overlaps);
+        let key = (
+            self.ws.regions.clone(),
+            self.ws.page,
+            s.grayscale,
+            s.errors,
+            s.overlaps,
+        );
         if self.print.preview_of.as_ref() != Some(&key) && !self.region_rects.is_empty() {
             let images = self.render_sheets(ctx, 60.0, self.print.settings.grayscale);
             let g = PageGeom::of(&self.ws.page, true);
@@ -388,7 +471,13 @@ impl VnomenApp {
             self.print.preview = images
                 .into_iter()
                 .enumerate()
-                .map(|(i, im)| ctx.load_texture(format!("print-preview-{i}"), im, egui::TextureOptions::LINEAR))
+                .map(|(i, im)| {
+                    ctx.load_texture(
+                        format!("print-preview-{i}"),
+                        im,
+                        egui::TextureOptions::LINEAR,
+                    )
+                })
                 .collect();
             self.print.preview_of = Some(key);
             self.print.page_count = self.print.preview.len();
@@ -399,15 +488,37 @@ impl VnomenApp {
     }
 
     fn save_pdf(&mut self, ctx: &egui::Context) {
-        let stem = self.file.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "worksheet".into());
+        let stem = self
+            .file
+            .as_ref()
+            .and_then(|p| p.file_stem())
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "worksheet".into());
         let test_path = std::env::var_os("VNOMEN_PDF").map(std::path::PathBuf::from);
-        let Some(path) = test_path.or_else(|| rfd::FileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(format!("{stem}.pdf")).save_file()) else { return };
+        let Some(path) = test_path.or_else(|| {
+            rfd::FileDialog::new()
+                .add_filter("PDF", &["pdf"])
+                .set_file_name(format!("{stem}.pdf"))
+                .save_file()
+        }) else {
+            return;
+        };
         // drawing the sheets takes a while: shown as loading (after the file dialog)
-        self.run_slow("pdf", "Saving as PDF…", move |app, ctx| app.write_pdf(ctx, path), ctx);
+        self.run_slow(
+            "pdf",
+            "Saving as PDF…",
+            move |app, ctx| app.write_pdf(ctx, path),
+            ctx,
+        );
     }
 
     fn write_pdf(&mut self, ctx: &egui::Context, path: std::path::PathBuf) {
-        let stem = self.file.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "worksheet".into());
+        let stem = self
+            .file
+            .as_ref()
+            .and_then(|p| p.file_stem())
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "worksheet".into());
         let s = self.print.settings.clone();
         let images = self.render_sheets(ctx, s.dpi as f32, s.grayscale);
         let g = PageGeom::of(&self.ws.page, true);
@@ -419,9 +530,19 @@ impl VnomenApp {
                 let data = if s.grayscale {
                     im.pixels.iter().map(|c| c.r()).collect()
                 } else {
-                    im.pixels.iter().flat_map(|c| [c.r(), c.g(), c.b()]).collect()
+                    im.pixels
+                        .iter()
+                        .flat_map(|c| [c.r(), c.g(), c.b()])
+                        .collect()
                 };
-                PdfImage { width: im.size[0], height: im.size[1], gray: s.grayscale, data, size: [g.width * PT, g.pitch * PT], texts: Vec::new() }
+                PdfImage {
+                    width: im.size[0],
+                    height: im.size[1],
+                    gray: s.grayscale,
+                    data,
+                    size: [g.width * PT, g.pitch * PT],
+                    texts: Vec::new(),
+                }
             })
             .collect();
         let mut pdf_images = pdf_images;
@@ -433,17 +554,34 @@ impl VnomenApp {
             .map(|o| PdfPage {
                 width: o.size[0],
                 height: o.size[1],
-                placements: o.items.iter().map(|it| Placement { image: it.sheet, rect: it.rect, clip: it.clip }).collect(),
+                placements: o
+                    .items
+                    .iter()
+                    .map(|it| Placement {
+                        image: it.sheet,
+                        rect: it.rect,
+                        clip: it.clip,
+                    })
+                    .collect(),
                 lines: o.lines.clone(),
                 frames: o.frames.clone(),
                 labels: o.labels.clone(),
             })
             .collect();
-        let duplex = if s.mode == Mode::Booklet { pdf::Duplex::ShortEdge } else { pdf::Duplex::Simplex };
+        let duplex = if s.mode == Mode::Booklet {
+            pdf::Duplex::ShortEdge
+        } else {
+            pdf::Duplex::Simplex
+        };
         let bytes = pdf::write(&pdf_images, &pages, duplex, &stem);
         match std::fs::write(&path, bytes) {
             Ok(()) => {
-                self.status = format!("Saved {} ({} sheet{} of paper) — print it from your PDF viewer", path.display(), pages.len(), if pages.len() == 1 { "" } else { "s" });
+                self.status = format!(
+                    "Saved {} ({} sheet{} of paper) — print it from your PDF viewer",
+                    path.display(),
+                    pages.len(),
+                    if pages.len() == 1 { "" } else { "s" }
+                );
                 self.print.open = false;
                 if s.open_after && std::env::var_os("VNOMEN_PDF").is_none() {
                     open_file(&path);
@@ -461,10 +599,19 @@ impl VnomenApp {
         let mut open = true;
         let current = self.current_sheet();
         let count = self.print.page_count.max(1);
-        let stem = self.file.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "worksheet".into());
+        let stem = self
+            .file
+            .as_ref()
+            .and_then(|p| p.file_stem())
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "worksheet".into());
         let paged = self.prefs.page_view;
         let mut page_setup = false;
-        let errors = self.results.values().filter(|r| r.kind == engine::ResultKind::Error).count();
+        let errors = self
+            .results
+            .values()
+            .filter(|r| r.kind == engine::ResultKind::Error)
+            .count();
         let overlaps = self.overlapping.len();
         egui::Window::new("Save as PDF")
             .open(&mut open)
@@ -556,7 +703,12 @@ pub(crate) fn open_guide(chapter: Option<&str>) -> std::io::Result<()> {
         // a file name cannot carry "#chapter" to the browser: a tiny page that goes there
         Some(c) => {
             let jump = dir.join(format!("user-guide-{c}.html"));
-            std::fs::write(&jump, format!(r#"<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url={name}#{c}"><a href="{name}#{c}">User guide</a>"#))?;
+            std::fs::write(
+                &jump,
+                format!(
+                    r#"<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url={name}#{c}"><a href="{name}#{c}">User guide</a>"#
+                ),
+            )?;
             jump
         }
         None => page,
@@ -580,7 +732,11 @@ fn open_file(path: &std::path::Path) {
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000; // no console flashing up
-        let _ = std::process::Command::new("cmd").args(["/C", "start", ""]).arg(path).creation_flags(CREATE_NO_WINDOW).spawn();
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", ""])
+            .arg(path)
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn();
     }
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("open").arg(path).spawn();
@@ -591,10 +747,21 @@ fn open_file(path: &std::path::Path) {
 /// "1-3, 5, 8-" → sheet indices (0-based) within `count`.
 pub(crate) fn parse_pages(text: &str, count: usize) -> Result<Vec<usize>, String> {
     let mut out = Vec::new();
-    for part in text.split([',', ';']).map(str::trim).filter(|p| !p.is_empty()) {
-        let num = |s: &str| s.trim().parse::<usize>().map_err(|_| format!("“{part}” is not a page or a range"));
+    for part in text
+        .split([',', ';'])
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+    {
+        let num = |s: &str| {
+            s.trim()
+                .parse::<usize>()
+                .map_err(|_| format!("“{part}” is not a page or a range"))
+        };
         let (a, b) = match part.split_once('-') {
-            Some((a, b)) => (if a.trim().is_empty() { 1 } else { num(a)? }, if b.trim().is_empty() { count } else { num(b)? }),
+            Some((a, b)) => (
+                if a.trim().is_empty() { 1 } else { num(a)? },
+                if b.trim().is_empty() { count } else { num(b)? },
+            ),
             None => (num(part)?, num(part)?),
         };
         if a == 0 || b < a {
@@ -621,13 +788,19 @@ fn plain_letter(c: char) -> char {
         25 => Some('∇'),
         26..=50 => char::from_u32(0x3B1 + i - 26),
         51 => Some('∂'),
-        _ => ['ϵ', 'ϑ', 'ϰ', 'ϕ', 'ϱ', 'ϖ'].get((i - 52) as usize).copied(),
+        _ => ['ϵ', 'ϑ', 'ϰ', 'ϕ', 'ϱ', 'ϖ']
+            .get((i - 52) as usize)
+            .copied(),
     };
     let mapped = match u {
         0x210E => Some('h'),
         0x1D400..=0x1D6A3 => {
             let i = (u - 0x1D400) % 52;
-            char::from_u32(if i < 26 { 'A' as u32 + i } else { 'a' as u32 + i - 26 })
+            char::from_u32(if i < 26 {
+                'A' as u32 + i
+            } else {
+                'a' as u32 + i - 26
+            })
         }
         0x1D6A8..=0x1D7C9 => greek((u - 0x1D6A8) % 58),
         0x1D7CE..=0x1D7FF => char::from_u32('0' as u32 + (u - 0x1D7CE) % 10),
@@ -639,14 +812,22 @@ fn plain_letter(c: char) -> char {
 /// The text drawn on each sheet, as lines in sheet points: each galley row
 /// is a run, and runs on one baseline that nearly touch are joined (math is
 /// drawn a symbol at a time).
-fn sheet_texts(shapes: &[ClippedShape], base: Pos2, z: f32, pitch: f32, n: usize) -> Vec<Vec<PdfText>> {
+fn sheet_texts(
+    shapes: &[ClippedShape],
+    base: Pos2,
+    z: f32,
+    pitch: f32,
+    n: usize,
+) -> Vec<Vec<PdfText>> {
     fn walk(shape: &egui::Shape, clip: Rect, out: &mut Vec<(Pos2, f32, f32, String)>) {
         match shape {
             egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, out)),
             egui::Shape::Text(t) if t.angle == 0.0 => {
                 for row in &t.galley.rows {
                     let glyphs = &row.row.glyphs;
-                    let (Some(first), Some(last)) = (glyphs.first(), glyphs.last()) else { continue };
+                    let (Some(first), Some(last)) = (glyphs.first(), glyphs.last()) else {
+                        continue;
+                    };
                     let text: String = glyphs.iter().map(|g| plain_letter(g.chr)).collect();
                     if text.trim().is_empty() {
                         continue;
@@ -674,7 +855,13 @@ fn sheet_texts(shapes: &[ClippedShape], base: Pos2, z: f32, pitch: f32, n: usize
         if k < 0.0 || k as usize >= n {
             continue;
         }
-        sheets[k as usize].push(PdfText { x: x * PT, baseline: (y - k * pitch) * PT, size: size / z * PT, width: width / z * PT, text });
+        sheets[k as usize].push(PdfText {
+            x: x * PT,
+            baseline: (y - k * pitch) * PT,
+            size: size / z * PT,
+            width: width / z * PT,
+            text,
+        });
     }
     for list in &mut sheets {
         // lines: baselines close together, then left to right
@@ -682,7 +869,11 @@ fn sheet_texts(shapes: &[ClippedShape], base: Pos2, z: f32, pitch: f32, n: usize
         let mut lines: Vec<Vec<PdfText>> = Vec::new();
         for t in list.drain(..) {
             match lines.last_mut() {
-                Some(line) if (t.baseline - line[0].baseline).abs() < 0.3 * line[0].size.max(t.size) => line.push(t),
+                Some(line)
+                    if (t.baseline - line[0].baseline).abs() < 0.3 * line[0].size.max(t.size) =>
+                {
+                    line.push(t)
+                }
                 _ => lines.push(vec![t]),
             }
         }
@@ -691,7 +882,10 @@ fn sheet_texts(shapes: &[ClippedShape], base: Pos2, z: f32, pitch: f32, n: usize
             let mut cur: Option<PdfText> = None;
             for t in line {
                 match cur.as_mut() {
-                    Some(c) if t.x - (c.x + c.width) < 0.6 * c.size.max(t.size) && t.x + 0.1 >= c.x + c.width - 0.3 * c.size => {
+                    Some(c)
+                        if t.x - (c.x + c.width) < 0.6 * c.size.max(t.size)
+                            && t.x + 0.1 >= c.x + c.width - 0.3 * c.size =>
+                    {
                         if t.x - (c.x + c.width) > 0.2 * c.size {
                             c.text.push(' ');
                         }
@@ -735,7 +929,12 @@ fn centred(src: [f32; 2], k: f32, b: [f32; 4]) -> [f32; 4] {
 }
 
 /// Lay the chosen sheets (`sizes` in points) out on paper.
-pub(crate) fn layout(s: &PrintSettings, sizes: &[[f32; 2]], current: usize, name: &str) -> Vec<OutSheet> {
+pub(crate) fn layout(
+    s: &PrintSettings,
+    sizes: &[[f32; 2]],
+    current: usize,
+    name: &str,
+) -> Vec<OutSheet> {
     let pick = chosen(s, sizes.len(), current);
     if pick.is_empty() {
         return Vec::new();
@@ -758,7 +957,15 @@ pub(crate) fn layout(s: &PrintSettings, sizes: &[[f32; 2]], current: usize, name
                     SizeMode::Shrink => fit.min(1.0),
                     SizeMode::Custom => s.scale.clamp(10.0, 400.0) / 100.0,
                 };
-                out.push(OutSheet { size: paper, items: vec![Item { sheet: i, rect: centred(src, k, [0.0, 0.0, paper[0], paper[1]]), clip: None }], ..Default::default() });
+                out.push(OutSheet {
+                    size: paper,
+                    items: vec![Item {
+                        sheet: i,
+                        rect: centred(src, k, [0.0, 0.0, paper[0], paper[1]]),
+                        clip: None,
+                    }],
+                    ..Default::default()
+                });
             }
         }
         Mode::Poster => {
@@ -776,7 +983,11 @@ pub(crate) fn layout(s: &PrintSettings, sizes: &[[f32; 2]], current: usize, name
                         let (x0, y0) = (tx as f32 * sx, ty as f32 * sy);
                         let mut sheet = OutSheet {
                             size: paper,
-                            items: vec![Item { sheet: i, rect: [-x0, -y0, big_w, big_h], clip: Some([0.0, 0.0, paper[0], paper[1]]) }],
+                            items: vec![Item {
+                                sheet: i,
+                                rect: [-x0, -y0, big_w, big_h],
+                                clip: Some([0.0, 0.0, paper[0], paper[1]]),
+                            }],
                             ..Default::default()
                         };
                         if s.cut_marks && o > 0.0 {
@@ -794,7 +1005,17 @@ pub(crate) fn layout(s: &PrintSettings, sizes: &[[f32; 2]], current: usize, name
                             }
                         }
                         if s.tile_labels {
-                            sheet.labels.push((8.0, paper[1] - 6.0, 7.0, format!("{name} - page {}, tile row {} column {}", i + 1, ty + 1, tx + 1)));
+                            sheet.labels.push((
+                                8.0,
+                                paper[1] - 6.0,
+                                7.0,
+                                format!(
+                                    "{name} - page {}, tile row {} column {}",
+                                    i + 1,
+                                    ty + 1,
+                                    tx + 1
+                                ),
+                            ));
                         }
                         out.push(sheet);
                     }
@@ -807,7 +1028,13 @@ pub(crate) fn layout(s: &PrintSettings, sizes: &[[f32; 2]], current: usize, name
             let wide_grid = matches!(n, 2 | 6 | 8);
             let src_land = src0[0] > src0[1];
             let land = match s.orient {
-                Orient::Auto => if wide_grid { !src_land } else { src_land },
+                Orient::Auto => {
+                    if wide_grid {
+                        !src_land
+                    } else {
+                        src_land
+                    }
+                }
                 Orient::Portrait => false,
                 Orient::Landscape => true,
             };
@@ -823,9 +1050,15 @@ pub(crate) fn layout(s: &PrintSettings, sizes: &[[f32; 2]], current: usize, name
             };
             let (cols, rows) = if land { (a, b) } else { (b, a) };
             let gap = 8.0;
-            let (cw, ch) = ((paper[0] - gap * (cols as f32 + 1.0)) / cols as f32, (paper[1] - gap * (rows as f32 + 1.0)) / rows as f32);
+            let (cw, ch) = (
+                (paper[0] - gap * (cols as f32 + 1.0)) / cols as f32,
+                (paper[1] - gap * (rows as f32 + 1.0)) / rows as f32,
+            );
             for chunk in pick.chunks(cols * rows) {
-                let mut sheet = OutSheet { size: paper, ..Default::default() };
+                let mut sheet = OutSheet {
+                    size: paper,
+                    ..Default::default()
+                };
                 for (j, &i) in chunk.iter().enumerate() {
                     let (c, r) = match s.order {
                         Order2::Horizontal => (j % cols, j / cols),
@@ -833,14 +1066,23 @@ pub(crate) fn layout(s: &PrintSettings, sizes: &[[f32; 2]], current: usize, name
                         Order2::Vertical => (j / rows, j % rows),
                         Order2::VerticalReversed => (cols - 1 - j / rows, j % rows),
                     };
-                    let cell = [gap + c as f32 * (cw + gap), gap + r as f32 * (ch + gap), cw, ch];
+                    let cell = [
+                        gap + c as f32 * (cw + gap),
+                        gap + r as f32 * (ch + gap),
+                        cw,
+                        ch,
+                    ];
                     let src = sizes[i];
                     let k = (cw / src[0]).min(ch / src[1]);
                     let rect = centred(src, k, cell);
                     if s.borders {
                         sheet.frames.push(rect);
                     }
-                    sheet.items.push(Item { sheet: i, rect, clip: None });
+                    sheet.items.push(Item {
+                        sheet: i,
+                        rect,
+                        clip: None,
+                    });
                 }
                 out.push(sheet);
             }
@@ -857,7 +1099,10 @@ pub(crate) fn layout(s: &PrintSettings, sizes: &[[f32; 2]], current: usize, name
             let half = [0.0, 0.0, paper[0] / 2.0, paper[1]];
             let right = [paper[0] / 2.0, 0.0, paper[0] / 2.0, paper[1]];
             for sh in 0..n / 4 {
-                let sides = [(seq[n - 1 - 2 * sh], seq[2 * sh]), (seq[2 * sh + 1], seq[n - 2 - 2 * sh])];
+                let sides = [
+                    (seq[n - 1 - 2 * sh], seq[2 * sh]),
+                    (seq[2 * sh + 1], seq[n - 2 - 2 * sh]),
+                ];
                 for (side, (l, r)) in sides.into_iter().enumerate() {
                     let want = match s.booklet {
                         BookletSides::Both => true,
@@ -868,12 +1113,19 @@ pub(crate) fn layout(s: &PrintSettings, sizes: &[[f32; 2]], current: usize, name
                         continue;
                     }
                     let (l, r) = if s.bind_right { (r, l) } else { (l, r) };
-                    let mut sheet = OutSheet { size: paper, ..Default::default() };
+                    let mut sheet = OutSheet {
+                        size: paper,
+                        ..Default::default()
+                    };
                     for (slot, page) in [(half, l), (right, r)] {
                         if let Some(i) = page {
                             let src = sizes[i];
                             let k = (slot[2] / src[0]).min(slot[3] / src[1]);
-                            sheet.items.push(Item { sheet: i, rect: centred(src, k, slot), clip: None });
+                            sheet.items.push(Item {
+                                sheet: i,
+                                rect: centred(src, k, slot),
+                                clip: None,
+                            });
                         }
                     }
                     out.push(sheet);
@@ -898,14 +1150,19 @@ pub(crate) fn layout(s: &PrintSettings, sizes: &[[f32; 2]], current: usize, name
             }
             let text = parts.join("   |   ");
             let w = text.len() as f32 * 4.2;
-            sheet.labels.push(((sheet.size[0] - w) / 2.0, sheet.size[1] - 14.0, 8.0, text));
+            sheet
+                .labels
+                .push(((sheet.size[0] - w) / 2.0, sheet.size[1] - 14.0, 8.0, text));
         }
     }
     out
 }
 
 fn today() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0) as i64;
     // civil date from days since 1970 (Howard Hinnant's algorithm)
     let z = secs.div_euclid(86400) + 719468;
     let era = z.div_euclid(146097);
@@ -919,52 +1176,101 @@ fn today() -> String {
     format!("{y}-{m:02}-{d:02}")
 }
 
-fn settings_ui(ui: &mut Ui, s: &mut PrintSettings, count: usize, current: usize, page_setup: &mut bool, errors: usize, overlaps: usize) {
-    egui::Grid::new("vnomen-print-grid").num_columns(2).spacing([10.0, 7.0]).show(ui, |ui| {
-        let flagged = |ui: &mut Ui, id: &str, v: &mut Flagged, names: [&str; 3], n: usize| {
-            let name = |f: Flagged| names[f as usize];
-            ui.horizontal(|ui| {
-                egui::ComboBox::from_id_salt(id).selected_text(name(*v)).width(250.0).show_ui(ui, |ui| {
-                    for f in [Flagged::Show, Flagged::Unmarked, Flagged::LeaveOut] {
-                        ui.selectable_value(v, f, name(f));
+fn settings_ui(
+    ui: &mut Ui,
+    s: &mut PrintSettings,
+    count: usize,
+    current: usize,
+    page_setup: &mut bool,
+    errors: usize,
+    overlaps: usize,
+) {
+    egui::Grid::new("vnomen-print-grid")
+        .num_columns(2)
+        .spacing([10.0, 7.0])
+        .show(ui, |ui| {
+            let flagged = |ui: &mut Ui, id: &str, v: &mut Flagged, names: [&str; 3], n: usize| {
+                let name = |f: Flagged| names[f as usize];
+                ui.horizontal(|ui| {
+                    egui::ComboBox::from_id_salt(id)
+                        .selected_text(name(*v))
+                        .width(250.0)
+                        .show_ui(ui, |ui| {
+                            for f in [Flagged::Show, Flagged::Unmarked, Flagged::LeaveOut] {
+                                ui.selectable_value(v, f, name(f));
+                            }
+                        });
+                    if n == 0 {
+                        ui.weak("none now");
                     }
                 });
-                if n == 0 {
-                    ui.weak("none now");
+            };
+            ui.label("Errors");
+            flagged(
+                ui,
+                "vnomen-pdf-errors",
+                &mut s.errors,
+                [
+                    "Include, with the messages",
+                    "Include, without the messages",
+                    "Leave those regions out",
+                ],
+                errors,
+            );
+            ui.end_row();
+            ui.label("Overlaps");
+            flagged(
+                ui,
+                "vnomen-pdf-overlaps",
+                &mut s.overlaps,
+                [
+                    "Include, outlined in orange",
+                    "Include, without the outline",
+                    "Leave those regions out",
+                ],
+                overlaps,
+            );
+            ui.end_row();
+            ui.label("Colour");
+            ui.checkbox(&mut s.grayscale, "Grayscale");
+            ui.end_row();
+            ui.label("Paper");
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_id_salt("vnomen-print-paper")
+                    .selected_text(s.paper.name())
+                    .width(250.0)
+                    .show_ui(ui, |ui| {
+                        for p in Paper::ALL {
+                            ui.selectable_value(&mut s.paper, p, p.name());
+                        }
+                    });
+                if ui
+                    .button("Page setup…")
+                    .on_hover_text("Paper and margins of the worksheet's pages")
+                    .clicked()
+                {
+                    *page_setup = true;
                 }
             });
-        };
-        ui.label("Errors");
-        flagged(ui, "vnomen-pdf-errors", &mut s.errors, ["Include, with the messages", "Include, without the messages", "Leave those regions out"], errors);
-        ui.end_row();
-        ui.label("Overlaps");
-        flagged(ui, "vnomen-pdf-overlaps", &mut s.overlaps, ["Include, outlined in orange", "Include, without the outline", "Leave those regions out"], overlaps);
-        ui.end_row();
-        ui.label("Colour");
-        ui.checkbox(&mut s.grayscale, "Grayscale");
-        ui.end_row();
-        ui.label("Paper");
-        ui.horizontal(|ui| {
-            egui::ComboBox::from_id_salt("vnomen-print-paper").selected_text(s.paper.name()).width(250.0).show_ui(ui, |ui| {
-                for p in Paper::ALL {
-                    ui.selectable_value(&mut s.paper, p, p.name());
-                }
-            });
-            if ui.button("Page setup…").on_hover_text("Paper and margins of the worksheet's pages").clicked() {
-                *page_setup = true;
-            }
+            ui.end_row();
         });
-        ui.end_row();
-    });
     ui.add_space(6.0);
     ui.group(|ui| {
         ui.set_width(ui.available_width());
         ui.strong("Pages to print");
         ui.radio_value(&mut s.range, Range::All, format!("All ({count})"));
-        ui.radio_value(&mut s.range, Range::Current, format!("Current page ({})", current.min(count - 1) + 1));
+        ui.radio_value(
+            &mut s.range,
+            Range::Current,
+            format!("Current page ({})", current.min(count - 1) + 1),
+        );
         ui.horizontal(|ui| {
             ui.radio_value(&mut s.range, Range::Pages, "Pages");
-            let r = ui.add(egui::TextEdit::singleline(&mut s.pages).hint_text("e.g. 1-3, 5").desired_width(140.0));
+            let r = ui.add(
+                egui::TextEdit::singleline(&mut s.pages)
+                    .hint_text("e.g. 1-3, 5")
+                    .desired_width(140.0),
+            );
             if r.changed() {
                 s.range = Range::Pages;
             }
@@ -974,22 +1280,30 @@ fn settings_ui(ui: &mut Ui, s: &mut PrintSettings, count: usize, current: usize,
                 ui.colored_label(ui.visuals().error_fg_color, e);
             }
         });
-        egui::CollapsingHeader::new("More options").id_salt("vnomen-print-more").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label("Resolution");
-                for d in [150, 200, 300] {
-                    ui.radio_value(&mut s.dpi, d, format!("{d} dpi"));
-                }
+        egui::CollapsingHeader::new("More options")
+            .id_salt("vnomen-print-more")
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Resolution");
+                    for d in [150, 200, 300] {
+                        ui.radio_value(&mut s.dpi, d, format!("{d} dpi"));
+                    }
+                });
+                ui.checkbox(&mut s.open_after, "Open the PDF after saving");
             });
-            ui.checkbox(&mut s.open_after, "Open the PDF after saving");
-        });
     });
     ui.add_space(6.0);
     ui.group(|ui| {
         ui.set_width(ui.available_width());
         ui.strong("Page sizing & handling");
         ui.horizontal(|ui| {
-            for (m, label) in [(Mode::Size, "Size"), (Mode::Poster, "Poster"), (Mode::Multiple, "Multiple"), (Mode::Booklet, "Booklet"), (Mode::Labels, "Labels")] {
+            for (m, label) in [
+                (Mode::Size, "Size"),
+                (Mode::Poster, "Poster"),
+                (Mode::Multiple, "Multiple"),
+                (Mode::Booklet, "Booklet"),
+                (Mode::Labels, "Labels"),
+            ] {
                 ui.selectable_value(&mut s.mode, m, label);
             }
         });
@@ -1003,7 +1317,11 @@ fn settings_ui(ui: &mut Ui, s: &mut PrintSettings, count: usize, current: usize,
                 });
                 ui.horizontal(|ui| {
                     ui.radio_value(&mut s.size_mode, SizeMode::Custom, "Custom scale:");
-                    let r = ui.add(egui::DragValue::new(&mut s.scale).range(10.0..=400.0).suffix(" %"));
+                    let r = ui.add(
+                        egui::DragValue::new(&mut s.scale)
+                            .range(10.0..=400.0)
+                            .suffix(" %"),
+                    );
                     if r.changed() {
                         s.size_mode = SizeMode::Custom;
                     }
@@ -1012,9 +1330,18 @@ fn settings_ui(ui: &mut Ui, s: &mut PrintSettings, count: usize, current: usize,
             Mode::Poster => {
                 ui.horizontal(|ui| {
                     ui.label("Tile scale");
-                    ui.add(egui::DragValue::new(&mut s.poster_scale).range(100.0..=800.0).speed(5.0).suffix(" %"));
+                    ui.add(
+                        egui::DragValue::new(&mut s.poster_scale)
+                            .range(100.0..=800.0)
+                            .speed(5.0)
+                            .suffix(" %"),
+                    );
                     ui.label("Overlap");
-                    ui.add(egui::DragValue::new(&mut s.overlap_mm).range(0.0..=50.0).suffix(" mm"));
+                    ui.add(
+                        egui::DragValue::new(&mut s.overlap_mm)
+                            .range(0.0..=50.0)
+                            .suffix(" mm"),
+                    );
                 });
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut s.cut_marks, "Cut marks");
@@ -1024,11 +1351,14 @@ fn settings_ui(ui: &mut Ui, s: &mut PrintSettings, count: usize, current: usize,
             Mode::Multiple => {
                 ui.horizontal(|ui| {
                     ui.label("Pages per sheet");
-                    egui::ComboBox::from_id_salt("vnomen-nup").selected_text(format!("{}", s.per_sheet)).width(50.0).show_ui(ui, |ui| {
-                        for n in [2, 4, 6, 8, 9, 16] {
-                            ui.selectable_value(&mut s.per_sheet, n, format!("{n}"));
-                        }
-                    });
+                    egui::ComboBox::from_id_salt("vnomen-nup")
+                        .selected_text(format!("{}", s.per_sheet))
+                        .width(50.0)
+                        .show_ui(ui, |ui| {
+                            for n in [2, 4, 6, 8, 9, 16] {
+                                ui.selectable_value(&mut s.per_sheet, n, format!("{n}"));
+                            }
+                        });
                     ui.label("Page order");
                     egui::ComboBox::from_id_salt("vnomen-nup-order")
                         .selected_text(match s.order {
@@ -1039,9 +1369,17 @@ fn settings_ui(ui: &mut Ui, s: &mut PrintSettings, count: usize, current: usize,
                         })
                         .show_ui(ui, |ui| {
                             ui.selectable_value(&mut s.order, Order2::Horizontal, "Horizontal");
-                            ui.selectable_value(&mut s.order, Order2::HorizontalReversed, "Horizontal reversed");
+                            ui.selectable_value(
+                                &mut s.order,
+                                Order2::HorizontalReversed,
+                                "Horizontal reversed",
+                            );
                             ui.selectable_value(&mut s.order, Order2::Vertical, "Vertical");
-                            ui.selectable_value(&mut s.order, Order2::VerticalReversed, "Vertical reversed");
+                            ui.selectable_value(
+                                &mut s.order,
+                                Order2::VerticalReversed,
+                                "Vertical reversed",
+                            );
                         });
                 });
                 ui.checkbox(&mut s.borders, "Page border");
@@ -1057,8 +1395,16 @@ fn settings_ui(ui: &mut Ui, s: &mut PrintSettings, count: usize, current: usize,
                         })
                         .show_ui(ui, |ui| {
                             ui.selectable_value(&mut s.booklet, BookletSides::Both, "Both sides");
-                            ui.selectable_value(&mut s.booklet, BookletSides::Front, "Front side only");
-                            ui.selectable_value(&mut s.booklet, BookletSides::Back, "Back side only");
+                            ui.selectable_value(
+                                &mut s.booklet,
+                                BookletSides::Front,
+                                "Front side only",
+                            );
+                            ui.selectable_value(
+                                &mut s.booklet,
+                                BookletSides::Back,
+                                "Back side only",
+                            );
                         });
                     ui.label("Binding");
                     ui.radio_value(&mut s.bind_right, false, "Left");
@@ -1088,7 +1434,10 @@ fn settings_ui(ui: &mut Ui, s: &mut PrintSettings, count: usize, current: usize,
 }
 
 fn preview_ui(ui: &mut Ui, p: &mut PrintDialog, sheets: &[OutSheet]) {
-    let avail = vec2(ui.available_width().max(300.0), (ui.available_height() - 40.0).max(380.0));
+    let avail = vec2(
+        ui.available_width().max(300.0),
+        (ui.available_height() - 40.0).max(380.0),
+    );
     let n = sheets.len();
     p.shown = p.shown.min(n.saturating_sub(1));
     let (rect, _) = ui.allocate_exact_size(avail, egui::Sense::hover());
@@ -1097,7 +1446,11 @@ fn preview_ui(ui: &mut Ui, p: &mut PrintDialog, sheets: &[OutSheet]) {
     if let Some(sheet) = sheets.get(p.shown) {
         let k = ((avail.x - 30.0) / sheet.size[0]).min((avail.y - 30.0) / sheet.size[1]);
         let paper = Rect::from_center_size(rect.center(), vec2(sheet.size[0], sheet.size[1]) * k);
-        painter.rect_filled(paper.translate(vec2(2.0, 3.0)), 1, Color32::from_black_alpha(40));
+        painter.rect_filled(
+            paper.translate(vec2(2.0, 3.0)),
+            1,
+            Color32::from_black_alpha(40),
+        );
         painter.rect_filled(paper, 0, Color32::WHITE);
         let to = |x: f32, y: f32| paper.min + vec2(x, y) * k;
         let clipped = painter.with_clip_rect(paper);
@@ -1105,42 +1458,88 @@ fn preview_ui(ui: &mut Ui, p: &mut PrintDialog, sheets: &[OutSheet]) {
             let [x, y, w, h] = it.rect;
             let r = Rect::from_min_max(to(x, y), to(x + w, y + h));
             let pp = match it.clip {
-                Some([cx, cy, cw, ch]) => clipped.with_clip_rect(Rect::from_min_max(to(cx, cy), to(cx + cw, cy + ch)).intersect(paper)),
+                Some([cx, cy, cw, ch]) => clipped.with_clip_rect(
+                    Rect::from_min_max(to(cx, cy), to(cx + cw, cy + ch)).intersect(paper),
+                ),
                 None => clipped.clone(),
             };
             match p.preview.get(it.sheet) {
                 Some(t) => {
-                    pp.image(t.id(), r, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
+                    pp.image(
+                        t.id(),
+                        r,
+                        Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)),
+                        Color32::WHITE,
+                    );
                 }
                 None => {
                     pp.rect_stroke(r, 0, Stroke::new(1.0, Color32::GRAY), StrokeKind::Inside);
                 }
             }
-            pp.rect_stroke(r, 0, Stroke::new(0.5, Color32::from_gray(225)), StrokeKind::Inside);
+            pp.rect_stroke(
+                r,
+                0,
+                Stroke::new(0.5, Color32::from_gray(225)),
+                StrokeKind::Inside,
+            );
         }
         for [x0, y0, x1, y1] in &sheet.lines {
-            clipped.line_segment([to(*x0, *y0), to(*x1, *y1)], Stroke::new(1.0, Color32::GRAY));
+            clipped.line_segment(
+                [to(*x0, *y0), to(*x1, *y1)],
+                Stroke::new(1.0, Color32::GRAY),
+            );
         }
         for [x, y, w, h] in &sheet.frames {
-            clipped.rect_stroke(Rect::from_min_max(to(*x, *y), to(x + w, y + h)), 0, Stroke::new(1.0, Color32::GRAY), StrokeKind::Inside);
+            clipped.rect_stroke(
+                Rect::from_min_max(to(*x, *y), to(x + w, y + h)),
+                0,
+                Stroke::new(1.0, Color32::GRAY),
+                StrokeKind::Inside,
+            );
         }
         for (x, y, size, text) in &sheet.labels {
-            clipped.text(to(*x, *y), egui::Align2::LEFT_BOTTOM, text, egui::FontId::proportional((size * k).max(5.0)), Color32::DARK_GRAY);
+            clipped.text(
+                to(*x, *y),
+                egui::Align2::LEFT_BOTTOM,
+                text,
+                egui::FontId::proportional((size * k).max(5.0)),
+                Color32::DARK_GRAY,
+            );
         }
         let _ = Vec2::ZERO;
     } else {
-        painter.text(rect.center(), egui::Align2::CENTER_CENTER, "No pages to print", egui::FontId::proportional(14.0), ui.visuals().weak_text_color());
+        painter.text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            "No pages to print",
+            egui::FontId::proportional(14.0),
+            ui.visuals().weak_text_color(),
+        );
     }
     ui.horizontal(|ui| {
-        if ui.add_enabled(p.shown > 0, egui::Button::new("◀")).clicked() {
+        if ui
+            .add_enabled(p.shown > 0, egui::Button::new("◀"))
+            .clicked()
+        {
             p.shown -= 1;
         }
-        ui.label(format!("Sheet {} of {}", if n == 0 { 0 } else { p.shown + 1 }, n));
-        if ui.add_enabled(p.shown + 1 < n, egui::Button::new("▶")).clicked() {
+        ui.label(format!(
+            "Sheet {} of {}",
+            if n == 0 { 0 } else { p.shown + 1 },
+            n
+        ));
+        if ui
+            .add_enabled(p.shown + 1 < n, egui::Button::new("▶"))
+            .clicked()
+        {
             p.shown += 1;
         }
         if let Some(s) = sheets.get(p.shown) {
-            ui.weak(format!("{:.0} × {:.0} mm", s.size[0] / 72.0 * 25.4, s.size[1] / 72.0 * 25.4));
+            ui.weak(format!(
+                "{:.0} × {:.0} mm",
+                s.size[0] / 72.0 * 25.4,
+                s.size[1] / 72.0 * 25.4
+            ));
         }
     });
 }
@@ -1171,7 +1570,10 @@ mod tests {
         let b = layout(&s, &sizes, 0, "w");
         // 5 pages → 8 (padded) → 2 sheets × 2 sides; the first side has pages 8 (blank) and 1
         assert_eq!(b.len(), 4);
-        assert_eq!(b[0].items.iter().map(|i| i.sheet).collect::<Vec<_>>(), vec![0]);
+        assert_eq!(
+            b[0].items.iter().map(|i| i.sheet).collect::<Vec<_>>(),
+            vec![0]
+        );
         assert!(b[0].size[0] > b[0].size[1]);
         s.mode = Mode::Poster;
         s.poster_scale = 200.0;

@@ -18,8 +18,16 @@ fn is_unit_group(e: &Expr) -> bool {
     fn ok(e: &Expr) -> bool {
         match &e.kind {
             ExprKind::Var(_) => true,
-            ExprKind::Binary { op: BinOp::Mul | BinOp::Div, lhs, rhs } => ok(lhs) && ok(rhs),
-            ExprKind::Binary { op: BinOp::Pow, lhs, rhs } => ok(lhs) && matches!(rhs.kind, ExprKind::Num(_)),
+            ExprKind::Binary {
+                op: BinOp::Mul | BinOp::Div,
+                lhs,
+                rhs,
+            } => ok(lhs) && ok(rhs),
+            ExprKind::Binary {
+                op: BinOp::Pow,
+                lhs,
+                rhs,
+            } => ok(lhs) && matches!(rhs.kind, ExprKind::Num(_)),
             _ => false,
         }
     }
@@ -54,7 +62,11 @@ struct Parser {
 
 impl Parser {
     fn new(src: &str) -> Result<Self> {
-        Ok(Self { toks: tokenize(src)?, pos: 0, depth: 0 })
+        Ok(Self {
+            toks: tokenize(src)?,
+            pos: 0,
+            depth: 0,
+        })
     }
 
     fn peek(&self) -> &Token {
@@ -95,7 +107,10 @@ impl Parser {
     fn parse_expr(&mut self, min_bp: u8) -> Result<Expr> {
         self.depth += 1;
         if self.depth > MAX_NESTING {
-            return Err(MathError::new("expression is nested too deeply", self.peek().span));
+            return Err(MathError::new(
+                "expression is nested too deeply",
+                self.peek().span,
+            ));
         }
         let mut lhs = self.parse_prefix()?;
         loop {
@@ -106,7 +121,13 @@ impl Parser {
                 }
                 self.bump();
                 let span = lhs.span.to(t.span);
-                lhs = Expr::new(ExprKind::Unary { op: UnOp::Factorial, expr: Box::new(lhs) }, span);
+                lhs = Expr::new(
+                    ExprKind::Unary {
+                        op: UnOp::Factorial,
+                        expr: Box::new(lhs),
+                    },
+                    span,
+                );
                 continue;
             }
             if t.tok == Tok::LBracket {
@@ -117,20 +138,38 @@ impl Parser {
                 let indices = self.parse_list(Tok::RBracket, false)?;
                 let close = self.expect(Tok::RBracket)?;
                 if indices.is_empty() || indices.len() > 2 {
-                    return Err(MathError::new("an index needs one or two numbers: v[i] or A[i, j]", t.span.to(close.span)));
+                    return Err(MathError::new(
+                        "an index needs one or two numbers: v[i] or A[i, j]",
+                        t.span.to(close.span),
+                    ));
                 }
                 let span = lhs.span.to(close.span);
-                lhs = Expr::new(ExprKind::Index { target: Box::new(lhs), indices }, span);
+                lhs = Expr::new(
+                    ExprKind::Index {
+                        target: Box::new(lhs),
+                        indices,
+                    },
+                    span,
+                );
                 continue;
             }
-            let Some((op, lbp, rbp)) = infix_binding(&t.tok) else { break };
+            let Some((op, lbp, rbp)) = infix_binding(&t.tok) else {
+                break;
+            };
             if lbp < min_bp {
                 break;
             }
             self.bump();
             let rhs = self.parse_expr(rbp)?;
             let span = lhs.span.to(rhs.span);
-            lhs = Expr::new(ExprKind::Binary { op, lhs: Box::new(lhs), rhs: Box::new(rhs) }, span);
+            lhs = Expr::new(
+                ExprKind::Binary {
+                    op,
+                    lhs: Box::new(lhs),
+                    rhs: Box::new(rhs),
+                },
+                span,
+            );
         }
         self.depth -= 1;
         Ok(lhs)
@@ -152,12 +191,21 @@ impl Parser {
                 self.bump(); // (
                 let args = self.parse_list(Tok::RParen, true)?;
                 let close = self.expect(Tok::RParen)?;
-                Ok(Expr::new(ExprKind::Call { name, args }, t.span.to(close.span)))
+                Ok(Expr::new(
+                    ExprKind::Call { name, args },
+                    t.span.to(close.span),
+                ))
             }
             Tok::Minus => {
                 let e = self.parse_expr(PREFIX_NEG_BP)?;
                 let span = t.span.to(e.span);
-                Ok(Expr::new(ExprKind::Unary { op: UnOp::Neg, expr: Box::new(e) }, span))
+                Ok(Expr::new(
+                    ExprKind::Unary {
+                        op: UnOp::Neg,
+                        expr: Box::new(e),
+                    },
+                    span,
+                ))
             }
             Tok::Plus => self.parse_expr(PREFIX_NEG_BP),
             Tok::LParen => {
@@ -167,7 +215,10 @@ impl Parser {
                 Ok(e)
             }
             Tok::Eof => Err(MathError::new("expression is incomplete", t.span)),
-            other => Err(MathError::new(format!("unexpected {}", other.describe()), t.span)),
+            other => Err(MathError::new(
+                format!("unexpected {}", other.describe()),
+                t.span,
+            )),
         }
     }
 
@@ -185,20 +236,51 @@ impl Parser {
             {
                 let close = self.bump();
                 let span = value.span.to(close.span);
-                let unit = Expr::new(ExprKind::Unary { op: UnOp::Unit, expr: Box::new(group) }, span);
-                return Ok(Expr::new(ExprKind::Binary { op: BinOp::Mul, lhs: Box::new(value), rhs: Box::new(unit) }, span));
+                let unit = Expr::new(
+                    ExprKind::Unary {
+                        op: UnOp::Unit,
+                        expr: Box::new(group),
+                    },
+                    span,
+                );
+                return Ok(Expr::new(
+                    ExprKind::Binary {
+                        op: BinOp::Mul,
+                        lhs: Box::new(value),
+                        rhs: Box::new(unit),
+                    },
+                    span,
+                ));
             }
             self.pos = start;
             return Ok(value);
         }
         let is_name = matches!(self.peek().tok, Tok::Ident(_));
-        if !is_name || self.toks.get(self.pos + 1).is_some_and(|n| n.tok == Tok::LParen) {
+        if !is_name
+            || self
+                .toks
+                .get(self.pos + 1)
+                .is_some_and(|n| n.tok == Tok::LParen)
+        {
             return Ok(value);
         }
         let unit = self.parse_expr(IMPLICIT_UNIT_BP)?;
         let span = value.span.to(unit.span);
-        let unit = Expr::new(ExprKind::Unary { op: UnOp::Unit, expr: Box::new(unit.clone()) }, unit.span);
-        Ok(Expr::new(ExprKind::Binary { op: BinOp::Mul, lhs: Box::new(value), rhs: Box::new(unit) }, span))
+        let unit = Expr::new(
+            ExprKind::Unary {
+                op: UnOp::Unit,
+                expr: Box::new(unit.clone()),
+            },
+            unit.span,
+        );
+        Ok(Expr::new(
+            ExprKind::Binary {
+                op: BinOp::Mul,
+                lhs: Box::new(value),
+                rhs: Box::new(unit),
+            },
+            span,
+        ))
     }
 
     /// Comma-separated expressions up to (not including) `close`.
@@ -213,11 +295,20 @@ impl Parser {
             if allow_assign && self.peek().tok == Tok::Assign {
                 self.bump();
                 if !matches!(e.kind, ExprKind::Var(_) | ExprKind::Index { .. }) {
-                    return Err(MathError::new("left side of ':=' must be a name or an element like v[i]", e.span));
+                    return Err(MathError::new(
+                        "left side of ':=' must be a name or an element like v[i]",
+                        e.span,
+                    ));
                 }
                 let value = self.parse_expr(0)?;
                 let span = e.span.to(value.span);
-                e = Expr::new(ExprKind::Assign { target: Box::new(e), value: Box::new(value) }, span);
+                e = Expr::new(
+                    ExprKind::Assign {
+                        target: Box::new(e),
+                        value: Box::new(value),
+                    },
+                    span,
+                );
             }
             items.push(e);
             match &self.peek().tok {
@@ -228,7 +319,11 @@ impl Parser {
                 _ => {
                     let p = self.peek();
                     return Err(MathError::new(
-                        format!("expected ',' or '{}' but found {}", close.symbol(), p.tok.describe()),
+                        format!(
+                            "expected ',' or '{}' but found {}",
+                            close.symbol(),
+                            p.tok.describe()
+                        ),
                         p.span,
                     ));
                 }
@@ -240,7 +335,10 @@ impl Parser {
     fn parse_matrix(&mut self, open: crate::error::Span) -> Result<Expr> {
         let mut rows: Vec<Vec<Expr>> = vec![Vec::new()];
         if self.peek().tok == Tok::RBracket {
-            return Err(MathError::new("a matrix needs at least one element", open.to(self.peek().span)));
+            return Err(MathError::new(
+                "a matrix needs at least one element",
+                open.to(self.peek().span),
+            ));
         }
         loop {
             rows.last_mut().expect("one row").push(self.parse_expr(0)?);
@@ -252,17 +350,31 @@ impl Parser {
                     let cols = rows[0].len();
                     if let Some((r, row)) = rows.iter().enumerate().find(|(_, r)| r.len() != cols) {
                         return Err(MathError::new(
-                            format!("row {} has {} elements but row 1 has {cols}", r + 1, row.len()),
+                            format!(
+                                "row {} has {} elements but row 1 has {cols}",
+                                r + 1,
+                                row.len()
+                            ),
                             open.to(t.span),
                         ));
                     }
                     let n_rows = rows.len();
                     let items: Vec<Expr> = rows.into_iter().flatten().collect();
-                    return Ok(Expr::new(ExprKind::Matrix { rows: n_rows, cols, items }, open.to(t.span)));
+                    return Ok(Expr::new(
+                        ExprKind::Matrix {
+                            rows: n_rows,
+                            cols,
+                            items,
+                        },
+                        open.to(t.span),
+                    ));
                 }
                 other => {
                     return Err(MathError::new(
-                        format!("expected ',', ';' or ']' in matrix but found {}", other.describe()),
+                        format!(
+                            "expected ',', ';' or ']' in matrix but found {}",
+                            other.describe()
+                        ),
                         t.span,
                     ));
                 }
@@ -271,7 +383,11 @@ impl Parser {
     }
 
     fn expect_end(&self, after_expr: bool) -> Result<()> {
-        if self.peek().tok == Tok::Eof { Ok(()) } else { Err(self.unexpected(after_expr)) }
+        if self.peek().tok == Tok::Eof {
+            Ok(())
+        } else {
+            Err(self.unexpected(after_expr))
+        }
     }
 }
 
@@ -305,8 +421,18 @@ pub fn parse_statement(src: &str) -> Result<Option<Stmt>> {
                 // `v[2] := 5`: set one element
                 ExprKind::Index { .. } => {
                     let span = lhs.span.to(rhs.span);
-                    let expr = Expr::new(ExprKind::Assign { target: Box::new(lhs), value: Box::new(rhs) }, span);
-                    Ok(Some(Stmt::Eval { expr, explicit: false, unit: None }))
+                    let expr = Expr::new(
+                        ExprKind::Assign {
+                            target: Box::new(lhs),
+                            value: Box::new(rhs),
+                        },
+                        span,
+                    );
+                    Ok(Some(Stmt::Eval {
+                        expr,
+                        explicit: false,
+                        unit: None,
+                    }))
                 }
                 ExprKind::Call { name, args } => {
                     let mut params: Vec<String> = Vec::new();
@@ -314,7 +440,10 @@ pub fn parse_statement(src: &str) -> Result<Option<Stmt>> {
                         match a.kind {
                             ExprKind::Var(pn) if !params.contains(&pn) => params.push(pn),
                             ExprKind::Var(pn) => {
-                                return Err(MathError::new(format!("parameter '{pn}' is repeated"), a.span));
+                                return Err(MathError::new(
+                                    format!("parameter '{pn}' is repeated"),
+                                    a.span,
+                                ));
                             }
                             _ => {
                                 return Err(MathError::new(
@@ -324,7 +453,11 @@ pub fn parse_statement(src: &str) -> Result<Option<Stmt>> {
                             }
                         }
                     }
-                    Ok(Some(Stmt::FnDef { name, params, body: rhs }))
+                    Ok(Some(Stmt::FnDef {
+                        name,
+                        params,
+                        body: rhs,
+                    }))
                 }
                 _ => Err(MathError::new(
                     "left side of ':=' must be a name (x) or a function (f(x))",
@@ -338,7 +471,11 @@ pub fn parse_statement(src: &str) -> Result<Option<Stmt>> {
                 p.bump();
             }
             if p.peek().tok == Tok::Eof {
-                return Ok(Some(Stmt::Eval { expr: lhs, explicit: true, unit: None }));
+                return Ok(Some(Stmt::Eval {
+                    expr: lhs,
+                    explicit: true,
+                    unit: None,
+                }));
             }
             // `M = kN*m`: show the result in this unit.
             let first = p.peek().clone();
@@ -346,18 +483,29 @@ pub fn parse_statement(src: &str) -> Result<Option<Stmt>> {
             p.expect_end(true)?;
             if !unit.has_names() {
                 return Err(MathError::new(
-                    format!("unexpected {} after '=' (use ':=' to define a value)", first.tok.describe()),
+                    format!(
+                        "unexpected {} after '=' (use ':=' to define a value)",
+                        first.tok.describe()
+                    ),
                     first.span,
                 ));
             }
-            Ok(Some(Stmt::Eval { expr: lhs, explicit: true, unit: Some(unit) }))
+            Ok(Some(Stmt::Eval {
+                expr: lhs,
+                explicit: true,
+                unit: Some(unit),
+            }))
         }
         Tok::Arrow => {
             p.bump();
             p.expect_end(true)?;
             Ok(Some(Stmt::Symbolic { expr: lhs }))
         }
-        Tok::Eof => Ok(Some(Stmt::Eval { expr: lhs, explicit: false, unit: None })),
+        Tok::Eof => Ok(Some(Stmt::Eval {
+            expr: lhs,
+            explicit: false,
+            unit: None,
+        })),
         _ => Err(p.unexpected(true)),
     }
 }
@@ -412,12 +560,33 @@ mod tests {
 
     #[test]
     fn statements() {
-        assert!(matches!(parse_statement("x := 5"), Ok(Some(Stmt::Assign { .. }))));
-        assert!(matches!(parse_statement("f(x,y) := x+y"), Ok(Some(Stmt::FnDef { .. }))));
-        assert!(matches!(parse_statement("x ="), Ok(Some(Stmt::Eval { explicit: true, .. }))));
-        assert!(matches!(parse_statement("x = ?"), Ok(Some(Stmt::Eval { explicit: true, .. }))));
-        assert!(matches!(parse_statement("M = kN*m"), Ok(Some(Stmt::Eval { unit: Some(_), .. }))));
-        assert!(matches!(parse_statement("x"), Ok(Some(Stmt::Eval { explicit: false, .. }))));
+        assert!(matches!(
+            parse_statement("x := 5"),
+            Ok(Some(Stmt::Assign { .. }))
+        ));
+        assert!(matches!(
+            parse_statement("f(x,y) := x+y"),
+            Ok(Some(Stmt::FnDef { .. }))
+        ));
+        assert!(matches!(
+            parse_statement("x ="),
+            Ok(Some(Stmt::Eval { explicit: true, .. }))
+        ));
+        assert!(matches!(
+            parse_statement("x = ?"),
+            Ok(Some(Stmt::Eval { explicit: true, .. }))
+        ));
+        assert!(matches!(
+            parse_statement("M = kN*m"),
+            Ok(Some(Stmt::Eval { unit: Some(_), .. }))
+        ));
+        assert!(matches!(
+            parse_statement("x"),
+            Ok(Some(Stmt::Eval {
+                explicit: false,
+                ..
+            }))
+        ));
         assert!(matches!(parse_statement("   "), Ok(None)));
     }
 

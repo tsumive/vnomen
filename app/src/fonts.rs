@@ -39,7 +39,10 @@ impl FontLibrary {
         let state = lib.state.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let mut collection = fontique::Collection::new(fontique::CollectionOptions { shared: false, system_fonts: true });
+            let mut collection = fontique::Collection::new(fontique::CollectionOptions {
+                shared: false,
+                system_fonts: true,
+            });
             let mut names: Vec<String> = collection
                 .family_names()
                 // "@Font" entries are the vertical-text variants of CJK fonts on Windows
@@ -50,7 +53,11 @@ impl FontLibrary {
             names.dedup();
             let cache = fontique::SourceCache::new(fontique::SourceCacheOptions::default());
             if let Ok(mut s) = state.lock() {
-                *s = Some(Installed { collection, cache, names: Arc::new(names) });
+                *s = Some(Installed {
+                    collection,
+                    cache,
+                    names: Arc::new(names),
+                });
             }
             ctx.request_repaint();
         });
@@ -80,9 +87,19 @@ impl FontLibrary {
         let s = guard.as_mut()?;
         let info = s.collection.family_by_name(family)?;
         let font = if bold || italic {
-            let style = if italic { fontique::FontStyle::Italic } else { fontique::FontStyle::Normal };
-            let weight = if bold { fontique::FontWeight::BOLD } else { fontique::FontWeight::NORMAL };
-            info.match_font(fontique::FontWidth::NORMAL, style, weight, false).or(info.default_font())?.clone()
+            let style = if italic {
+                fontique::FontStyle::Italic
+            } else {
+                fontique::FontStyle::Normal
+            };
+            let weight = if bold {
+                fontique::FontWeight::BOLD
+            } else {
+                fontique::FontWeight::NORMAL
+            };
+            info.match_font(fontique::FontWidth::NORMAL, style, weight, false)
+                .or(info.default_font())?
+                .clone()
         } else {
             info.default_font()?.clone()
         };
@@ -117,12 +134,20 @@ static JAKARTA: [&[u8]; 4] = [
 /// A face of a font built into the app (the default text font), so text looks
 /// the same on every computer whether or not the font is installed there.
 pub fn bundled_text_face(family: &str, bold: bool, italic: bool) -> Option<FontData> {
-    (family == TEXT_DEFAULT).then(|| FontData::from_static(JAKARTA[usize::from(bold) + 2 * usize::from(italic)]))
+    (family == TEXT_DEFAULT)
+        .then(|| FontData::from_static(JAKARTA[usize::from(bold) + 2 * usize::from(italic)]))
 }
 
 /// The egui family of a text face: `family`, bold and/or italic.
 pub fn text_family(family: &str, bold: bool, italic: bool) -> FontFamily {
-    FontFamily::Name(format!("text:{family}|{}{}", if bold { "b" } else { "" }, if italic { "i" } else { "" }).into())
+    FontFamily::Name(
+        format!(
+            "text:{family}|{}{}",
+            if bold { "b" } else { "" },
+            if italic { "i" } else { "" }
+        )
+        .into(),
+    )
 }
 
 /// Set up the fonts with `chosen` as the math font (`None`: Libertinus Math).
@@ -140,7 +165,9 @@ pub fn install(ctx: &egui::Context, chosen: Option<FontData>) -> bool {
 
 /// Add a text face (once); usable from the next frame, see [`text_face_ready`].
 pub fn add_text_face(ctx: &egui::Context, family: &FontFamily, data: FontData) {
-    let FontFamily::Name(key) = family else { return };
+    let FontFamily::Name(key) = family else {
+        return;
+    };
     if let Ok(mut g) = INSTALLED.lock() {
         if g.1.iter().any(|(k, _)| k == key.as_ref()) {
             return;
@@ -157,7 +184,11 @@ fn apply(ctx: &egui::Context) {
     let primary = g.0.clone().unwrap_or_else(|| builtin.clone());
     defs.font_data.insert(BUILTIN.into(), Arc::new(builtin));
     defs.font_data.insert(USER_FONT.into(), Arc::new(primary));
-    let ui_fonts = defs.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    let ui_fonts = defs
+        .families
+        .get(&FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
     let mut family = vec![USER_FONT.to_string(), BUILTIN.to_string()];
     family.extend(ui_fonts.clone());
     defs.families.insert(math_family(), family);
@@ -165,7 +196,8 @@ fn apply(ctx: &egui::Context) {
         defs.font_data.insert(key.clone(), Arc::new(data.clone()));
         let mut chain = vec![key.clone()];
         chain.extend(ui_fonts.clone());
-        defs.families.insert(FontFamily::Name(key.as_str().into()), chain);
+        defs.families
+            .insert(FontFamily::Name(key.as_str().into()), chain);
     }
     ctx.set_fonts(defs);
 }

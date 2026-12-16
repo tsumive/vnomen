@@ -20,7 +20,8 @@ const OLD_APP: &str = "RustMath";
 
 /// A worksheet file (by its extension), as opposed to a plain-text script.
 pub fn is_sheet_file(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION) || e.eq_ignore_ascii_case(OLD_EXTENSION))
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION) || e.eq_ignore_ascii_case(OLD_EXTENSION))
 }
 
 #[derive(Serialize)]
@@ -41,13 +42,18 @@ struct Header {
 
 /// The worksheet as `.vnomen` JSON (pretty-printed, so files diff well in git).
 pub fn to_json(ws: &Worksheet) -> String {
-    let out = FileOut { app: "vNomen", file_version: FILE_VERSION, sheet: ws };
+    let out = FileOut {
+        app: "vNomen",
+        file_version: FILE_VERSION,
+        sheet: ws,
+    };
     serde_json::to_string_pretty(&out).expect("a worksheet always serializes")
 }
 
 /// Read `.vnomen` JSON.
 pub fn from_json(text: &str) -> Result<Worksheet, String> {
-    let header: Header = serde_json::from_str(text).map_err(|e| format!("not a vNomen file: {e}"))?;
+    let header: Header =
+        serde_json::from_str(text).map_err(|e| format!("not a vNomen file: {e}"))?;
     if let Some(app) = &header.app
         && app != "vNomen"
         && app != OLD_APP
@@ -57,18 +63,25 @@ pub fn from_json(text: &str) -> Result<Worksheet, String> {
     if let Some(v) = header.file_version
         && v > FILE_VERSION
     {
-        return Err(format!("this file needs a newer vNomen (file version {v}, this one reads {FILE_VERSION})"));
+        return Err(format!(
+            "this file needs a newer vNomen (file version {v}, this one reads {FILE_VERSION})"
+        ));
     }
     serde_json::from_str(text).map_err(|e| format!("the file is damaged: {e}"))
 }
 
 /// A worksheet from file text: `.vnomen` JSON, or a plain-text script.
 pub fn parse(text: &str) -> Result<Worksheet, String> {
-    if text.trim_start().starts_with('{') { from_json(text) } else { Ok(Worksheet::from_script(text)) }
+    if text.trim_start().starts_with('{') {
+        from_json(text)
+    } else {
+        Ok(Worksheet::from_script(text))
+    }
 }
 
 pub fn load(path: &Path) -> Result<Worksheet, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     parse(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
@@ -113,8 +126,16 @@ mod tests {
 
     #[test]
     fn rejects_other_files() {
-        assert!(from_json("{\"app\": \"Other\"}").unwrap_err().contains("Other"));
-        assert!(from_json("{\"app\": \"vNomen\", \"file_version\": 99, \"regions\": []}").unwrap_err().contains("newer"));
+        assert!(
+            from_json("{\"app\": \"Other\"}")
+                .unwrap_err()
+                .contains("Other")
+        );
+        assert!(
+            from_json("{\"app\": \"vNomen\", \"file_version\": 99, \"regions\": []}")
+                .unwrap_err()
+                .contains("newer")
+        );
         assert!(from_json("[1, 2]").is_err());
         // a plain script is a worksheet too; a minimal JSON file needs only regions
         assert_eq!(parse("x := 1\nx =").unwrap().regions.len(), 2);
@@ -134,8 +155,13 @@ mod tests {
 
     #[test]
     fn opens_files_from_before_the_rename() {
-        let ws = from_json("{\"app\": \"RustMath\", \"file_version\": 1, \"regions\": []}").unwrap();
+        let ws =
+            from_json("{\"app\": \"RustMath\", \"file_version\": 1, \"regions\": []}").unwrap();
         assert!(ws.regions.is_empty());
-        assert!(is_sheet_file(Path::new("old.rmath")) && is_sheet_file(Path::new("new.vnomen")) && !is_sheet_file(Path::new("s.txt")));
+        assert!(
+            is_sheet_file(Path::new("old.rmath"))
+                && is_sheet_file(Path::new("new.vnomen"))
+                && !is_sheet_file(Path::new("s.txt"))
+        );
     }
 }

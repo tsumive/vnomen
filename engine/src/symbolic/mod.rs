@@ -41,9 +41,11 @@ pub fn evaluate_sym(env: &Env, expr: &Expr) -> Result<Sym> {
 /// Multiply out products of complex constants: `(2 + 3i)·(1 − i) → 5 + i`.
 fn complex_arithmetic(s: &Sym) -> Sym {
     ops::map_sym(s, &|n| {
-        (matches!(n, Sym::Mul(_) | Sym::Pow(..)) && ops::free_vars(n).is_empty() && !ops::free_of(n, "i"))
-            .then(|| ops::expand(n))
-            .filter(|e| e != n)
+        (matches!(n, Sym::Mul(_) | Sym::Pow(..))
+            && ops::free_vars(n).is_empty()
+            && !ops::free_of(n, "i"))
+        .then(|| ops::expand(n))
+        .filter(|e| e != n)
     })
 }
 
@@ -59,12 +61,18 @@ fn err(msg: impl Into<String>, span: Span) -> MathError {
 
 fn scalar_sym(s: &Scalar) -> Sym {
     let num = |v: f64| Sym::Num(Number::from_f64(v));
-    let value = if s.im == 0.0 { num(s.re) } else { add(vec![num(s.re), mul(vec![num(s.im), Sym::var("i")])]) };
+    let value = if s.im == 0.0 {
+        num(s.re)
+    } else {
+        add(vec![num(s.re), mul(vec![num(s.im), Sym::var("i")])])
+    };
     if s.dim == crate::units::DIMENSIONLESS {
         return value;
     }
     // the unit by its usual name (N*m, Pa), else in base units
-    let named = crate::parser::parse_expression(&crate::units::dim_text(&s.dim)).ok().and_then(|e| units_as_symbols(&e).ok());
+    let named = crate::parser::parse_expression(&crate::units::dim_text(&s.dim))
+        .ok()
+        .and_then(|e| units_as_symbols(&e).ok());
     let unit = named.unwrap_or_else(|| {
         mul(BASE_UNITS
             .iter()
@@ -79,24 +87,39 @@ fn scalar_sym(s: &Scalar) -> Sym {
 fn var_of(e: &Expr, what: &str) -> Result<String> {
     match &e.kind {
         ExprKind::Var(n) => Ok(n.clone()),
-        _ => Err(err(format!("{what} must be a variable name, like x"), e.span)),
+        _ => Err(err(
+            format!("{what} must be a variable name, like x"),
+            e.span,
+        )),
     }
 }
 
 impl Converter<'_> {
     fn convert(&self, e: &Expr, locals: &Locals, depth: usize) -> Result<Sym> {
         if depth > MAX_DEPTH {
-            return Err(err("functions call each other too deeply to simplify", e.span));
+            return Err(err(
+                "functions call each other too deeply to simplify",
+                e.span,
+            ));
         }
         let c = |x: &Expr| self.convert(x, locals, depth);
         Ok(match &e.kind {
             ExprKind::Num(v) => Sym::Num(Number::from_f64(*v)),
             ExprKind::Imag(v) => mul(vec![Sym::Num(Number::from_f64(*v)), Sym::var("i")]),
             ExprKind::Var(name) => self.name(name, locals, e.span)?,
-            ExprKind::Unary { op: UnOp::Neg, expr } => neg(c(expr)?),
+            ExprKind::Unary {
+                op: UnOp::Neg,
+                expr,
+            } => neg(c(expr)?),
             // `5 m`: unit names stay as symbols
-            ExprKind::Unary { op: UnOp::Unit, expr } => units_as_symbols(expr)?,
-            ExprKind::Unary { op: UnOp::Factorial, expr } => {
+            ExprKind::Unary {
+                op: UnOp::Unit,
+                expr,
+            } => units_as_symbols(expr)?,
+            ExprKind::Unary {
+                op: UnOp::Factorial,
+                expr,
+            } => {
                 let x = c(expr)?;
                 match x.num().and_then(Number::as_integer) {
                     Some(n) if (0..=30).contains(&n) => Sym::int((1..=n).product()),
@@ -113,12 +136,20 @@ impl Converter<'_> {
                     BinOp::Div => div(a, b),
                     BinOp::Pow => pow(a, b),
                     BinOp::Eq => func("eq", vec![a, b]),
-                    _ => return Err(err(format!("'{}' cannot be simplified symbolically", op.symbol().trim()), e.span)),
+                    _ => {
+                        return Err(err(
+                            format!("'{}' cannot be simplified symbolically", op.symbol().trim()),
+                            e.span,
+                        ));
+                    }
                 }
             }
             ExprKind::Call { name, args } => self.call(name, args, locals, depth, e.span)?,
             ExprKind::Matrix { .. } | ExprKind::Index { .. } => {
-                return Err(err("matrices are not supported by '→' yet — use '='", e.span));
+                return Err(err(
+                    "matrices are not supported by '→' yet — use '='",
+                    e.span,
+                ));
             }
             ExprKind::Assign { .. } => return Err(err("':=' cannot be used with '→'", e.span)),
         })
@@ -135,7 +166,10 @@ impl Converter<'_> {
         }
         match self.env.var(name) {
             Some(Value::Scalar(s)) => Ok(scalar_sym(s)),
-            Some(Value::Matrix(_)) => Err(err(format!("'{name}' is a matrix; '→' works with numbers and symbols"), span)),
+            Some(Value::Matrix(_)) => Err(err(
+                format!("'{name}' is a matrix; '→' works with numbers and symbols"),
+                span,
+            )),
             None => Ok(Sym::var(name)),
         }
     }
@@ -147,9 +181,20 @@ impl Converter<'_> {
         self.convert(e, &inner, depth)
     }
 
-    fn call(&self, name: &str, args: &[Expr], locals: &Locals, depth: usize, span: Span) -> Result<Sym> {
+    fn call(
+        &self,
+        name: &str,
+        args: &[Expr],
+        locals: &Locals,
+        depth: usize,
+        span: Span,
+    ) -> Result<Sym> {
         let arity = |n: usize, sig: &str| -> Result<()> {
-            if args.len() == n { Ok(()) } else { Err(err(format!("use {sig}"), span)) }
+            if args.len() == n {
+                Ok(())
+            } else {
+                Err(err(format!("use {sig}"), span))
+            }
         };
         let c = |x: &Expr| self.convert(x, locals, depth);
         let fail = |m: String| err(m, span);
@@ -190,7 +235,10 @@ impl Converter<'_> {
                     return Ok(big_f);
                 }
                 let (a, b) = (c(&args[2])?, c(&args[3])?);
-                return Ok(sub(ops::substitute(&big_f, &x, &b), ops::substitute(&big_f, &x, &a)));
+                return Ok(sub(
+                    ops::substitute(&big_f, &x, &b),
+                    ops::substitute(&big_f, &x, &a),
+                ));
             }
             "solve" if args.len() == 2 => {
                 let x = var_of(&args[1], "the variable")?;
@@ -218,7 +266,11 @@ impl Converter<'_> {
         }
         if let Some(f) = self.env.function(name) {
             if f.params.len() != args.len() {
-                return Err(fail(format!("{name} takes {} argument(s), not {}", f.params.len(), args.len())));
+                return Err(fail(format!(
+                    "{name} takes {} argument(s), not {}",
+                    f.params.len(),
+                    args.len()
+                )));
             }
             let mut inner = Locals::new();
             for (p, a) in f.params.iter().zip(args) {
@@ -236,11 +288,26 @@ fn units_as_symbols(e: &Expr) -> Result<Sym> {
     Ok(match &e.kind {
         ExprKind::Num(v) => Sym::Num(Number::from_f64(*v)),
         ExprKind::Var(n) => Sym::var(n),
-        ExprKind::Unary { op: UnOp::Neg, expr } => neg(units_as_symbols(expr)?),
+        ExprKind::Unary {
+            op: UnOp::Neg,
+            expr,
+        } => neg(units_as_symbols(expr)?),
         ExprKind::Unary { expr, .. } => units_as_symbols(expr)?,
-        ExprKind::Binary { op: BinOp::Mul, lhs, rhs } => mul(vec![units_as_symbols(lhs)?, units_as_symbols(rhs)?]),
-        ExprKind::Binary { op: BinOp::Div, lhs, rhs } => div(units_as_symbols(lhs)?, units_as_symbols(rhs)?),
-        ExprKind::Binary { op: BinOp::Pow, lhs, rhs } => pow(units_as_symbols(lhs)?, units_as_symbols(rhs)?),
+        ExprKind::Binary {
+            op: BinOp::Mul,
+            lhs,
+            rhs,
+        } => mul(vec![units_as_symbols(lhs)?, units_as_symbols(rhs)?]),
+        ExprKind::Binary {
+            op: BinOp::Div,
+            lhs,
+            rhs,
+        } => div(units_as_symbols(lhs)?, units_as_symbols(rhs)?),
+        ExprKind::Binary {
+            op: BinOp::Pow,
+            lhs,
+            rhs,
+        } => pow(units_as_symbols(lhs)?, units_as_symbols(rhs)?),
         _ => return Err(err("this unit cannot be simplified symbolically", e.span)),
     })
 }
@@ -253,22 +320,50 @@ fn ex(kind: ExprKind, span: Span) -> Expr {
 
 fn bin(op: BinOp, a: Expr, b: Expr) -> Expr {
     let span = a.span;
-    ex(ExprKind::Binary { op, lhs: Box::new(a), rhs: Box::new(b) }, span)
+    ex(
+        ExprKind::Binary {
+            op,
+            lhs: Box::new(a),
+            rhs: Box::new(b),
+        },
+        span,
+    )
 }
 
 fn num_expr(n: Number, span: Span) -> Expr {
     match n {
-        Number::Rat(p, 1) if p < 0 => ex(ExprKind::Unary { op: UnOp::Neg, expr: Box::new(num_expr(Number::int(-p), span)) }, span),
+        Number::Rat(p, 1) if p < 0 => ex(
+            ExprKind::Unary {
+                op: UnOp::Neg,
+                expr: Box::new(num_expr(Number::int(-p), span)),
+            },
+            span,
+        ),
         Number::Rat(p, 1) => ex(ExprKind::Num(p as f64), span),
-        Number::Rat(p, q) if p < 0 => {
-            ex(ExprKind::Unary { op: UnOp::Neg, expr: Box::new(num_expr(Number::rat(-p, q), span)) }, span)
-        }
-        Number::Rat(p, q) => bin(BinOp::Div, ex(ExprKind::Num(p as f64), span), ex(ExprKind::Num(q as f64), span)),
-        Number::Float(f) if f < 0.0 => {
-            ex(ExprKind::Unary { op: UnOp::Neg, expr: Box::new(num_expr(Number::Float(-f), span)) }, span)
-        }
+        Number::Rat(p, q) if p < 0 => ex(
+            ExprKind::Unary {
+                op: UnOp::Neg,
+                expr: Box::new(num_expr(Number::rat(-p, q), span)),
+            },
+            span,
+        ),
+        Number::Rat(p, q) => bin(
+            BinOp::Div,
+            ex(ExprKind::Num(p as f64), span),
+            ex(ExprKind::Num(q as f64), span),
+        ),
+        Number::Float(f) if f < 0.0 => ex(
+            ExprKind::Unary {
+                op: UnOp::Neg,
+                expr: Box::new(num_expr(Number::Float(-f), span)),
+            },
+            span,
+        ),
         // 12 significant digits hide rounding noise from numeric steps
-        Number::Float(f) => ex(ExprKind::Num(format!("{f:.11e}").parse().unwrap_or(f)), span),
+        Number::Float(f) => ex(
+            ExprKind::Num(format!("{f:.11e}").parse().unwrap_or(f)),
+            span,
+        ),
     }
 }
 
@@ -289,7 +384,9 @@ fn degree(s: &Sym) -> f64 {
 fn power_of(t: &Sym, v: &str) -> f64 {
     match t {
         Sym::Var(x) if x == v => 1.0,
-        Sym::Pow(b, e) if matches!(&**b, Sym::Var(x) if x == v) => e.num().map_or(0.0, Number::to_f64),
+        Sym::Pow(b, e) if matches!(&**b, Sym::Var(x) if x == v) => {
+            e.num().map_or(0.0, Number::to_f64)
+        }
         Sym::Mul(fs) => fs.iter().map(|f| power_of(f, v)).sum(),
         _ => 0.0,
     }
@@ -299,7 +396,10 @@ fn power_of(t: &Sym, v: &str) -> f64 {
 fn negative(s: &Sym) -> bool {
     match s {
         Sym::Num(n) => n.is_negative(),
-        Sym::Mul(fs) => fs.first().and_then(Sym::num).is_some_and(Number::is_negative),
+        Sym::Mul(fs) => fs
+            .first()
+            .and_then(Sym::num)
+            .is_some_and(Number::is_negative),
         _ => false,
     }
 }
@@ -319,12 +419,20 @@ pub fn to_expr(s: &Sym, span: Span) -> Expr {
             ts.sort_by(|a, b| {
                 degree(b)
                     .total_cmp(&degree(a))
-                    .then_with(|| powers(b).partial_cmp(&powers(a)).unwrap_or(std::cmp::Ordering::Equal))
+                    .then_with(|| {
+                        powers(b)
+                            .partial_cmp(&powers(a))
+                            .unwrap_or(std::cmp::Ordering::Equal)
+                    })
                     .then_with(|| negative(a).cmp(&negative(b)))
             });
             let mut out = to_expr(ts[0], span);
             for t in &ts[1..] {
-                out = if negative(t) { bin(BinOp::Sub, out, to_expr(&neg((*t).clone()), span)) } else { bin(BinOp::Add, out, to_expr(t, span)) };
+                out = if negative(t) {
+                    bin(BinOp::Sub, out, to_expr(&neg((*t).clone()), span))
+                } else {
+                    bin(BinOp::Add, out, to_expr(t, span))
+                };
             }
             out
         }
@@ -381,18 +489,37 @@ pub fn to_expr(s: &Sym, span: Span) -> Expr {
                 out = bin(BinOp::Div, out, product(den));
             }
             if minus {
-                out = ex(ExprKind::Unary { op: UnOp::Neg, expr: Box::new(out) }, span);
+                out = ex(
+                    ExprKind::Unary {
+                        op: UnOp::Neg,
+                        expr: Box::new(out),
+                    },
+                    span,
+                );
             }
             out
         }
         Sym::Pow(b, e) => {
-            let call = |name: &str, args: Vec<Expr>| ex(ExprKind::Call { name: name.into(), args }, span);
+            let call = |name: &str, args: Vec<Expr>| {
+                ex(
+                    ExprKind::Call {
+                        name: name.into(),
+                        args,
+                    },
+                    span,
+                )
+            };
             match e.num() {
-                Some(n) if n.is_negative() => {
-                    bin(BinOp::Div, ex(ExprKind::Num(1.0), span), to_expr(&pow((**b).clone(), neg((**e).clone())), span))
-                }
+                Some(n) if n.is_negative() => bin(
+                    BinOp::Div,
+                    ex(ExprKind::Num(1.0), span),
+                    to_expr(&pow((**b).clone(), neg((**e).clone())), span),
+                ),
                 Some(Number::Rat(1, 2)) => call("sqrt", vec![to_expr(b, span)]),
-                Some(Number::Rat(1, q)) => call("root", vec![to_expr(b, span), ex(ExprKind::Num(q as f64), span)]),
+                Some(Number::Rat(1, q)) => call(
+                    "root",
+                    vec![to_expr(b, span), ex(ExprKind::Num(q as f64), span)],
+                ),
                 _ if **b == Sym::var("e") => call("exp", vec![to_expr(e, span)]),
                 _ => bin(BinOp::Pow, to_expr(b, span), to_expr(e, span)),
             }
@@ -400,18 +527,29 @@ pub fn to_expr(s: &Sym, span: Span) -> Expr {
         Sym::Func(name, args) if name == "eq" && args.len() == 2 => {
             bin(BinOp::Eq, to_expr(&args[0], span), to_expr(&args[1], span))
         }
-        Sym::Func(name, args) if name == "list" => {
-            ex(ExprKind::Matrix { rows: args.len(), cols: 1, items: args.iter().map(|a| to_expr(a, span)).collect() }, span)
-        }
-        Sym::Func(name, args) => ex(ExprKind::Call { name: name.clone(), args: args.iter().map(|a| to_expr(a, span)).collect() }, span),
+        Sym::Func(name, args) if name == "list" => ex(
+            ExprKind::Matrix {
+                rows: args.len(),
+                cols: 1,
+                items: args.iter().map(|a| to_expr(a, span)).collect(),
+            },
+            span,
+        ),
+        Sym::Func(name, args) => ex(
+            ExprKind::Call {
+                name: name.clone(),
+                args: args.iter().map(|a| to_expr(a, span)).collect(),
+            },
+            span,
+        ),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::ast::Stmt;
     use crate::eval::Env;
     use crate::parser::parse_statement;
-    use crate::ast::Stmt;
 
     /// Run `defs` (separated by ';' at top level is not allowed in matrices, so use '\n'),
     /// then simplify `src` and print the result.
@@ -421,7 +559,9 @@ mod tests {
             let st = parse_statement(line).unwrap().unwrap();
             env.exec(&st).unwrap();
         }
-        let Some(Stmt::Eval { expr, .. }) = parse_statement(src).unwrap() else { panic!("not an expression") };
+        let Some(Stmt::Eval { expr, .. }) = parse_statement(src).unwrap() else {
+            panic!("not an expression")
+        };
         match super::evaluate(&env, &expr) {
             Ok(e) => e.to_string(),
             Err(e) => format!("error: {}", e.message),
@@ -446,7 +586,10 @@ mod tests {
     fn algebra() {
         assert_eq!(sym("", "expand((x + 1)^2)"), "x^2 + 2*x + 1");
         assert_eq!(sym("", "expand((a - b)*(a + b))"), "a^2 - b^2");
-        assert_eq!(sym("", "expand((a + b)^3)"), "a^3 + 3*a^2*b + 3*a*b^2 + b^3");
+        assert_eq!(
+            sym("", "expand((a + b)^3)"),
+            "a^3 + 3*a^2*b + 3*a*b^2 + b^3"
+        );
         assert_eq!(sym("", "factor(x^2 - 5*x + 6)"), "(x - 3)*(x - 2)");
         assert_eq!(sym("", "factor(2*a*x + 4*a)"), "2*a*(x + 2)");
         assert_eq!(sym("", "substitute(x^2 + y, x, 3)"), "y + 9");

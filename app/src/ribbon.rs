@@ -4,8 +4,8 @@
 
 use crate::icons;
 use eframe::egui::{
-    self, Align2, Color32, FontId, ImageSource, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, pos2,
-    vec2,
+    self, Align2, Color32, FontId, ImageSource, Pos2, Rect, RichText, Sense, Stroke, StrokeKind,
+    Ui, Vec2, pos2, vec2,
 };
 
 const RIBBON_HEIGHT: f32 = 66.0;
@@ -26,8 +26,17 @@ pub enum Tab {
 }
 
 impl Tab {
-    pub const ALL: [Tab; 9] =
-        [Tab::Home, Tab::Insert, Tab::Math, Tab::Units, Tab::Matrix, Tab::Solve, Tab::Plot, Tab::View, Tab::Help];
+    pub const ALL: [Tab; 9] = [
+        Tab::Home,
+        Tab::Insert,
+        Tab::Math,
+        Tab::Units,
+        Tab::Matrix,
+        Tab::Solve,
+        Tab::Plot,
+        Tab::View,
+        Tab::Help,
+    ];
 
     fn label(self) -> &'static str {
         match self {
@@ -95,7 +104,10 @@ pub enum Action {
     AddText,
     /// Insert `text` at the cursor of the selected math region, then move the
     /// cursor `cursor_back` characters left (e.g. into the parentheses of `sqrt()`).
-    Insert { text: String, cursor_back: usize },
+    Insert {
+        text: String,
+        cursor_back: usize,
+    },
     /// Insert a unit name; `*` is added when it follows a name or bracket.
     InsertUnit(String),
     /// The Variables & units window.
@@ -103,9 +115,15 @@ pub enum Action {
     /// Help → About.
     About,
     /// Insert an empty matrix at the cursor (Ctrl+M: 2×2).
-    InsertMatrix { rows: usize, cols: usize },
+    InsertMatrix {
+        rows: usize,
+        cols: usize,
+    },
     /// Add or delete the row (or column) at the cursor in the matrix being edited.
-    MatrixEdit { row: bool, add: bool },
+    MatrixEdit {
+        row: bool,
+        add: bool,
+    },
     /// Insert a 2-D plot under the selected region.
     InsertPlot,
     /// Zoom the selected plot about its centre (< 1 zooms in).
@@ -115,7 +133,9 @@ pub enum Action {
     /// x from -10 to 10, y fitted.
     PlotReset,
     /// Show/hide the grid (`grid`) or the legend.
-    PlotToggle { grid: bool },
+    PlotToggle {
+        grid: bool,
+    },
     /// Draw trace `k` of the selected plot (`None`: every trace) in this style.
     PlotStyle(Option<usize>, engine::TraceStyle),
     /// Page (canvas) zoom: ±10 %, 100 %, or a value from the slider.
@@ -132,7 +152,10 @@ pub enum Action {
 }
 
 fn insert(text: &str, cursor_back: usize) -> Action {
-    Action::Insert { text: text.to_string(), cursor_back }
+    Action::Insert {
+        text: text.to_string(),
+        cursor_back,
+    }
 }
 
 /// Read-only app state the ribbon needs to enable/disable buttons.
@@ -173,7 +196,10 @@ pub struct Ribbon {
 
 impl Default for Ribbon {
     fn default() -> Self {
-        Self { tab: Tab::Home, collapsed: false }
+        Self {
+            tab: Tab::Home,
+            collapsed: false,
+        }
     }
 }
 
@@ -205,8 +231,15 @@ impl Ribbon {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let tip = if self.collapsed { "Show the ribbon" } else { "Collapse the ribbon" };
-                if chevron_button(ui, self.collapsed).on_hover_text(tip).clicked() {
+                let tip = if self.collapsed {
+                    "Show the ribbon"
+                } else {
+                    "Collapse the ribbon"
+                };
+                if chevron_button(ui, self.collapsed)
+                    .on_hover_text(tip)
+                    .clicked()
+                {
                     self.collapsed = !self.collapsed;
                 }
             });
@@ -219,8 +252,15 @@ impl Ribbon {
         // ── Groups of the active tab ────────────────────────────────
         ui.add_space(2.0);
         // the same height on every tab: the page below never jumps when switching
-        let (body, _) = ui.allocate_exact_size(vec2(ui.available_width(), RIBBON_HEIGHT + 18.0), Sense::hover());
-        let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::left_to_right(egui::Align::Min)));
+        let (body, _) = ui.allocate_exact_size(
+            vec2(ui.available_width(), RIBBON_HEIGHT + 18.0),
+            Sense::hover(),
+        );
+        let mut inner = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(body)
+                .layout(egui::Layout::left_to_right(egui::Align::Min)),
+        );
         inner.set_clip_rect(body.intersect(ui.clip_rect()));
         {
             let ui = &mut inner;
@@ -249,13 +289,31 @@ fn home_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         if big_button(ui, icons::NEW, "New", true, "Start an empty worksheet") {
             a = Some(Action::New);
         }
-        if big_button(ui, icons::OPEN, "Open", true, "Open a .vnomen worksheet or a text script (Ctrl+O)") {
+        if big_button(
+            ui,
+            icons::OPEN,
+            "Open",
+            true,
+            "Open a .vnomen worksheet or a text script (Ctrl+O)",
+        ) {
             a = Some(Action::Open);
         }
-        if big_button(ui, icons::SAVE, "Save", true, "Save the worksheet (Ctrl+S; Save As: Ctrl+Shift+S)") {
+        if big_button(
+            ui,
+            icons::SAVE,
+            "Save",
+            true,
+            "Save the worksheet (Ctrl+S; Save As: Ctrl+Shift+S)",
+        ) {
             a = Some(Action::Save);
         }
-        if big_button(ui, icons::PDF, "Save as PDF", true, "Lay the pages out on paper and save them as a PDF, to print from any PDF viewer (Ctrl+P)") {
+        if big_button(
+            ui,
+            icons::PDF,
+            "Save as PDF",
+            true,
+            "Lay the pages out on paper and save them as a PDF, to print from any PDF viewer (Ctrl+P)",
+        ) {
             a = Some(Action::Print);
         }
     });
@@ -267,26 +325,54 @@ fn home_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             if small_button(ui, icons::REDO, "Redo", c.can_redo, "Redo (Ctrl+Y)") {
                 a = Some(Action::Redo);
             }
-            if small_button(ui, icons::DELETE, "Delete", c.has_selection, "Delete the selected region") {
+            if small_button(
+                ui,
+                icons::DELETE,
+                "Delete",
+                c.has_selection,
+                "Delete the selected region",
+            ) {
                 a = Some(Action::Delete);
             }
-            if small_button(ui, icons::COPY, "Copy results", true, "Copy all results as text") {
+            if small_button(
+                ui,
+                icons::COPY,
+                "Copy results",
+                true,
+                "Copy all results as text",
+            ) {
                 a = Some(Action::CopyResults);
             }
         });
         ui.vertical(|ui| {
-            if small_button(ui, icons::FIND, "Find", true, "Find text in the worksheet (Ctrl+F)") {
+            if small_button(
+                ui,
+                icons::FIND,
+                "Find",
+                true,
+                "Find text in the worksheet (Ctrl+F)",
+            ) {
                 a = Some(Action::Find);
             }
         });
     });
     group(ui, "Calculate", |ui| {
-        if big_button(ui, icons::RECALC, "Recalculate", true, "Recalculate the whole worksheet (F9)") {
+        if big_button(
+            ui,
+            icons::RECALC,
+            "Recalculate",
+            true,
+            "Recalculate the whole worksheet (F9)",
+        ) {
             a = Some(Action::Recalculate);
         }
         ui.vertical(|ui| {
             let mut auto = c.auto_calc;
-            if ui.checkbox(&mut auto, "Automatic").on_hover_text("Recalculate after every edit").changed() {
+            if ui
+                .checkbox(&mut auto, "Automatic")
+                .on_hover_text("Recalculate after every edit")
+                .changed()
+            {
                 a = Some(Action::ToggleAutoCalc);
             }
         });
@@ -300,23 +386,52 @@ fn home_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
 }
 
 /// A small square toggle: a glyph (B, I, U, x², x₂) or an icon.
-fn format_toggle(ui: &mut Ui, label: Option<RichText>, icon: Option<ImageSource<'static>>, on: bool, enabled: bool, tip: &str) -> bool {
-    let sense = if enabled { Sense::click() } else { Sense::hover() };
+fn format_toggle(
+    ui: &mut Ui,
+    label: Option<RichText>,
+    icon: Option<ImageSource<'static>>,
+    on: bool,
+    enabled: bool,
+    tip: &str,
+) -> bool {
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
     let (rect, resp) = ui.allocate_exact_size(vec2(SMALL_H + 3.0, SMALL_H), sense);
     let resp = resp.on_hover_text(tip);
     if ui.is_rect_visible(rect) {
         if on {
-            ui.painter().rect(rect.shrink(0.5), 3, crate::palette::accent().gamma_multiply(0.18), Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.7)), StrokeKind::Inside);
+            ui.painter().rect(
+                rect.shrink(0.5),
+                3,
+                crate::palette::accent().gamma_multiply(0.18),
+                Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.7)),
+                StrokeKind::Inside,
+            );
         } else if enabled {
             paint_hover(ui, rect, &resp);
         }
         let color = button_colors(ui, enabled);
         if let Some(icon) = icon {
-            icons::paint(ui, icon, Rect::from_center_size(rect.center(), Vec2::splat(16.0)), color, enabled);
+            icons::paint(
+                ui,
+                icon,
+                Rect::from_center_size(rect.center(), Vec2::splat(16.0)),
+                color,
+                enabled,
+            );
         }
         if let Some(text) = label {
-            let galley = egui::WidgetText::from(text.color(color)).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body);
-            ui.painter().galley(rect.center() - galley.size() / 2.0, galley, color);
+            let galley = egui::WidgetText::from(text.color(color)).into_galley(
+                ui,
+                Some(egui::TextWrapMode::Extend),
+                f32::INFINITY,
+                egui::TextStyle::Body,
+            );
+            ui.painter()
+                .galley(rect.center() - galley.size() / 2.0, galley, color);
         }
     }
     enabled && resp.clicked()
@@ -334,7 +449,11 @@ fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCo
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.add_enabled_ui(enabled, |ui| {
             ui.horizontal(|ui| {
-                let font = st.style.font.clone().unwrap_or_else(|| crate::fonts::TEXT_DEFAULT.to_string());
+                let font = st
+                    .style
+                    .font
+                    .clone()
+                    .unwrap_or_else(|| crate::fonts::TEXT_DEFAULT.to_string());
                 let filter_id = egui::Id::unique("vnomen-text-font-filter");
                 let r = egui::ComboBox::from_id_salt("vnomen-text-font")
                     .selected_text(&font)
@@ -342,7 +461,9 @@ fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCo
                     .height(360.0)
                     .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
                     .show_ui(ui, |ui| {
-                        if let Some(name) = font_list(ui, filter_id, &font, None, &c.recent_fonts, &c.font_names) {
+                        if let Some(name) =
+                            font_list(ui, filter_id, &font, None, &c.recent_fonts, &c.font_names)
+                        {
                             cmd = Some(T::Font(Some(name)));
                         }
                     });
@@ -368,19 +489,54 @@ fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCo
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 1.0;
                 let s = &st.style;
-                if format_toggle(ui, Some(RichText::new("B").strong().size(14.0)), None, s.bold, enabled, "Bold (Ctrl+B)") {
+                if format_toggle(
+                    ui,
+                    Some(RichText::new("B").strong().size(14.0)),
+                    None,
+                    s.bold,
+                    enabled,
+                    "Bold (Ctrl+B)",
+                ) {
                     cmd = Some(T::Bold);
                 }
-                if format_toggle(ui, Some(RichText::new("I").italics().size(14.0)), None, s.italic, enabled, "Italic (Ctrl+I)") {
+                if format_toggle(
+                    ui,
+                    Some(RichText::new("I").italics().size(14.0)),
+                    None,
+                    s.italic,
+                    enabled,
+                    "Italic (Ctrl+I)",
+                ) {
                     cmd = Some(T::Italic);
                 }
-                if format_toggle(ui, Some(RichText::new("U").underline().size(14.0)), None, s.underline, enabled, "Underline (Ctrl+U)") {
+                if format_toggle(
+                    ui,
+                    Some(RichText::new("U").underline().size(14.0)),
+                    None,
+                    s.underline,
+                    enabled,
+                    "Underline (Ctrl+U)",
+                ) {
                     cmd = Some(T::Underline);
                 }
-                if format_toggle(ui, Some(RichText::new("x²").size(14.0)), None, s.script == Script::Super, enabled, "Superscript (Ctrl+Shift++)") {
+                if format_toggle(
+                    ui,
+                    Some(RichText::new("x²").size(14.0)),
+                    None,
+                    s.script == Script::Super,
+                    enabled,
+                    "Superscript (Ctrl+Shift++)",
+                ) {
                     cmd = Some(T::Super);
                 }
-                if format_toggle(ui, Some(RichText::new("x₂").size(14.0)), None, s.script == Script::Sub, enabled, "Subscript (Ctrl+Shift+-)") {
+                if format_toggle(
+                    ui,
+                    Some(RichText::new("x₂").size(14.0)),
+                    None,
+                    s.script == Script::Sub,
+                    enabled,
+                    "Subscript (Ctrl+Shift+-)",
+                ) {
                     cmd = Some(T::Sub);
                 }
                 ui.add_space(8.0);
@@ -389,7 +545,11 @@ fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCo
                     (icons::ALIGN_LEFT, TextAlign::Left, "Align left (Ctrl+L)"),
                     (icons::ALIGN_CENTER, TextAlign::Center, "Center (Ctrl+E)"),
                     (icons::ALIGN_RIGHT, TextAlign::Right, "Align right (Ctrl+R)"),
-                    (icons::ALIGN_JUSTIFY, TextAlign::Justify, "Justify (Ctrl+J) — needs a text width: drag the right edge of the region"),
+                    (
+                        icons::ALIGN_JUSTIFY,
+                        TextAlign::Justify,
+                        "Justify (Ctrl+J) — needs a text width: drag the right edge of the region",
+                    ),
                 ] {
                     if format_toggle(ui, None, Some(icon), al == a, enabled, tip) {
                         cmd = Some(T::Align(a));
@@ -397,14 +557,23 @@ fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCo
                 }
                 ui.add_space(4.0);
                 let (r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                icons::paint(ui, icons::LINE_SPACING, r, button_colors(ui, enabled), enabled);
+                icons::paint(
+                    ui,
+                    icons::LINE_SPACING,
+                    r,
+                    button_colors(ui, enabled),
+                    enabled,
+                );
                 let sp = st.paragraph.spacing;
                 egui::ComboBox::from_id_salt("vnomen-line-spacing")
                     .selected_text(format!("{sp}"))
                     .width(44.0)
                     .show_ui(ui, |ui| {
                         for s in SPACINGS {
-                            if ui.selectable_label((sp - s).abs() < 1e-4, format!("{s}")).clicked() {
+                            if ui
+                                .selectable_label((sp - s).abs() < 1e-4, format!("{s}"))
+                                .clicked()
+                            {
                                 cmd = Some(T::Spacing(s));
                             }
                         }
@@ -458,7 +627,11 @@ fn font_list(
 ) -> Option<String> {
     let mut pick = None;
     let mut filter: String = ui.data_mut(|d| d.get_temp(filter_id).unwrap_or_default());
-    let search = ui.add(egui::TextEdit::singleline(&mut filter).hint_text("Search fonts").desired_width(170.0));
+    let search = ui.add(
+        egui::TextEdit::singleline(&mut filter)
+            .hint_text("Search fonts")
+            .desired_width(170.0),
+    );
     if !search.has_focus() && filter.is_empty() {
         search.request_focus();
     }
@@ -476,7 +649,10 @@ fn font_list(
     if !used.is_empty() {
         ui.weak("Used in this worksheet");
         for name in used {
-            if ui.selectable_label(current == name.as_str(), name).clicked() {
+            if ui
+                .selectable_label(current == name.as_str(), name)
+                .clicked()
+            {
                 pick = Some(name.clone());
             }
         }
@@ -489,7 +665,10 @@ fn font_list(
         }
         Some(names) => {
             for name in names.iter().filter(|n| matches(n)) {
-                if ui.selectable_label(current == name.as_str(), name).clicked() {
+                if ui
+                    .selectable_label(current == name.as_str(), name)
+                    .clicked()
+                {
                     pick = Some(name.clone());
                 }
             }
@@ -504,25 +683,55 @@ fn font_list(
 fn insert_tab(ui: &mut Ui) -> Option<Action> {
     let mut a = None;
     group(ui, "Regions", |ui| {
-        if big_button(ui, icons::MATH, "Math", true, "Insert a math region (Enter)") {
+        if big_button(
+            ui,
+            icons::MATH,
+            "Math",
+            true,
+            "Insert a math region (Enter)",
+        ) {
             a = Some(Action::AddMath);
         }
         if big_button(ui, icons::TEXT, "Text", true, "Insert a text region (\")") {
             a = Some(Action::AddText);
         }
-        if big_button(ui, icons::PLOT, "Plot", true, "Insert a 2-D plot (of the selected function, if any)") {
+        if big_button(
+            ui,
+            icons::PLOT,
+            "Plot",
+            true,
+            "Insert a 2-D plot (of the selected function, if any)",
+        ) {
             a = Some(Action::InsertPlot);
         }
-        if big_button(ui, icons::MATRIX, "Matrix", true, "Insert a 2×2 matrix (Ctrl+M); more sizes on the Matrix tab") {
+        if big_button(
+            ui,
+            icons::MATRIX,
+            "Matrix",
+            true,
+            "Insert a 2×2 matrix (Ctrl+M); more sizes on the Matrix tab",
+        ) {
             a = Some(Action::InsertMatrix { rows: 2, cols: 2 });
         }
     });
     group(ui, "Illustrations", |ui| {
-        if big_button(ui, icons::PICTURE, "Picture", true, "Insert a PNG, JPEG or SVG picture from a file (or drop files on the page)") {
+        if big_button(
+            ui,
+            icons::PICTURE,
+            "Picture",
+            true,
+            "Insert a PNG, JPEG or SVG picture from a file (or drop files on the page)",
+        ) {
             a = Some(Action::InsertPictureFile);
         }
         ui.vertical(|ui| {
-            if small_button(ui, icons::COPY, "Paste picture", true, "Paste a copied picture or picture files (Ctrl+V pastes copied bitmaps)") {
+            if small_button(
+                ui,
+                icons::COPY,
+                "Paste picture",
+                true,
+                "Paste a copied picture or picture files (Ctrl+V pastes copied bitmaps)",
+            ) {
                 a = Some(Action::PastePicture);
             }
         });
@@ -549,26 +758,94 @@ fn units_tab(ui: &mut Ui) -> Option<Action> {
             });
         });
     };
-    unit_grid(ui, "Length & area", &[&["mm", "cm", "m"], &["km", "in", "ft"], &["m^2", "mm^2", "ha"]], 40.0);
-    unit_grid(ui, "Mass & time", &[&["g", "kg", "t"], &["s", "min", "h"], &["lb", "day", "Hz"]], 36.0);
-    unit_grid(ui, "Force & moment", &[&["N", "kN", "MN"], &["kN*m", "N*m", "kgf"], &["kN/m", "lbf", "kip"]], 44.0);
-    unit_grid(ui, "Pressure & stress", &[&["Pa", "kPa", "MPa"], &["GPa", "bar", "atm"], &["N/mm^2", "psi", "ksi"]], 52.0);
-    unit_grid(ui, "US loads", &[&["plf", "klf", "psf"], &["ksf", "pcf", "kip*ft"], &["lb", "ton", "mph"]], 44.0);
-    unit_grid(ui, "Energy & other", &[&["J", "kJ", "kWh"], &["W", "kW", "hp"], &["deg", "rad", "K"]], 40.0);
+    unit_grid(
+        ui,
+        "Length & area",
+        &[
+            &["mm", "cm", "m"],
+            &["km", "in", "ft"],
+            &["m^2", "mm^2", "ha"],
+        ],
+        40.0,
+    );
+    unit_grid(
+        ui,
+        "Mass & time",
+        &[&["g", "kg", "t"], &["s", "min", "h"], &["lb", "day", "Hz"]],
+        36.0,
+    );
+    unit_grid(
+        ui,
+        "Force & moment",
+        &[
+            &["N", "kN", "MN"],
+            &["kN*m", "N*m", "kgf"],
+            &["kN/m", "lbf", "kip"],
+        ],
+        44.0,
+    );
+    unit_grid(
+        ui,
+        "Pressure & stress",
+        &[
+            &["Pa", "kPa", "MPa"],
+            &["GPa", "bar", "atm"],
+            &["N/mm^2", "psi", "ksi"],
+        ],
+        52.0,
+    );
+    unit_grid(
+        ui,
+        "US loads",
+        &[
+            &["plf", "klf", "psf"],
+            &["ksf", "pcf", "kip*ft"],
+            &["lb", "ton", "mph"],
+        ],
+        44.0,
+    );
+    unit_grid(
+        ui,
+        "Energy & other",
+        &[
+            &["J", "kJ", "kWh"],
+            &["W", "kW", "hp"],
+            &["deg", "rad", "K"],
+        ],
+        40.0,
+    );
     group(ui, "Names", |ui| {
-        if big_button(ui, icons::NAMES, "Variables\n& units", true, "The variables defined so far, and every unit vNomen knows (F3)") {
+        if big_button(
+            ui,
+            icons::NAMES,
+            "Variables\n& units",
+            true,
+            "The variables defined so far, and every unit vNomen knows (F3)",
+        ) {
             a = Some(Action::NamesWindow);
         }
     });
     group(ui, "Convert", |ui| {
-        if big_button(ui, icons::UNITS_TABLE, "Conversion
-table", true, "Metric ↔ US customary table and a quick converter") {
+        if big_button(
+            ui,
+            icons::UNITS_TABLE,
+            "Conversion
+table",
+            true,
+            "Metric ↔ US customary table and a quick converter",
+        ) {
             a = Some(Action::ConversionTable);
         }
     });
     group(ui, "Display", |ui| {
         ui.vertical(|ui| {
-            if small_button(ui, icons::MATH, "Show in unit", true, "Type '= kN*m' to show a result in that unit") {
+            if small_button(
+                ui,
+                icons::MATH,
+                "Show in unit",
+                true,
+                "Type '= kN*m' to show a result in that unit",
+            ) {
                 a = Some(insert(" =", 0));
             }
             ui.add_space(2.0);
@@ -583,7 +860,10 @@ table", true, "Metric ↔ US customary table and a quick converter") {
                         }
                     }
                     ui.separator();
-                    ui.label(RichText::new("Prefixes k, M, G, m, µ, n work on SI units: kN, MPa, mm").weak());
+                    ui.label(
+                        RichText::new("Prefixes k, M, G, m, µ, n work on SI units: kN, MPa, mm")
+                            .weak(),
+                    );
                 });
             });
         });
@@ -595,21 +875,40 @@ table", true, "Metric ↔ US customary table and a quick converter") {
 fn matrix_size_picker(ui: &mut Ui) -> Option<(usize, usize)> {
     const N: usize = 6;
     let cell = 18.0;
-    let (rect, resp) = ui.allocate_exact_size(vec2(N as f32 * cell, N as f32 * cell + 20.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(
+        vec2(N as f32 * cell, N as f32 * cell + 20.0),
+        Sense::click(),
+    );
     let hover = resp.hover_pos().map(|p| {
         let r = (((p.y - rect.min.y) / cell) as usize).min(N - 1);
         let c = (((p.x - rect.min.x) / cell) as usize).min(N - 1);
         (r + 1, c + 1)
     });
     let painter = ui.painter();
-    let stroke = ui.visuals().widgets.inactive.fg_stroke.color.gamma_multiply(0.6);
+    let stroke = ui
+        .visuals()
+        .widgets
+        .inactive
+        .fg_stroke
+        .color
+        .gamma_multiply(0.6);
     for r in 0..N {
         for c in 0..N {
             let min = rect.min + vec2(c as f32 * cell, r as f32 * cell);
             let box_rect = egui::Rect::from_min_size(min, vec2(cell, cell)).shrink(2.0);
             let lit = hover.is_some_and(|(hr, hc)| r < hr && c < hc);
-            let fill = if lit { crate::palette::accent().gamma_multiply(0.45) } else { Color32::TRANSPARENT };
-            painter.rect(box_rect, 1, fill, Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
+            let fill = if lit {
+                crate::palette::accent().gamma_multiply(0.45)
+            } else {
+                Color32::TRANSPARENT
+            };
+            painter.rect(
+                box_rect,
+                1,
+                fill,
+                Stroke::new(1.0, stroke),
+                egui::StrokeKind::Inside,
+            );
         }
     }
     let label = hover.map_or("Choose a size".to_string(), |(r, c)| format!("{r} × {c}"));
@@ -645,7 +944,13 @@ fn template_grid(ui: &mut Ui, rows: &[&[(&str, &str, usize)]], width: f32) -> Op
 fn matrix_tab(ui: &mut Ui) -> Option<Action> {
     let mut a = None;
     group(ui, "Insert", |ui| {
-        if big_button(ui, icons::MATRIX, "2 × 2", true, "Insert a 2×2 matrix (Ctrl+M)") {
+        if big_button(
+            ui,
+            icons::MATRIX,
+            "2 × 2",
+            true,
+            "Insert a 2×2 matrix (Ctrl+M)",
+        ) {
             a = Some(Action::InsertMatrix { rows: 2, cols: 2 });
         }
         ui.vertical(|ui| {
@@ -665,7 +970,9 @@ fn matrix_tab(ui: &mut Ui) -> Option<Action> {
     group(ui, "Rows & columns", |ui| {
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 1.0;
-            for (row, label_add, label_del) in [(true, "+ Row", "− Row"), (false, "+ Column", "− Column")] {
+            for (row, label_add, label_del) in
+                [(true, "+ Row", "− Row"), (false, "+ Column", "− Column")]
+            {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 1.0;
                     if text_button(ui, label_add, 70.0) {
@@ -676,14 +983,33 @@ fn matrix_tab(ui: &mut Ui) -> Option<Action> {
                     }
                 });
             }
-            ui.label(RichText::new("Typing: , next column  ; next row").weak().size(11.0));
+            ui.label(
+                RichText::new("Typing: , next column  ; next row")
+                    .weak()
+                    .size(11.0),
+            );
         });
     });
     group(ui, "Matrix functions", |ui| {
         let rows: &[&[(&str, &str, usize)]] = &[
-            &[("det", "det()", 1), ("inverse", "inverse()", 1), ("Aᵀ", "^T", 0), ("lsolve", "lsolve(,)", 2)],
-            &[("identity", "identity()", 1), ("augment", "augment(,)", 2), ("stack", "stack(,)", 2), ("transpose", "transpose()", 1)],
-            &[("rows", "rows()", 1), ("cols", "cols()", 1), ("norm", "norm()", 1), ("cross", "cross(,)", 2)],
+            &[
+                ("det", "det()", 1),
+                ("inverse", "inverse()", 1),
+                ("Aᵀ", "^T", 0),
+                ("lsolve", "lsolve(,)", 2),
+            ],
+            &[
+                ("identity", "identity()", 1),
+                ("augment", "augment(,)", 2),
+                ("stack", "stack(,)", 2),
+                ("transpose", "transpose()", 1),
+            ],
+            &[
+                ("rows", "rows()", 1),
+                ("cols", "cols()", 1),
+                ("norm", "norm()", 1),
+                ("cross", "cross(,)", 2),
+            ],
         ];
         if let Some(x) = template_grid(ui, rows, 62.0) {
             a = Some(x);
@@ -706,24 +1032,48 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     let mut a = None;
     let on = c.plot_selected;
     group(ui, "Insert", |ui| {
-        if big_button(ui, icons::PLOT, "2-D plot", true, "Insert a plot under the selected region") {
+        if big_button(
+            ui,
+            icons::PLOT,
+            "2-D plot",
+            true,
+            "Insert a plot under the selected region",
+        ) {
             a = Some(Action::InsertPlot);
         }
     });
     group(ui, "View", |ui| {
         ui.vertical(|ui| {
-            if small_button(ui, icons::ZOOM_IN, "Zoom in", on, "Zoom in (or the mouse wheel on a selected plot)") {
+            if small_button(
+                ui,
+                icons::ZOOM_IN,
+                "Zoom in",
+                on,
+                "Zoom in (or the mouse wheel on a selected plot)",
+            ) {
                 a = Some(Action::PlotZoom(0.8));
             }
             if small_button(ui, icons::ZOOM_OUT, "Zoom out", on, "Zoom out") {
                 a = Some(Action::PlotZoom(1.25));
             }
-            if small_button(ui, icons::ZOOM_RESET, "Fit y", on, "Fit the y range to the curves (double-click the plot)") {
+            if small_button(
+                ui,
+                icons::ZOOM_RESET,
+                "Fit y",
+                on,
+                "Fit the y range to the curves (double-click the plot)",
+            ) {
                 a = Some(Action::PlotFit);
             }
         });
         ui.vertical(|ui| {
-            if small_button(ui, icons::RECALC, "Reset view", on, "x from −10 to 10, y fitted") {
+            if small_button(
+                ui,
+                icons::RECALC,
+                "Reset view",
+                on,
+                "x from −10 to 10, y fitted",
+            ) {
                 a = Some(Action::PlotReset);
             }
             if small_button(ui, icons::PLOT, "Grid", on, "Show or hide the grid") {
@@ -740,10 +1090,22 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             if small_button(ui, icons::PLOT, "Lines", on, "Draw every trace as a line") {
                 a = Some(Action::PlotStyle(None, TraceStyle::Line));
             }
-            if small_button(ui, icons::GRID, "Dots (scatter)", on, "Draw every trace as dots, without lines: a scatter plot of point data") {
+            if small_button(
+                ui,
+                icons::GRID,
+                "Dots (scatter)",
+                on,
+                "Draw every trace as dots, without lines: a scatter plot of point data",
+            ) {
                 a = Some(Action::PlotStyle(None, TraceStyle::Dots));
             }
-            if small_button(ui, icons::NATURAL, "Lines and dots", on, "Draw every trace as a line with a dot at each point") {
+            if small_button(
+                ui,
+                icons::NATURAL,
+                "Lines and dots",
+                on,
+                "Draw every trace as a line with a dot at each point",
+            ) {
                 a = Some(Action::PlotStyle(None, TraceStyle::Both));
             }
         });
@@ -769,7 +1131,12 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     group(ui, "Mouse", |ui| {
         ui.vertical(|ui| {
             let weak = ui.visuals().weak_text_color();
-            for line in ["Wheel: zoom (Shift x, Ctrl y)", "Drag inside: pan", "Drag margin: move · corner: resize", "Double-click: fit y"] {
+            for line in [
+                "Wheel: zoom (Shift x, Ctrl y)",
+                "Drag inside: pan",
+                "Drag margin: move · corner: resize",
+                "Double-click: fit y",
+            ] {
                 ui.label(RichText::new(line).small().color(weak));
             }
         });
@@ -783,7 +1150,10 @@ fn solve_tab(ui: &mut Ui) -> Option<Action> {
         let rows: &[&[(&str, &str, usize)]] = &[
             &[("→ symbolic", "→", 0), ("expand", "expand()", 1)],
             &[("factor", "factor()", 1), ("simplify", "simplify()", 1)],
-            &[("∫ f dx", "integral(,x)", 3), ("substitute", "substitute(,x,)", 4)],
+            &[
+                ("∫ f dx", "integral(,x)", 3),
+                ("substitute", "substitute(,x,)", 4),
+            ],
         ];
         if let Some(x) = template_grid(ui, rows, 80.0) {
             a = Some(x);
@@ -801,8 +1171,14 @@ fn solve_tab(ui: &mut Ui) -> Option<Action> {
     });
     group(ui, "Calculus", |ui| {
         let rows: &[&[(&str, &str, usize)]] = &[
-            &[("∫ integral", "integral(,x,0,1)", 7), ("d/dx diff", "diff(,x)", 3)],
-            &[("∑ sum", "sum(,k,1,n)", 7), ("∏ product", "product(,k,1,n)", 7)],
+            &[
+                ("∫ integral", "integral(,x,0,1)", 7),
+                ("d/dx diff", "diff(,x)", 3),
+            ],
+            &[
+                ("∑ sum", "sum(,k,1,n)", 7),
+                ("∏ product", "product(,k,1,n)", 7),
+            ],
             &[("== equation", "==", 0), ("d/dx at a", "diff(,x,0)", 5)],
         ];
         if let Some(x) = template_grid(ui, rows, 84.0) {
@@ -822,7 +1198,11 @@ fn solve_tab(ui: &mut Ui) -> Option<Action> {
     group(ui, "Complex", |ui| {
         let rows: &[&[(&str, &str, usize)]] = &[
             &[("i", "i", 0), ("re", "re()", 1), ("im", "im()", 1)],
-            &[("abs", "abs()", 1), ("arg", "arg()", 1), ("conj", "conj()", 1)],
+            &[
+                ("abs", "abs()", 1),
+                ("arg", "arg()", 1),
+                ("conj", "conj()", 1),
+            ],
         ];
         if let Some(x) = template_grid(ui, rows, 40.0) {
             a = Some(x);
@@ -836,10 +1216,18 @@ fn math_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     group(ui, "Calculations", |ui| {
         let (on, total) = c.fsa;
         let tip = match (on, total) {
-            (_, 0) => "Formula – Substitution – Answer: no calculations on the page yet".to_string(),
-            (0, _) => format!("Show all {total} calculations as Formula – Substitution – Answer (the = signs lined up). Right-click one calculation to switch only that one"),
-            (o, t) if o == t => format!("All {t} calculations show Formula – Substitution – Answer. Click to show them on one line again"),
-            (o, t) => format!("Mixed: {o} of {t} calculations show Formula – Substitution – Answer. Click to switch all of them on"),
+            (_, 0) => {
+                "Formula – Substitution – Answer: no calculations on the page yet".to_string()
+            }
+            (0, _) => format!(
+                "Show all {total} calculations as Formula – Substitution – Answer (the = signs lined up). Right-click one calculation to switch only that one"
+            ),
+            (o, t) if o == t => format!(
+                "All {t} calculations show Formula – Substitution – Answer. Click to show them on one line again"
+            ),
+            (o, t) => format!(
+                "Mixed: {o} of {t} calculations show Formula – Substitution – Answer. Click to switch all of them on"
+            ),
         };
         if tri_button(ui, icons::FSA, "FSA", on, total, &tip) {
             a = Some(Action::ToggleFsaAll);
@@ -859,7 +1247,13 @@ fn math_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             if small_button(ui, icons::FACTORIAL, "Factorial", true, "n!") {
                 a = Some(insert("!", 0));
             }
-            if small_button(ui, icons::FUNCTION, "Define", true, "Definition operator :=") {
+            if small_button(
+                ui,
+                icons::FUNCTION,
+                "Define",
+                true,
+                "Definition operator :=",
+            ) {
                 a = Some(insert(" := ", 0));
             }
             if small_button(ui, icons::MATH, "Evaluate", true, "Show result: =") {
@@ -871,7 +1265,11 @@ fn math_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         if big_button(ui, icons::PI, "Pi", true, "Insert π") {
             a = Some(insert("π", 0));
         }
-        let letters = [["π", "α", "β", "γ", "δ", "ε"], ["θ", "λ", "μ", "ρ", "σ", "τ"], ["φ", "ω", "Δ", "Σ", "Ω", "e"]];
+        let letters = [
+            ["π", "α", "β", "γ", "δ", "ε"],
+            ["θ", "λ", "μ", "ρ", "σ", "τ"],
+            ["φ", "ω", "Δ", "Σ", "Ω", "e"],
+        ];
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 1.0;
             for row in letters {
@@ -887,7 +1285,11 @@ fn math_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         });
     });
     group(ui, "Functions", |ui| {
-        let common = [["sin", "cos", "tan"], ["ln", "log", "exp"], ["abs", "max", "if"]];
+        let common = [
+            ["sin", "cos", "tan"],
+            ["ln", "log", "exp"],
+            ["abs", "max", "if"],
+        ];
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 1.0;
             for row in common {
@@ -904,15 +1306,17 @@ fn math_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         ui.vertical(|ui| {
             ui.add_space(2.0);
             ui.menu_button(RichText::new("All functions ▾"), |ui| {
-                egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                    for b in engine::builtins::BUILTINS {
-                        let r = ui.button(b.signature).on_hover_text(b.description);
-                        if r.clicked() {
-                            a = Some(insert(&format!("{}()", b.name), 1));
-                            ui.close();
+                egui::ScrollArea::vertical()
+                    .max_height(320.0)
+                    .show(ui, |ui| {
+                        for b in engine::builtins::BUILTINS {
+                            let r = ui.button(b.signature).on_hover_text(b.description);
+                            if r.clicked() {
+                                a = Some(insert(&format!("{}()", b.name), 1));
+                                ui.close();
+                            }
                         }
-                    }
-                });
+                    });
             });
         });
     });
@@ -927,13 +1331,31 @@ fn math_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
 fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     let mut a = None;
     group(ui, "Page zoom", |ui| {
-        if big_button(ui, icons::ZOOM_IN, "Zoom in", true, "Zoom the page in 10 % (Ctrl + Plus, Ctrl + wheel)") {
+        if big_button(
+            ui,
+            icons::ZOOM_IN,
+            "Zoom in",
+            true,
+            "Zoom the page in 10 % (Ctrl + Plus, Ctrl + wheel)",
+        ) {
             a = Some(Action::ZoomIn);
         }
-        if big_button(ui, icons::ZOOM_OUT, "Zoom out", true, "Zoom the page out 10 % (Ctrl + Minus)") {
+        if big_button(
+            ui,
+            icons::ZOOM_OUT,
+            "Zoom out",
+            true,
+            "Zoom the page out 10 % (Ctrl + Minus)",
+        ) {
             a = Some(Action::ZoomOut);
         }
-        if big_button(ui, icons::ZOOM_RESET, "100 %", true, "Page at 100 % (Ctrl + 0)") {
+        if big_button(
+            ui,
+            icons::ZOOM_RESET,
+            "100 %",
+            true,
+            "Page at 100 % (Ctrl + 0)",
+        ) {
             a = Some(Action::ZoomReset);
         }
     });
@@ -958,7 +1380,13 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         });
     });
     group(ui, "Show", |ui| {
-        if toggle_button(ui, icons::GRID, "Grid", c.grid, "Show the dot grid on the page") {
+        if toggle_button(
+            ui,
+            icons::GRID,
+            "Grid",
+            c.grid,
+            "Show the dot grid on the page",
+        ) {
             a = Some(Action::ToggleGrid);
         }
         if toggle_button(
@@ -983,10 +1411,22 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         }
     });
     group(ui, "Page", |ui| {
-        if toggle_button(ui, icons::PAGES, "Page view", c.page_view, "Show the worksheet as sheets of paper; regions are kept inside the margins") {
+        if toggle_button(
+            ui,
+            icons::PAGES,
+            "Page view",
+            c.page_view,
+            "Show the worksheet as sheets of paper; regions are kept inside the margins",
+        ) {
             a = Some(Action::TogglePageView);
         }
-        if big_button(ui, icons::PAGE_SETUP, "Page setup", true, "Paper size, orientation and margins") {
+        if big_button(
+            ui,
+            icons::PAGE_SETUP,
+            "Page setup",
+            true,
+            "Paper size, orientation and margins",
+        ) {
             a = Some(Action::PageSetup);
         }
     });
@@ -1001,17 +1441,41 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
 fn help_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     let mut a = None;
     group(ui, "Help", |ui| {
-        if big_button(ui, icons::GUIDE, "User guide", true, "How to use vNomen, with examples, in your browser (F1). Works offline") {
+        if big_button(
+            ui,
+            icons::GUIDE,
+            "User guide",
+            true,
+            "How to use vNomen, with examples, in your browser (F1). Works offline",
+        ) {
             a = Some(Action::OpenGuide(None));
         }
         let label = if c.help_open { "Hide syntax" } else { "Syntax" };
-        if big_button(ui, icons::HELP, label, true, "The syntax and function reference beside the page (Shift+F1). Variables & units: F3") {
+        if big_button(
+            ui,
+            icons::HELP,
+            label,
+            true,
+            "The syntax and function reference beside the page (Shift+F1). Variables & units: F3",
+        ) {
             a = Some(Action::ToggleHelp);
         }
-        if big_button(ui, icons::CLI, "CLI / AI", true, "How scripts and AI assistants use vNomen through vnomen-cli and MCP (user guide)") {
+        if big_button(
+            ui,
+            icons::CLI,
+            "CLI / AI",
+            true,
+            "How scripts and AI assistants use vNomen through vnomen-cli and MCP (user guide)",
+        ) {
             a = Some(Action::OpenGuide(Some("agents")));
         }
-        if big_button(ui, icons::ABOUT, "About", true, "What vNomen is, its licence (MIT) and the open-source work inside it") {
+        if big_button(
+            ui,
+            icons::ABOUT,
+            "About",
+            true,
+            "What vNomen is, its licence (MIT) and the open-source work inside it",
+        ) {
             a = Some(Action::About);
         }
     });
@@ -1045,22 +1509,45 @@ fn group(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
 }
 
 fn button_colors(ui: &Ui, enabled: bool) -> Color32 {
-    if enabled { ui.visuals().text_color() } else { ui.visuals().weak_text_color().gamma_multiply(0.6) }
+    if enabled {
+        ui.visuals().text_color()
+    } else {
+        ui.visuals().weak_text_color().gamma_multiply(0.6)
+    }
 }
 
 fn paint_hover(ui: &Ui, rect: Rect, resp: &egui::Response) {
     if resp.hovered() || resp.has_focus() {
         let v = ui.style().interact(resp);
-        let fill = if resp.is_pointer_button_down_on() { v.bg_fill } else { v.weak_bg_fill };
-        ui.painter().rect(rect, 4, fill, v.bg_stroke, StrokeKind::Inside);
+        let fill = if resp.is_pointer_button_down_on() {
+            v.bg_fill
+        } else {
+            v.weak_bg_fill
+        };
+        ui.painter()
+            .rect(rect, 4, fill, v.bg_stroke, StrokeKind::Inside);
     }
 }
 
 /// Large button: 30 pt icon above a label.
-fn big_button(ui: &mut Ui, icon: ImageSource<'static>, label: &str, enabled: bool, tip: &str) -> bool {
-    let galley = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(12.0), Color32::PLACEHOLDER);
+fn big_button(
+    ui: &mut Ui,
+    icon: ImageSource<'static>,
+    label: &str,
+    enabled: bool,
+    tip: &str,
+) -> bool {
+    let galley = ui.painter().layout_no_wrap(
+        label.to_string(),
+        FontId::proportional(12.0),
+        Color32::PLACEHOLDER,
+    );
     let size = vec2((galley.size().x + 14.0).max(50.0), BIG_H);
-    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
     let (rect, resp) = ui.allocate_exact_size(size, sense);
     let resp = resp.on_hover_text(tip);
     if ui.is_rect_visible(rect) {
@@ -1068,48 +1555,105 @@ fn big_button(ui: &mut Ui, icon: ImageSource<'static>, label: &str, enabled: boo
             paint_hover(ui, rect, &resp);
         }
         let color = button_colors(ui, enabled);
-        let icon_rect = Rect::from_center_size(pos2(rect.center().x, rect.top() + 22.0), Vec2::splat(30.0));
+        let icon_rect =
+            Rect::from_center_size(pos2(rect.center().x, rect.top() + 22.0), Vec2::splat(30.0));
         icons::paint(ui, icon, icon_rect, color, enabled);
-        let text_pos = Pos2::new(rect.center().x - galley.size().x / 2.0, rect.bottom() - galley.size().y - 5.0);
+        let text_pos = Pos2::new(
+            rect.center().x - galley.size().x / 2.0,
+            rect.bottom() - galley.size().y - 5.0,
+        );
         ui.painter().galley(text_pos, galley, color);
     }
     enabled && resp.clicked()
 }
 
 /// A big button that stays highlighted while its setting is on.
-fn toggle_button(ui: &mut Ui, icon: ImageSource<'static>, label: &str, on: bool, tip: &str) -> bool {
+fn toggle_button(
+    ui: &mut Ui,
+    icon: ImageSource<'static>,
+    label: &str,
+    on: bool,
+    tip: &str,
+) -> bool {
     let at = ui.cursor().min;
     let clicked = big_button(ui, icon, label, true, tip);
     if on {
         let rect = Rect::from_min_size(at, vec2(ui.min_rect().max.x - at.x, BIG_H));
-        ui.painter().rect(rect.shrink(1.0), 4, crate::palette::accent().gamma_multiply(0.16), Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.6)), egui::StrokeKind::Inside);
+        ui.painter().rect(
+            rect.shrink(1.0),
+            4,
+            crate::palette::accent().gamma_multiply(0.16),
+            Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.6)),
+            egui::StrokeKind::Inside,
+        );
     }
     clicked
 }
 
 /// A big button with three states: on (all), off (none) or mixed (some),
 /// marked like a half-ticked check box.
-fn tri_button(ui: &mut Ui, icon: ImageSource<'static>, label: &str, on: usize, total: usize, tip: &str) -> bool {
+fn tri_button(
+    ui: &mut Ui,
+    icon: ImageSource<'static>,
+    label: &str,
+    on: usize,
+    total: usize,
+    tip: &str,
+) -> bool {
     let at = ui.cursor().min;
     let clicked = big_button(ui, icon, label, total > 0, tip);
     let rect = Rect::from_min_size(at, vec2(ui.min_rect().max.x - at.x, BIG_H)).shrink(1.0);
     if total > 0 && on == total {
-        ui.painter().rect(rect, 4, crate::palette::accent().gamma_multiply(0.16), Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.6)), egui::StrokeKind::Inside);
+        ui.painter().rect(
+            rect,
+            4,
+            crate::palette::accent().gamma_multiply(0.16),
+            Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.6)),
+            egui::StrokeKind::Inside,
+        );
     } else if on > 0 {
-        ui.painter().rect(rect, 4, crate::palette::accent().gamma_multiply(0.06), Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.45)), egui::StrokeKind::Inside);
+        ui.painter().rect(
+            rect,
+            4,
+            crate::palette::accent().gamma_multiply(0.06),
+            Stroke::new(1.0, crate::palette::accent().gamma_multiply(0.45)),
+            egui::StrokeKind::Inside,
+        );
         // a small "partly" badge in the corner
-        let badge = Rect::from_min_size(pos2(rect.max.x - 13.0, rect.min.y + 3.0), vec2(10.0, 10.0));
-        ui.painter().rect_filled(badge, 2, crate::palette::accent().gamma_multiply(0.85));
-        ui.painter().line_segment([pos2(badge.min.x + 2.5, badge.center().y), pos2(badge.max.x - 2.5, badge.center().y)], Stroke::new(1.5, Color32::WHITE));
+        let badge =
+            Rect::from_min_size(pos2(rect.max.x - 13.0, rect.min.y + 3.0), vec2(10.0, 10.0));
+        ui.painter()
+            .rect_filled(badge, 2, crate::palette::accent().gamma_multiply(0.85));
+        ui.painter().line_segment(
+            [
+                pos2(badge.min.x + 2.5, badge.center().y),
+                pos2(badge.max.x - 2.5, badge.center().y),
+            ],
+            Stroke::new(1.5, Color32::WHITE),
+        );
     }
     clicked
 }
 
 /// Small button: 16 pt icon left of a label, three stack in one column.
-fn small_button(ui: &mut Ui, icon: ImageSource<'static>, label: &str, enabled: bool, tip: &str) -> bool {
-    let galley = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(12.5), Color32::PLACEHOLDER);
+fn small_button(
+    ui: &mut Ui,
+    icon: ImageSource<'static>,
+    label: &str,
+    enabled: bool,
+    tip: &str,
+) -> bool {
+    let galley = ui.painter().layout_no_wrap(
+        label.to_string(),
+        FontId::proportional(12.5),
+        Color32::PLACEHOLDER,
+    );
     let size = vec2(galley.size().x + 30.0, SMALL_H);
-    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
     let (rect, resp) = ui.allocate_exact_size(size, sense);
     let resp = resp.on_hover_text(tip);
     if ui.is_rect_visible(rect) {
@@ -1117,7 +1661,8 @@ fn small_button(ui: &mut Ui, icon: ImageSource<'static>, label: &str, enabled: b
             paint_hover(ui, rect, &resp);
         }
         let color = button_colors(ui, enabled);
-        let icon_rect = Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), Vec2::splat(16.0));
+        let icon_rect =
+            Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), Vec2::splat(16.0));
         icons::paint(ui, icon, icon_rect, color, enabled);
         let text_pos = pos2(rect.left() + 24.0, rect.center().y - galley.size().y / 2.0);
         ui.painter().galley(text_pos, galley, color);
@@ -1155,7 +1700,9 @@ fn chevron_button(ui: &mut Ui, pointing_down: bool) -> egui::Response {
     let c = rect.center();
     let (dy, s) = (if pointing_down { 2.5 } else { -2.5 }, 4.5);
     let stroke = Stroke::new(1.6, ui.visuals().text_color());
-    ui.painter().line_segment([pos2(c.x - s, c.y - dy), pos2(c.x, c.y + dy)], stroke);
-    ui.painter().line_segment([pos2(c.x, c.y + dy), pos2(c.x + s, c.y - dy)], stroke);
+    ui.painter()
+        .line_segment([pos2(c.x - s, c.y - dy), pos2(c.x, c.y + dy)], stroke);
+    ui.painter()
+        .line_segment([pos2(c.x, c.y + dy), pos2(c.x + s, c.y - dy)], stroke);
     resp
 }

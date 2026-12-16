@@ -128,10 +128,29 @@ pub fn write(images: &[PdfImage], pages: &[PdfPage], duplex: Duplex, title: &str
         &mut offsets,
         format!("<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /Duplex {duplex_name} /PrintScaling /None >> >>").as_bytes(),
     );
-    let kids: Vec<String> = (0..pages.len()).map(|p| format!("{} 0 R", page_obj(p))).collect();
-    obj(&mut out, &mut offsets, format!("<< /Type /Pages /Count {} /Kids [{}] >>", pages.len(), kids.join(" ")).as_bytes());
-    obj(&mut out, &mut offsets, b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
-    obj(&mut out, &mut offsets, format!("<< /Title ({}) /Producer (vNomen) >>", escape_text(title)).as_bytes());
+    let kids: Vec<String> = (0..pages.len())
+        .map(|p| format!("{} 0 R", page_obj(p)))
+        .collect();
+    obj(
+        &mut out,
+        &mut offsets,
+        format!(
+            "<< /Type /Pages /Count {} /Kids [{}] >>",
+            pages.len(),
+            kids.join(" ")
+        )
+        .as_bytes(),
+    );
+    obj(
+        &mut out,
+        &mut offsets,
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    );
+    obj(
+        &mut out,
+        &mut offsets,
+        format!("<< /Title ({}) /Producer (vNomen) >>", escape_text(title)).as_bytes(),
+    );
     obj(&mut out, &mut offsets, b"<< /Type /Font /Subtype /Type0 /BaseFont /Helvetica /Encoding /Identity-H /DescendantFonts [6 0 R] /ToUnicode 8 0 R >>");
     obj(
         &mut out,
@@ -147,7 +166,11 @@ pub fn write(images: &[PdfImage], pages: &[PdfPage], duplex: Duplex, title: &str
         b"<< /Type /FontDescriptor /FontName /Helvetica /Flags 32 /FontBBox [-166 -225 1000 931] /ItalicAngle 0 /Ascent 718 /Descent -207 /CapHeight 718 /StemV 88 >>",
     );
     let cmap = to_unicode_cmap();
-    obj(&mut out, &mut offsets, format!("<< /Length {} >>\nstream\n{cmap}\nendstream", cmap.len()).as_bytes());
+    obj(
+        &mut out,
+        &mut offsets,
+        format!("<< /Length {} >>\nstream\n{cmap}\nendstream", cmap.len()).as_bytes(),
+    );
     for img in images {
         let data = miniz_oxide::deflate::compress_to_vec_zlib(&img.data, 6);
         let mut body = format!(
@@ -172,11 +195,26 @@ pub fn write(images: &[PdfImage], pages: &[PdfPage], duplex: Duplex, title: &str
             if let Some([cx, cy, cw, ch]) = pl.clip {
                 let _ = writeln!(c, "{} {} {} {} re W n", n(cx), n(h - cy - ch), n(cw), n(ch));
             }
-            let _ = writeln!(c, "q {} 0 0 {} {} {} cm /Im{} Do Q", n(w), n(hh), n(x), n(h - y - hh), pl.image);
+            let _ = writeln!(
+                c,
+                "q {} 0 0 {} {} {} cm /Im{} Do Q",
+                n(w),
+                n(hh),
+                n(x),
+                n(h - y - hh),
+                pl.image
+            );
             // the sheet's text, invisible (render mode 3), in the sheet's own points
             if let Some(img) = images.get(pl.image).filter(|i| !i.texts.is_empty()) {
                 let [sw, sh] = img.size;
-                let _ = writeln!(c, "{} 0 0 {} {} {} cm\nBT 3 Tr", n(w / sw), n(hh / sh), n(x), n(h - y - hh));
+                let _ = writeln!(
+                    c,
+                    "{} 0 0 {} {} {} cm\nBT 3 Tr",
+                    n(w / sw),
+                    n(hh / sh),
+                    n(x),
+                    n(h - y - hh)
+                );
                 for t in &img.texts {
                     let units: Vec<u16> = t.text.encode_utf16().collect();
                     if units.is_empty() || t.size <= 0.0 {
@@ -186,7 +224,14 @@ pub fn write(images: &[PdfImage], pages: &[PdfPage], duplex: Duplex, title: &str
                     let natural = units.len() as f32 * TEXT_ADVANCE / 1000.0 * t.size;
                     let tz = (t.width / natural * 100.0).clamp(1.0, 10000.0);
                     let hex: String = units.iter().map(|u| format!("{u:04X}")).collect();
-                    let _ = writeln!(c, "/F2 {} Tf {} Tz 1 0 0 1 {} {} Tm <{hex}> Tj", n(t.size), n(tz), n(t.x), n(sh - t.baseline));
+                    let _ = writeln!(
+                        c,
+                        "/F2 {} Tf {} Tz 1 0 0 1 {} {} Tm <{hex}> Tj",
+                        n(t.size),
+                        n(tz),
+                        n(t.x),
+                        n(sh - t.baseline)
+                    );
                 }
                 c.push_str("ET\n");
             }
@@ -206,9 +251,19 @@ pub fn write(images: &[PdfImage], pages: &[PdfPage], duplex: Duplex, title: &str
             c.push_str("Q\n");
         }
         for (x, y, size, text) in &page.labels {
-            let _ = writeln!(c, "BT 0.35 g /F1 {} Tf {} {} Td ({}) Tj ET", n(*size), n(*x), n(h - y), escape_text(text));
+            let _ = writeln!(
+                c,
+                "BT 0.35 g /F1 {} Tf {} {} Td ({}) Tj ET",
+                n(*size),
+                n(*x),
+                n(h - y),
+                escape_text(text)
+            );
         }
-        let xobjects: Vec<String> = used.iter().map(|i| format!("/Im{i} {} 0 R", image_obj(*i))).collect();
+        let xobjects: Vec<String> = used
+            .iter()
+            .map(|i| format!("/Im{i} {} 0 R", image_obj(*i)))
+            .collect();
         obj(
             &mut out,
             &mut offsets,
@@ -222,7 +277,11 @@ pub fn write(images: &[PdfImage], pages: &[PdfPage], duplex: Duplex, title: &str
             .as_bytes(),
         );
         let data = miniz_oxide::deflate::compress_to_vec_zlib(c.as_bytes(), 6);
-        let mut body = format!("<< /Length {} /Filter /FlateDecode >>\nstream\n", data.len()).into_bytes();
+        let mut body = format!(
+            "<< /Length {} /Filter /FlateDecode >>\nstream\n",
+            data.len()
+        )
+        .into_bytes();
         body.extend_from_slice(&data);
         body.extend_from_slice(b"\nendstream");
         obj(&mut out, &mut offsets, &body);
@@ -233,7 +292,11 @@ pub fn write(images: &[PdfImage], pages: &[PdfPage], duplex: Duplex, title: &str
     for o in &offsets {
         let _ = writeln!(tail, "{o:010} 00000 n ");
     }
-    let _ = write!(tail, "trailer\n<< /Size {} /Root 1 0 R /Info 4 0 R >>\nstartxref\n{xref}\n%%EOF\n", total + 1);
+    let _ = write!(
+        tail,
+        "trailer\n<< /Size {} /Root 1 0 R /Info 4 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+        total + 1
+    );
     out.extend_from_slice(tail.as_bytes());
     out
 }
@@ -244,26 +307,65 @@ mod tests {
 
     #[test]
     fn writes_a_valid_looking_pdf() {
-        let text = PdfText { x: 10.0, baseline: 20.0, size: 12.0, width: 40.0, text: "M := 15 kN·m".into() };
-        let img = PdfImage { width: 2, height: 1, gray: false, data: vec![255, 0, 0, 0, 0, 255], size: [100.0, 50.0], texts: vec![text] };
+        let text = PdfText {
+            x: 10.0,
+            baseline: 20.0,
+            size: 12.0,
+            width: 40.0,
+            text: "M := 15 kN·m".into(),
+        };
+        let img = PdfImage {
+            width: 2,
+            height: 1,
+            gray: false,
+            data: vec![255, 0, 0, 0, 0, 255],
+            size: [100.0, 50.0],
+            texts: vec![text],
+        };
         let page = PdfPage {
             width: 595.0,
             height: 842.0,
-            placements: vec![Placement { image: 0, rect: [10.0, 10.0, 100.0, 50.0], clip: None }],
+            placements: vec![Placement {
+                image: 0,
+                rect: [10.0, 10.0, 100.0, 50.0],
+                clip: None,
+            }],
             labels: vec![(20.0, 830.0, 8.0, "Page 1 (of 1)".into())],
             ..Default::default()
         };
         let pdf = write(&[img], &[page], Duplex::ShortEdge, "t");
         let s = String::from_utf8_lossy(&pdf);
         assert!(s.starts_with("%PDF-1.7"));
-        assert!(s.contains("/Count 1") && s.contains("/DuplexFlipShortEdge") && s.ends_with("%%EOF
-"));
+        assert!(
+            s.contains("/Count 1")
+                && s.contains("/DuplexFlipShortEdge")
+                && s.ends_with(
+                    "%%EOF
+"
+                )
+        );
         // the xref offsets (bytes) point at the objects
         let tail = std::str::from_utf8(&pdf[pdf.len() - 40..]).unwrap();
-        let xref_at: usize = tail.rsplit("startxref
-").next().unwrap().lines().next().unwrap().parse().unwrap();
+        let xref_at: usize = tail
+            .rsplit(
+                "startxref
+",
+            )
+            .next()
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
         assert!(pdf[xref_at..].starts_with(b"xref"));
-        let entry = std::str::from_utf8(&pdf[xref_at..xref_at + 60]).unwrap().lines().nth(3).unwrap()[..10].parse::<usize>().unwrap();
+        let entry = std::str::from_utf8(&pdf[xref_at..xref_at + 60])
+            .unwrap()
+            .lines()
+            .nth(3)
+            .unwrap()[..10]
+            .parse::<usize>()
+            .unwrap();
         assert!(pdf[entry..].starts_with(b"1 0 obj"));
     }
 }

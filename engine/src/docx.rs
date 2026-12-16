@@ -28,8 +28,18 @@ const TWIPS: f32 = 15.0;
 const EMU: f32 = 9525.0;
 
 /// The worksheet as a .docx file.
-pub fn to_docx(ws: &Worksheet, results: &[RegionResult], title: &str, svg_to_png: SvgToPng) -> Vec<u8> {
-    let mut doc = Doc { media: Vec::new(), body: String::new(), svg_to_png, content_width: ws.page.content_pt().0 };
+pub fn to_docx(
+    ws: &Worksheet,
+    results: &[RegionResult],
+    title: &str,
+    svg_to_png: SvgToPng,
+) -> Vec<u8> {
+    let mut doc = Doc {
+        media: Vec::new(),
+        body: String::new(),
+        svg_to_png,
+        content_width: ws.page.content_pt().0,
+    };
     let results: HashMap<u64, &RegionResult> = results.iter().map(|r| (r.id, r)).collect();
     let mut shown: Vec<&Region> = ws
         .regions
@@ -73,10 +83,17 @@ pub fn to_docx(ws: &Worksheet, results: &[RegionResult], title: &str, svg_to_png
         ("word/document.xml".into(), document(&doc.body).into_bytes()),
         ("word/styles.xml".into(), styles(ws).into_bytes()),
         ("word/settings.xml".into(), SETTINGS.into()),
-        ("word/_rels/document.xml.rels".into(), doc.rels().into_bytes()),
+        (
+            "word/_rels/document.xml.rels".into(),
+            doc.rels().into_bytes(),
+        ),
     ];
     for (k, bytes) in doc.media.into_iter().enumerate() {
-        let ext = if bytes.starts_with(&[0xFF, 0xD8]) { "jpeg" } else { "png" };
+        let ext = if bytes.starts_with(&[0xFF, 0xD8]) {
+            "jpeg"
+        } else {
+            "png"
+        };
         files.push((format!("word/media/image{}.{ext}", k + 1), bytes));
     }
     zip(&files)
@@ -94,7 +111,10 @@ impl Doc<'_> {
     /// One region as paragraphs, `gap` twips below what is above it.
     fn region(&mut self, r: &Region, result: Option<&RegionResult>, gap: u32, indent: f32) {
         let ppr = |extra: &str| {
-            format!(r#"<w:pPr><w:spacing w:before="{gap}" w:after="0"/><w:ind w:left="{}"/>{extra}</w:pPr>"#, (indent * TWIPS) as u32)
+            format!(
+                r#"<w:pPr><w:spacing w:before="{gap}" w:after="0"/><w:ind w:left="{}"/>{extra}</w:pPr>"#,
+                (indent * TWIPS) as u32
+            )
         };
         let mut out = String::new();
         match &r.kind {
@@ -110,7 +130,12 @@ impl Doc<'_> {
                         );
                     }
                     None => {
-                        let _ = write!(out, r#"<w:p>{}<w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/></w:rPr><w:t xml:space="preserve">{}</w:t></w:r></w:p>"#, ppr(""), esc(source));
+                        let _ = write!(
+                            out,
+                            r#"<w:p>{}<w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/></w:rPr><w:t xml:space="preserve">{}</w:t></w:r></w:p>"#,
+                            ppr(""),
+                            esc(source)
+                        );
                     }
                 }
                 if let Some(e) = &laid.error {
@@ -139,14 +164,21 @@ impl Doc<'_> {
                     );
                     let _ = write!(out, "<w:p>{p}");
                     for (s, style) in para {
-                        let _ = write!(out, "<w:r>{}<w:t xml:space=\"preserve\">{}</w:t></w:r>", run_props(&style), esc(&s));
+                        let _ = write!(
+                            out,
+                            "<w:r>{}<w:t xml:space=\"preserve\">{}</w:t></w:r>",
+                            run_props(&style),
+                            esc(&s)
+                        );
                     }
                     out += "</w:p>";
                 }
             }
             RegionKind::Image(p) => {
                 let png = match p.format.as_str() {
-                    "svg" => String::from_utf8(p.bytes()).ok().and_then(|svg| (self.svg_to_png)(&svg, p.width, p.height)),
+                    "svg" => String::from_utf8(p.bytes())
+                        .ok()
+                        .and_then(|svg| (self.svg_to_png)(&svg, p.width, p.height)),
                     _ => Some(p.bytes()),
                 };
                 out += &self.picture(png, p.width, p.height, &ppr(""));
@@ -165,7 +197,9 @@ impl Doc<'_> {
     /// A paragraph holding one picture (or a note, without the picture).
     fn picture(&mut self, png: Option<Vec<u8>>, w: f32, h: f32, ppr: &str) -> String {
         let Some(bytes) = png.filter(|b| !b.is_empty()) else {
-            return format!(r#"<w:p>{ppr}<w:r><w:rPr><w:i/><w:color w:val="808080"/></w:rPr><w:t>(picture)</w:t></w:r></w:p>"#);
+            return format!(
+                r#"<w:p>{ppr}<w:r><w:rPr><w:i/><w:color w:val="808080"/></w:rPr><w:t>(picture)</w:t></w:r></w:p>"#
+            );
         };
         self.media.push(bytes);
         let n = self.media.len();
@@ -180,10 +214,20 @@ impl Doc<'_> {
     fn table(&mut self, line: &[&Region], results: &HashMap<u64, &RegionResult>, gap: u32) {
         let left = line[0].x;
         let mut edges: Vec<f32> = line.iter().map(|r| r.x).collect();
-        edges.push(self.content_width.max(line.last().map_or(0.0, |r| r.x) + 100.0));
-        let widths: Vec<u32> = edges.windows(2).map(|w| ((w[1] - w[0]).max(20.0) * TWIPS) as u32).collect();
+        edges.push(
+            self.content_width
+                .max(line.last().map_or(0.0, |r| r.x) + 100.0),
+        );
+        let widths: Vec<u32> = edges
+            .windows(2)
+            .map(|w| ((w[1] - w[0]).max(20.0) * TWIPS) as u32)
+            .collect();
         if gap > 0 {
-            let _ = write!(self.body, r#"<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="{}" w:lineRule="exact"/></w:pPr></w:p>"#, gap.max(20));
+            let _ = write!(
+                self.body,
+                r#"<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="{}" w:lineRule="exact"/></w:pPr></w:p>"#,
+                gap.max(20)
+            );
         }
         let _ = write!(
             self.body,
@@ -195,7 +239,10 @@ impl Doc<'_> {
         }
         self.body += "</w:tblGrid><w:tr>";
         for (r, w) in line.iter().zip(&widths) {
-            let _ = write!(self.body, r#"<w:tc><w:tcPr><w:tcW w:w="{w}" w:type="dxa"/></w:tcPr>"#);
+            let _ = write!(
+                self.body,
+                r#"<w:tc><w:tcPr><w:tcW w:w="{w}" w:type="dxa"/></w:tcPr>"#
+            );
             let before = self.body.len();
             self.region(r, results.get(&r.id).copied(), 0, 0.0);
             if self.body.len() == before {
@@ -211,7 +258,11 @@ impl Doc<'_> {
         let (w, h) = ws.page.paper_pt();
         let m = ws.page.margins;
         let tw = |mm: f32| (mm * PX_PER_MM * TWIPS) as u32;
-        let orient = if ws.page.landscape { r#" w:orient="landscape""# } else { "" };
+        let orient = if ws.page.landscape {
+            r#" w:orient="landscape""#
+        } else {
+            ""
+        };
         let _ = write!(
             self.body,
             r#"<w:sectPr><w:pgSz w:w="{}" w:h="{}"{orient}/><w:pgMar w:top="{}" w:right="{}" w:bottom="{}" w:left="{}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>"#,
@@ -225,10 +276,16 @@ impl Doc<'_> {
     }
 
     fn rels(&self) -> String {
-        let mut s = String::from(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>"#);
+        let mut s = String::from(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>"#,
+        );
         for (k, bytes) in self.media.iter().enumerate() {
-            let ext = if bytes.starts_with(&[0xFF, 0xD8]) { "jpeg" } else { "png" };
+            let ext = if bytes.starts_with(&[0xFF, 0xD8]) {
+                "jpeg"
+            } else {
+                "png"
+            };
             let _ = write!(
                 s,
                 r#"<Relationship Id="rIdImg{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image{n}.{ext}"/>"#,
@@ -261,7 +318,11 @@ fn paragraphs(text: &str, format: &TextFormat) -> Vec<Vec<(String, TextStyle)>> 
 fn run_props(s: &TextStyle) -> String {
     let mut p = String::new();
     if let Some(f) = &s.font {
-        let _ = write!(p, r#"<w:rFonts w:ascii="{0}" w:hAnsi="{0}" w:cs="{0}"/>"#, esc(f));
+        let _ = write!(
+            p,
+            r#"<w:rFonts w:ascii="{0}" w:hAnsi="{0}" w:cs="{0}"/>"#,
+            esc(f)
+        );
     }
     if s.bold {
         p += "<w:b/>";
@@ -273,18 +334,29 @@ fn run_props(s: &TextStyle) -> String {
         p += r#"<w:u w:val="single"/>"#;
     }
     if let Some(size) = s.size {
-        let _ = write!(p, r#"<w:sz w:val="{0}"/><w:szCs w:val="{0}"/>"#, (size * 2.0).round() as u32);
+        let _ = write!(
+            p,
+            r#"<w:sz w:val="{0}"/><w:szCs w:val="{0}"/>"#,
+            (size * 2.0).round() as u32
+        );
     }
     match s.script {
         Script::Normal => {}
         Script::Super => p += r#"<w:vertAlign w:val="superscript"/>"#,
         Script::Sub => p += r#"<w:vertAlign w:val="subscript"/>"#,
     }
-    if p.is_empty() { p } else { format!("<w:rPr>{p}</w:rPr>") }
+    if p.is_empty() {
+        p
+    } else {
+        format!("<w:rPr>{p}</w:rPr>")
+    }
 }
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 fn document(body: &str) -> String {
@@ -374,7 +446,11 @@ fn crc32(data: &[u8]) -> u32 {
     for &b in data {
         crc ^= b as u32;
         for _ in 0..8 {
-            crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
         }
     }
     !crc
@@ -405,8 +481,14 @@ mod tests {
         assert_eq!(&bytes[..4], b"PK\x03\x04");
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains("word/document.xml") && text.contains("word/media/image1.png"));
-        assert!(text.contains("<m:oMath>") && text.contains("<m:f><m:num>"), "fractions as Office Math");
-        assert!(text.contains("<w:tbl>"), "F and the text side by side make a table");
+        assert!(
+            text.contains("<m:oMath>") && text.contains("<m:f><m:num>"),
+            "fractions as Office Math"
+        );
+        assert!(
+            text.contains("<w:tbl>"),
+            "F and the text side by side make a table"
+        );
         assert!(text.contains("the load &lt;F&gt;"));
         assert!(text.contains(r#"r:embed="rIdImg1""#) && calls.get() == 1);
         assert!(text.contains(r#"<w:pgSz w:w="11905" w:h="16837"/>"#), "A4");

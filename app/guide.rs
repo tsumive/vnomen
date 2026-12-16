@@ -37,16 +37,27 @@ pub fn build(manual: &Path, out: &Path, version: &str) -> std::io::Result<()> {
             nav.push_str("</ul>");
         }
         nav.push_str("</li>");
-        let _ = write!(body, r#"<section class="chapter" id="{name}">{html}</section>"#);
+        let _ = write!(
+            body,
+            r#"<section class="chapter" id="{name}">{html}</section>"#
+        );
     }
-    let page = TEMPLATE.replace("{{VERSION}}", version).replace("{{NAV}}", &nav).replace("{{BODY}}", &body);
+    let page = TEMPLATE
+        .replace("{{VERSION}}", version)
+        .replace("{{NAV}}", &nav)
+        .replace("{{BODY}}", &body);
     std::fs::write(out, page)
 }
 
 /// One chapter as HTML, its title and its `##` headings (id, text).
 #[allow(clippy::type_complexity)]
-fn chapter(md: &str, name: &str, manual: &Path) -> std::io::Result<(String, String, Vec<(String, String)>)> {
-    let events: Vec<Event> = Parser::new_ext(md, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH).collect();
+fn chapter(
+    md: &str,
+    name: &str,
+    manual: &Path,
+) -> std::io::Result<(String, String, Vec<(String, String)>)> {
+    let events: Vec<Event> =
+        Parser::new_ext(md, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH).collect();
     let mut out: Vec<Event> = Vec::new();
     let (mut title, mut subheads) = (String::new(), Vec::new());
     let mut i = 0;
@@ -62,26 +73,61 @@ fn chapter(md: &str, name: &str, manual: &Path) -> std::io::Result<(String, Stri
                     }
                     j += 1;
                 }
-                let id = if *level == HeadingLevel::H1 { format!("{name}-top") } else { format!("{name}-{}", slug(&text)) };
+                let id = if *level == HeadingLevel::H1 {
+                    format!("{name}-top")
+                } else {
+                    format!("{name}-{}", slug(&text))
+                };
                 if *level == HeadingLevel::H1 {
                     title = text.clone();
                 } else if *level == HeadingLevel::H2 {
                     subheads.push((id.clone(), text.clone()));
                 }
-                out.push(Event::Start(Tag::Heading { level: *level, id: Some(id.into()), classes: Vec::new(), attrs: Vec::new() }));
+                out.push(Event::Start(Tag::Heading {
+                    level: *level,
+                    id: Some(id.into()),
+                    classes: Vec::new(),
+                    attrs: Vec::new(),
+                }));
                 out.extend(events[i + 1..=j].iter().cloned());
                 i = j + 1;
                 continue;
             }
-            Event::Start(Tag::Link { link_type, dest_url, title, id }) => {
-                out.push(Event::Start(Tag::Link { link_type: *link_type, dest_url: link(dest_url, name), title: title.clone(), id: id.clone() }));
+            Event::Start(Tag::Link {
+                link_type,
+                dest_url,
+                title,
+                id,
+            }) => {
+                out.push(Event::Start(Tag::Link {
+                    link_type: *link_type,
+                    dest_url: link(dest_url, name),
+                    title: title.clone(),
+                    id: id.clone(),
+                }));
             }
-            Event::Start(Tag::Image { link_type, dest_url, title, id }) => {
+            Event::Start(Tag::Image {
+                link_type,
+                dest_url,
+                title,
+                id,
+            }) => {
                 let path = manual.join(dest_url.as_ref());
                 let bytes = std::fs::read(&path)?;
-                let mime = if dest_url.ends_with(".gif") { "image/gif" } else if dest_url.ends_with(".svg") { "image/svg+xml" } else { "image/png" };
+                let mime = if dest_url.ends_with(".gif") {
+                    "image/gif"
+                } else if dest_url.ends_with(".svg") {
+                    "image/svg+xml"
+                } else {
+                    "image/png"
+                };
                 let src = format!("data:{mime};base64,{}", base64(&bytes));
-                out.push(Event::Start(Tag::Image { link_type: *link_type, dest_url: src.into(), title: title.clone(), id: id.clone() }));
+                out.push(Event::Start(Tag::Image {
+                    link_type: *link_type,
+                    dest_url: src.into(),
+                    title: title.clone(),
+                    id: id.clone(),
+                }));
             }
             e => out.push(e.clone()),
         }
@@ -98,8 +144,14 @@ fn link<'a>(dest: &CowStr<'a>, this: &str) -> CowStr<'a> {
         return dest.clone();
     }
     let (file, anchor) = dest.split_once('#').unwrap_or((dest, ""));
-    let page = file.strip_suffix(".md").unwrap_or(if file.is_empty() { this } else { file });
-    if anchor.is_empty() { format!("#{page}").into() } else { format!("#{page}-{anchor}").into() }
+    let page = file
+        .strip_suffix(".md")
+        .unwrap_or(if file.is_empty() { this } else { file });
+    if anchor.is_empty() {
+        format!("#{page}").into()
+    } else {
+        format!("#{page}-{anchor}").into()
+    }
 }
 
 fn slug(text: &str) -> String {
@@ -115,14 +167,18 @@ fn slug(text: &str) -> String {
 }
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 fn base64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut s = String::with_capacity(data.len().div_ceil(3) * 4);
     for c in data.chunks(3) {
-        let n = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+        let n = (u32::from(c[0]) << 16)
+            | (u32::from(*c.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*c.get(2).unwrap_or(&0));
         for k in 0..4 {
             if k <= c.len() {
                 s.push(T[(n >> (18 - 6 * k) & 63) as usize] as char);

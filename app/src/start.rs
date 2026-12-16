@@ -32,48 +32,57 @@ impl VnomenApp {
             let wide = ui.available_width() >= 980.0;
             let left = 520.0f32.min(ui.available_width() - 32.0);
             let right = 330.0;
-            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                ui.vertical_centered(|ui| {
-                    let tall = if wide { 470.0 } else { 700.0 };
-                    let top = ((ui.available_height() - tall) * 0.35).max(16.0);
-                    ui.add_space(top);
-                    egui::Frame::group(ui.style())
-                        .fill(ui.visuals().window_fill)
-                        .corner_radius(10)
-                        .inner_margin(28)
-                        .shadow(ui.visuals().window_shadow)
-                        .show(ui, |ui| {
-                            if wide {
-                                const GAP: f32 = 48.0;
-                                ui.set_width(left + GAP + right);
-                                let row = ui.horizontal_top(|ui| {
-                                    ui.vertical(|ui| {
-                                        ui.set_width(left);
-                                        action = self.start_main(ui, left);
+            egui::ScrollArea::vertical()
+                .auto_shrink(false)
+                .show(ui, |ui| {
+                    ui.vertical_centered(|ui| {
+                        let tall = if wide { 470.0 } else { 700.0 };
+                        let top = ((ui.available_height() - tall) * 0.35).max(16.0);
+                        ui.add_space(top);
+                        egui::Frame::group(ui.style())
+                            .fill(ui.visuals().window_fill)
+                            .corner_radius(10)
+                            .inner_margin(28)
+                            .shadow(ui.visuals().window_shadow)
+                            .show(ui, |ui| {
+                                if wide {
+                                    const GAP: f32 = 48.0;
+                                    ui.set_width(left + GAP + right);
+                                    let row = ui.horizontal_top(|ui| {
+                                        ui.vertical(|ui| {
+                                            ui.set_width(left);
+                                            action = self.start_main(ui, left);
+                                        });
+                                        ui.add_space(GAP - 2.0 * ui.spacing().item_spacing.x);
+                                        ui.vertical(|ui| {
+                                            ui.set_width(right);
+                                            ui.add_space(8.0);
+                                            trivia(ui, right);
+                                        });
                                     });
-                                    ui.add_space(GAP - 2.0 * ui.spacing().item_spacing.x);
-                                    ui.vertical(|ui| {
-                                        ui.set_width(right);
-                                        ui.add_space(8.0);
-                                        trivia(ui, right);
-                                    });
-                                });
-                                // a divider as tall as the content
-                                let r = row.response.rect;
-                                let x = r.left() + left + GAP / 2.0;
-                                ui.painter().vline(x, r.y_range(), ui.visuals().widgets.noninteractive.bg_stroke);
-                            } else {
-                                ui.set_width(left);
-                                action = self.start_main(ui, left);
-                                ui.add_space(18.0);
-                                ui.separator();
-                                ui.add_space(4.0);
-                                ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| trivia(ui, left));
-                            }
-                        });
-                    ui.add_space(16.0);
+                                    // a divider as tall as the content
+                                    let r = row.response.rect;
+                                    let x = r.left() + left + GAP / 2.0;
+                                    ui.painter().vline(
+                                        x,
+                                        r.y_range(),
+                                        ui.visuals().widgets.noninteractive.bg_stroke,
+                                    );
+                                } else {
+                                    ui.set_width(left);
+                                    action = self.start_main(ui, left);
+                                    ui.add_space(18.0);
+                                    ui.separator();
+                                    ui.add_space(4.0);
+                                    ui.with_layout(
+                                        egui::Layout::top_down(egui::Align::LEFT),
+                                        |ui| trivia(ui, left),
+                                    );
+                                }
+                            });
+                        ui.add_space(16.0);
+                    });
                 });
-            });
         });
         action
     }
@@ -82,10 +91,19 @@ impl VnomenApp {
     fn start_main(&mut self, ui: &mut Ui, width: f32) -> Option<Action> {
         let mut action = None;
         ui.vertical_centered(|ui| {
-            ui.label(RichText::new(LOGO).monospace().size(15.0).color(ui.visuals().strong_text_color()));
+            ui.label(
+                RichText::new(LOGO)
+                    .monospace()
+                    .size(15.0)
+                    .color(ui.visuals().strong_text_color()),
+            );
             ui.add_space(4.0);
             ui.weak("Engineering calculations on a worksheet");
-            ui.label(RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).size(11.0).color(ui.visuals().weak_text_color()));
+            ui.label(
+                RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION")))
+                    .size(11.0)
+                    .color(ui.visuals().weak_text_color()),
+            );
         });
         ui.add_space(22.0);
         ui.horizontal(|ui| {
@@ -232,8 +250,15 @@ pub(crate) fn trivia(ui: &mut Ui, width: f32) {
     let v = ui.visuals();
     let (text, weak, strong) = (v.text_color(), v.weak_text_color(), v.strong_text_color());
     let size = 12.5;
-    let plain = TextFormat { font_id: FontId::proportional(size), color: text, ..Default::default() };
-    let italic = TextFormat { italics: true, ..plain.clone() };
+    let plain = TextFormat {
+        font_id: FontId::proportional(size),
+        color: text,
+        ..Default::default()
+    };
+    let italic = TextFormat {
+        italics: true,
+        ..plain.clone()
+    };
     let code = TextFormat {
         font_id: FontId::monospace(size - 1.0),
         color: strong,
@@ -242,19 +267,45 @@ pub(crate) fn trivia(ui: &mut Ui, width: f32) {
     };
     let mut job = LayoutJob::default();
     job.wrap.max_width = width;
-    job.append("nomen", 0.0, TextFormat { font_id: FontId::proportional(16.0), color: strong, ..Default::default() });
+    job.append(
+        "nomen",
+        0.0,
+        TextFormat {
+            font_id: FontId::proportional(16.0),
+            color: strong,
+            ..Default::default()
+        },
+    );
     // the UI font has no IPA stress mark (ˈ): an apostrophe stands in
-    job.append("  /'noʊ.mən/", 0.0, TextFormat { color: weak, ..plain.clone() });
+    job.append(
+        "  /'noʊ.mən/",
+        0.0,
+        TextFormat {
+            color: weak,
+            ..plain.clone()
+        },
+    );
     job.append(" — ", 0.0, plain.clone());
     job.append("noun", 0.0, italic.clone());
-    job.append(" [Latin, literally \"a name\"]\n\n", 0.0, TextFormat { color: weak, ..plain.clone() });
+    job.append(
+        " [Latin, literally \"a name\"]\n\n",
+        0.0,
+        TextFormat {
+            color: weak,
+            ..plain.clone()
+        },
+    );
     job.append(
         "1. The foundational building block of naming things so you don’t have to point at them and grunt. Before ",
         0.0,
         plain.clone(),
     );
     job.append("nomenclature", 0.0, italic.clone());
-    job.append(" became a five-syllable word for intimidating scientific taxidermy, there was simply ", 0.0, plain.clone());
+    job.append(
+        " became a five-syllable word for intimidating scientific taxidermy, there was simply ",
+        0.0,
+        plain.clone(),
+    );
     job.append("nomen", 0.0, italic);
     job.append(
         ": the crisp, load-bearing label that turns an anonymous quantity into a civil, reusable variable. \
@@ -265,6 +316,10 @@ pub(crate) fn trivia(ui: &mut Ui, width: f32) {
     job.append("42", 0.0, code.clone());
     job.append(" from a mysterious bystander into ", 0.0, plain.clone());
     job.append("load_max = 42", 0.0, code);
-    job.append("—giving numbers an identity, a paper trail, and a reason to behave.", 0.0, plain);
+    job.append(
+        "—giving numbers an identity, a paper trail, and a reason to behave.",
+        0.0,
+        plain,
+    );
     ui.label(job);
 }

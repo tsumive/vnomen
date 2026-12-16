@@ -53,7 +53,9 @@ pub fn map_sym(s: &Sym, f: &dyn Fn(&Sym) -> Option<Sym>) -> Sym {
 }
 
 pub fn substitute(s: &Sym, x: &str, v: &Sym) -> Sym {
-    map_sym(s, &|n| matches!(n, Sym::Var(name) if name == x).then(|| v.clone()))
+    map_sym(s, &|n| {
+        matches!(n, Sym::Var(name) if name == x).then(|| v.clone())
+    })
 }
 
 /// Multiply out products and whole powers of sums: `(x + 1)^2 → x² + 2x + 1`.
@@ -70,14 +72,19 @@ pub fn expand(s: &Sym) -> Sym {
                 if acc.len() * terms.len() > 20_000 {
                     return s.clone();
                 }
-                acc = acc.iter().flat_map(|a| terms.iter().map(move |t| mul(vec![a.clone(), t.clone()]))).collect();
+                acc = acc
+                    .iter()
+                    .flat_map(|a| terms.iter().map(move |t| mul(vec![a.clone(), t.clone()])))
+                    .collect();
             }
             add(acc)
         }
         Sym::Pow(b, e) => {
             let b = expand(b);
             match (e.num().and_then(Number::as_integer), &b) {
-                (Some(n), Sym::Add(_)) if (2..=40).contains(&n) => expand(&Sym::Mul(vec![b; n as usize])),
+                (Some(n), Sym::Add(_)) if (2..=40).contains(&n) => {
+                    expand(&Sym::Mul(vec![b; n as usize]))
+                }
                 _ => pow(b, expand(e)),
             }
         }
@@ -108,11 +115,18 @@ pub fn diff(s: &Sym, x: &str) -> Result<Sym, String> {
         Sym::Pow(b, e) => {
             let (b, e) = ((**b).clone(), (**e).clone());
             if free_of(&e, x) {
-                mul(vec![e.clone(), pow(b.clone(), add(vec![e, Sym::int(-1)])), diff(&b, x)?])
+                mul(vec![
+                    e.clone(),
+                    pow(b.clone(), add(vec![e, Sym::int(-1)])),
+                    diff(&b, x)?,
+                ])
             } else if free_of(&b, x) {
                 mul(vec![s.clone(), ln(b), diff(&e, x)?])
             } else {
-                let inner = add(vec![mul(vec![diff(&e, x)?, ln(b.clone())]), mul(vec![e, diff(&b, x)?, pow(b, Sym::int(-1))])]);
+                let inner = add(vec![
+                    mul(vec![diff(&e, x)?, ln(b.clone())]),
+                    mul(vec![e, diff(&b, x)?, pow(b, Sym::int(-1))]),
+                ]);
                 mul(vec![s.clone(), inner])
             }
         }
@@ -147,9 +161,11 @@ fn term_degree(t: &Sym, x: &str) -> Option<(usize, Sym)> {
     let xpow = |f: &Sym| -> Option<usize> {
         match f {
             Sym::Var(v) if v == x => Some(1),
-            Sym::Pow(b, e) if matches!(&**b, Sym::Var(v) if v == x) => {
-                e.num().and_then(Number::as_integer).filter(|n| (1..=1000).contains(n)).map(|n| n as usize)
-            }
+            Sym::Pow(b, e) if matches!(&**b, Sym::Var(v) if v == x) => e
+                .num()
+                .and_then(Number::as_integer)
+                .filter(|n| (1..=1000).contains(n))
+                .map(|n| n as usize),
             _ => None,
         }
     };
@@ -198,7 +214,11 @@ pub fn poly_coeffs(s: &Sym, x: &str) -> Option<Vec<Sym>> {
 }
 
 fn from_coeffs(c: &[Sym], x: &str) -> Sym {
-    add(c.iter().enumerate().map(|(k, ck)| mul(vec![ck.clone(), pow(Sym::var(x), Sym::int(k as i128))])).collect())
+    add(c
+        .iter()
+        .enumerate()
+        .map(|(k, ck)| mul(vec![ck.clone(), pow(Sym::var(x), Sym::int(k as i128))]))
+        .collect())
 }
 
 fn exact(c: &[Sym]) -> Option<Vec<Number>> {
@@ -206,7 +226,9 @@ fn exact(c: &[Sym]) -> Option<Vec<Number>> {
 }
 
 fn horner(c: &[Number], x: Number) -> Number {
-    c.iter().rev().fold(Number::ZERO, |acc, k| acc.mul(x).add(*k))
+    c.iter()
+        .rev()
+        .fold(Number::ZERO, |acc, k| acc.mul(x).add(*k))
 }
 
 /// Divide by `(x − r)` (r a root): quotient coefficients.
@@ -275,13 +297,19 @@ fn rational_roots(mut c: Vec<Number>) -> (Vec<Number>, Vec<Number>) {
 
 /// Roots of `a x² + b x + c` by the quadratic formula.
 fn quadratic(a: Sym, b: Sym, c: Sym) -> Vec<Sym> {
-    let d = sub(pow(b.clone(), Sym::int(2)), mul(vec![Sym::int(4), a.clone(), c]));
+    let d = sub(
+        pow(b.clone(), Sym::int(2)),
+        mul(vec![Sym::int(4), a.clone(), c]),
+    );
     let two_a = mul(vec![Sym::int(2), a]);
     if d.is_zero() {
         return vec![div(neg(b), two_a)];
     }
     let sq = pow(d, Sym::rat(1, 2));
-    vec![div(sub(neg(b.clone()), sq.clone()), two_a.clone()), div(add(vec![neg(b), sq]), two_a)]
+    vec![
+        div(sub(neg(b.clone()), sq.clone()), two_a.clone()),
+        div(add(vec![neg(b), sq]), two_a),
+    ]
 }
 
 /// Denominators of a term that contain `x`, as (base, power): `3/(x·(x+1)²)` → [(x, 1), (x+1, 2)].
@@ -292,7 +320,9 @@ fn denominators(t: &Sym, x: &str) -> Vec<(Sym, Sym)> {
     };
     fs.into_iter()
         .filter_map(|f| match f {
-            Sym::Pow(b, e) if !free_of(&b, x) && e.num().is_some_and(Number::is_negative) => Some((*b, neg(*e))),
+            Sym::Pow(b, e) if !free_of(&b, x) && e.num().is_some_and(Number::is_negative) => {
+                Some((*b, neg(*e)))
+            }
             _ => None,
         })
         .collect()
@@ -309,7 +339,9 @@ fn clear_denominators(f: Sym, x: &str) -> (Sym, Vec<Sym>) {
     for t in &terms {
         for (b, e) in denominators(t, x) {
             match dens.iter_mut().find(|(db, _)| *db == b) {
-                Some((_, de)) if de.num().map(Number::to_f64) < e.num().map(Number::to_f64) => *de = e,
+                Some((_, de)) if de.num().map(Number::to_f64) < e.num().map(Number::to_f64) => {
+                    *de = e
+                }
                 Some(_) => {}
                 None => dens.push((b, e)),
             }
@@ -318,8 +350,18 @@ fn clear_denominators(f: Sym, x: &str) -> (Sym, Vec<Sym>) {
     if dens.is_empty() {
         return (f, Vec::new());
     }
-    let factor: Vec<Sym> = dens.iter().map(|(b, e)| pow(b.clone(), e.clone())).collect();
-    let cleared = add(terms.into_iter().map(|t| expand(&mul(std::iter::once(t).chain(factor.iter().cloned()).collect()))).collect());
+    let factor: Vec<Sym> = dens
+        .iter()
+        .map(|(b, e)| pow(b.clone(), e.clone()))
+        .collect();
+    let cleared = add(terms
+        .into_iter()
+        .map(|t| {
+            expand(&mul(std::iter::once(t)
+                .chain(factor.iter().cloned())
+                .collect()))
+        })
+        .collect());
     (cleared, dens.into_iter().map(|(b, _)| b).collect())
 }
 
@@ -333,8 +375,10 @@ pub fn solve(f: &Sym, x: &str) -> Result<Vec<Sym>, String> {
     let (f, dens) = clear_denominators(f, x);
     let roots = solve_poly(&f, x)?;
     // drop roots that make a denominator zero
-    let roots: Vec<Sym> =
-        roots.into_iter().filter(|r| !dens.iter().any(|d| substitute(d, x, r).is_zero())).collect();
+    let roots: Vec<Sym> = roots
+        .into_iter()
+        .filter(|r| !dens.iter().any(|d| substitute(d, x, r).is_zero()))
+        .collect();
     if roots.is_empty() {
         return Err("no solution: every root makes a denominator zero".into());
     }
@@ -360,16 +404,25 @@ fn solve_poly(f: &Sym, x: &str) -> Result<Vec<Sym>, String> {
         match rest.len() {
             0 | 1 => {}
             2 => out.push(div(neg(rest[0].clone()), rest[1].clone())),
-            3 => out.extend(quadratic(rest[2].clone(), rest[1].clone(), rest[0].clone()).iter().map(expand)),
+            3 => out.extend(
+                quadratic(rest[2].clone(), rest[1].clone(), rest[0].clone())
+                    .iter()
+                    .map(expand),
+            ),
             _ => {
-                let coeffs: Vec<crate::value::Scalar> =
-                    rest.iter().map(|s| crate::value::Scalar::number(s.num().expect("number").to_f64())).collect();
+                let coeffs: Vec<crate::value::Scalar> = rest
+                    .iter()
+                    .map(|s| crate::value::Scalar::number(s.num().expect("number").to_f64()))
+                    .collect();
                 for r in crate::numeric::polyroots(&coeffs)? {
                     let re = Sym::Num(Number::Float(r.re));
                     out.push(if r.im == 0.0 {
                         re
                     } else {
-                        add(vec![re, mul(vec![Sym::Num(Number::Float(r.im)), Sym::var("i")])])
+                        add(vec![
+                            re,
+                            mul(vec![Sym::Num(Number::Float(r.im)), Sym::var("i")]),
+                        ])
                     });
                 }
             }
@@ -379,7 +432,10 @@ fn solve_poly(f: &Sym, x: &str) -> Result<Vec<Sym>, String> {
     if c.len() == 3 {
         return Ok(quadratic(c[2].clone(), c[1].clone(), c[0].clone()));
     }
-    Err(format!("cannot solve degree {} with symbolic coefficients — use solve(f, {x}, a, b) with '='", c.len() - 1))
+    Err(format!(
+        "cannot solve degree {} with symbolic coefficients — use solve(f, {x}, a, b) with '='",
+        c.len() - 1
+    ))
 }
 
 /// Factor a polynomial in one variable over the rationals (`x² − 1 → (x − 1)·(x + 1)`);
@@ -400,7 +456,10 @@ fn factor_poly(f: &Sym, x: &str) -> Option<Sym> {
         return None;
     }
     let lead = *c.last()?;
-    let monic: Vec<Number> = c.iter().map(|k| k.div(lead).expect("nonzero lead")).collect();
+    let monic: Vec<Number> = c
+        .iter()
+        .map(|k| k.div(lead).expect("nonzero lead"))
+        .collect();
     let (roots, rest) = rational_roots(monic);
     if roots.is_empty() {
         return None;
@@ -417,7 +476,10 @@ fn factor_poly(f: &Sym, x: &str) -> Option<Sym> {
         factors.push(sub(mul(vec![Sym::int(q), Sym::var(x)]), Sym::int(p)));
     }
     if rest.len() > 1 {
-        factors.push(from_coeffs(&rest.into_iter().map(Sym::Num).collect::<Vec<_>>(), x));
+        factors.push(from_coeffs(
+            &rest.into_iter().map(Sym::Num).collect::<Vec<_>>(),
+            x,
+        ));
     }
     factors.push(Sym::Num(constant));
     Some(mul(factors))
@@ -438,7 +500,11 @@ fn common_factor(f: &Sym) -> Sym {
             Number::Float(_) => exact = false,
         }
     }
-    let mut common = vec![if exact && num_gcd > 1 || den_lcm > 1 { Sym::rat(num_gcd.max(1), den_lcm) } else { Sym::int(1) }];
+    let mut common = vec![if exact && num_gcd > 1 || den_lcm > 1 {
+        Sym::rat(num_gcd.max(1), den_lcm)
+    } else {
+        Sym::int(1)
+    }];
     // symbols that appear in every term, to their smallest whole power
     let factors_of = |t: &Sym| -> Vec<(Sym, i128)> {
         let fs = match split_coeff(t.clone()).1 {
@@ -447,14 +513,26 @@ fn common_factor(f: &Sym) -> Sym {
         };
         fs.into_iter()
             .filter_map(|f| match f {
-                Sym::Pow(b, e) => e.num().and_then(Number::as_integer).filter(|n| *n > 0).map(|n| (*b, n)),
+                Sym::Pow(b, e) => e
+                    .num()
+                    .and_then(Number::as_integer)
+                    .filter(|n| *n > 0)
+                    .map(|n| (*b, n)),
                 Sym::Num(_) => None,
                 f => Some((f, 1)),
             })
             .collect()
     };
     for (base, _) in factors_of(&ts[0]) {
-        let min = ts.iter().map(|t| factors_of(t).into_iter().find(|(b, _)| *b == base).map_or(0, |(_, n)| n)).min();
+        let min = ts
+            .iter()
+            .map(|t| {
+                factors_of(t)
+                    .into_iter()
+                    .find(|(b, _)| *b == base)
+                    .map_or(0, |(_, n)| n)
+            })
+            .min();
         if let Some(n) = min.filter(|n| *n > 0) {
             common.push(pow(base, Sym::int(n)));
         }
@@ -484,9 +562,13 @@ fn integrate_direct(f: &Sym, x: &str) -> Option<Sym> {
         return Some(mul(vec![f.clone(), Sym::var(x)]));
     }
     match f {
-        Sym::Add(ts) => Some(add(ts.iter().map(|t| integrate_direct(t, x)).collect::<Option<_>>()?)),
+        Sym::Add(ts) => Some(add(ts
+            .iter()
+            .map(|t| integrate_direct(t, x))
+            .collect::<Option<_>>()?)),
         Sym::Mul(fs) => {
-            let (consts, vars): (Vec<Sym>, Vec<Sym>) = fs.iter().cloned().partition(|g| free_of(g, x));
+            let (consts, vars): (Vec<Sym>, Vec<Sym>) =
+                fs.iter().cloned().partition(|g| free_of(g, x));
             if consts.is_empty() || vars.is_empty() {
                 return None;
             }
@@ -527,7 +609,9 @@ fn integrate_direct(f: &Sym, x: &str) -> Option<Sym> {
 pub fn integrate(f: &Sym, x: &str) -> Result<Sym, String> {
     integrate_direct(f, x)
         .or_else(|| integrate_direct(&expand(f), x))
-        .ok_or_else(|| format!("cannot integrate this symbolically — use integral(f, {x}, a, b) with '='"))
+        .ok_or_else(|| {
+            format!("cannot integrate this symbolically — use integral(f, {x}, a, b) with '='")
+        })
 }
 
 #[cfg(test)]
@@ -542,9 +626,19 @@ mod tests {
     fn expand_and_diff() {
         // (x + 1)^2 = x² + 2x + 1
         let e = expand(&pow(add(vec![x(), Sym::int(1)]), Sym::int(2)));
-        assert_eq!(e, add(vec![pow(x(), Sym::int(2)), mul(vec![Sym::int(2), x()]), Sym::int(1)]));
+        assert_eq!(
+            e,
+            add(vec![
+                pow(x(), Sym::int(2)),
+                mul(vec![Sym::int(2), x()]),
+                Sym::int(1)
+            ])
+        );
         // d/dx x³ = 3x²
-        assert_eq!(diff(&pow(x(), Sym::int(3)), "x").unwrap(), mul(vec![Sym::int(3), pow(x(), Sym::int(2))]));
+        assert_eq!(
+            diff(&pow(x(), Sym::int(3)), "x").unwrap(),
+            mul(vec![Sym::int(3), pow(x(), Sym::int(2))])
+        );
         // d/dx e^(2x) = 2·e^(2x)
         let f = pow(Sym::var("e"), mul(vec![Sym::int(2), x()]));
         assert_eq!(diff(&f, "x").unwrap(), mul(vec![Sym::int(2), f]));
@@ -553,10 +647,17 @@ mod tests {
     #[test]
     fn solving() {
         // x² - 5x + 6 = 0 → 2, 3
-        let f = add(vec![pow(x(), Sym::int(2)), mul(vec![Sym::int(-5), x()]), Sym::int(6)]);
+        let f = add(vec![
+            pow(x(), Sym::int(2)),
+            mul(vec![Sym::int(-5), x()]),
+            Sym::int(6),
+        ]);
         assert_eq!(solve(&f, "x").unwrap(), vec![Sym::int(2), Sym::int(3)]);
         // 2x - 1 = 0 → 1/2
-        assert_eq!(solve(&sub(mul(vec![Sym::int(2), x()]), Sym::int(1)), "x").unwrap(), vec![Sym::rat(1, 2)]);
+        assert_eq!(
+            solve(&sub(mul(vec![Sym::int(2), x()]), Sym::int(1)), "x").unwrap(),
+            vec![Sym::rat(1, 2)]
+        );
     }
 
     #[test]

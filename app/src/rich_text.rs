@@ -15,8 +15,8 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 use eframe::egui::{
-    self, Align, Color32, CursorIcon, Event, FontFamily, FontId, Galley, Key, Painter, Pos2, Rect, Sense, Stroke,
-    StrokeKind, Ui, Vec2, pos2,
+    self, Align, Color32, CursorIcon, Event, FontFamily, FontId, Galley, Key, Painter, Pos2, Rect,
+    Sense, Stroke, StrokeKind, Ui, Vec2, pos2,
     text::{CCursor, LayoutJob, TextFormat as Look},
     vec2,
 };
@@ -33,7 +33,9 @@ const PT: f32 = 96.0 / 72.0;
 /// Line spacing choices (× single).
 pub const SPACINGS: [f32; 6] = [1.0, 1.15, 1.5, 2.0, 2.5, 3.0];
 /// Font sizes offered in the ribbon.
-pub const SIZES: [f32; 15] = [8.0, 9.0, 10.0, 10.5, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 36.0, 48.0, 72.0];
+pub const SIZES: [f32; 15] = [
+    8.0, 9.0, 10.0, 10.5, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 36.0, 48.0, 72.0,
+];
 /// Padding around the text inside the region box (× zoom).
 const PAD: f32 = 4.0;
 
@@ -83,7 +85,14 @@ pub(crate) struct TextEditor {
 
 impl TextEditor {
     pub fn new(region: u64, cursor: usize) -> Self {
-        Self { region, cursor, anchor: cursor, pending: None, h_pos: None, layout: None }
+        Self {
+            region,
+            cursor,
+            anchor: cursor,
+            pending: None,
+            h_pos: None,
+            layout: None,
+        }
     }
 
     fn selection(&self) -> (usize, usize) {
@@ -116,18 +125,33 @@ impl Doc {
         let styles = format.char_styles(chars.len());
         let n = chars.iter().filter(|c| **c == '\n').count() + 1;
         let paras = (0..n).map(|k| format.paragraph(k)).collect();
-        Self { chars, styles, paras, width: format.width }
+        Self {
+            chars,
+            styles,
+            paras,
+            width: format.width,
+        }
     }
 
     pub fn into_kind(self) -> RegionKind {
-        let mut format = TextFormat { runs: TextFormat::runs_from(&self.styles), paragraphs: Vec::new(), width: self.width };
+        let mut format = TextFormat {
+            runs: TextFormat::runs_from(&self.styles),
+            paragraphs: Vec::new(),
+            width: self.width,
+        };
         format.set_paragraphs(self.paras);
-        RegionKind::Text { text: self.chars.into_iter().collect(), format }
+        RegionKind::Text {
+            text: self.chars.into_iter().collect(),
+            format,
+        }
     }
 
     /// Paragraph holding character position `idx`.
     pub fn para_of(&self, idx: usize) -> usize {
-        self.chars[..idx.min(self.chars.len())].iter().filter(|c| **c == '\n').count()
+        self.chars[..idx.min(self.chars.len())]
+            .iter()
+            .filter(|c| **c == '\n')
+            .count()
     }
 
     /// Paragraphs touched by `a..b` (at least the one at `a`).
@@ -139,14 +163,16 @@ impl Doc {
     pub fn replace(&mut self, a: usize, b: usize, text: &str, style: &TextStyle) {
         let removed = self.chars[a..b].iter().filter(|c| **c == '\n').count();
         let k = self.para_of(a);
-        self.paras.drain(k + 1..(k + 1 + removed).min(self.paras.len()));
+        self.paras
+            .drain(k + 1..(k + 1 + removed).min(self.paras.len()));
         let new: Vec<char> = text.chars().filter(|c| *c != '\r').collect();
         let added = new.iter().filter(|c| **c == '\n').count();
         let here = self.paras.get(k).copied().unwrap_or_default();
         for _ in 0..added {
             self.paras.insert(k + 1, here);
         }
-        self.styles.splice(a..b, std::iter::repeat_n(style.clone(), new.len()));
+        self.styles
+            .splice(a..b, std::iter::repeat_n(style.clone(), new.len()));
         self.chars.splice(a..b, new);
         let n = self.chars.iter().filter(|c| **c == '\n').count() + 1;
         self.paras.resize(n, ParagraphStyle::default());
@@ -233,7 +259,9 @@ fn cursor_at(i: usize, next_row: bool) -> CCursor {
 
 impl TextLayout {
     fn para_at_index(&self, idx: usize) -> Option<&Para> {
-        self.paras.iter().find(|p| idx >= p.start && idx <= p.start + p.len)
+        self.paras
+            .iter()
+            .find(|p| idx >= p.start && idx <= p.start + p.len)
     }
 
     /// The caret rectangle before character `idx`, as tall as the text beside
@@ -251,10 +279,17 @@ impl TextLayout {
             let glyphs = &row.row.glyphs;
             if at < start + n || (at == start + n && !row.ends_with_newline) {
                 let col = at - start;
-                let g = if col > 0 { glyphs.get(col - 1) } else { glyphs.first() };
+                let g = if col > 0 {
+                    glyphs.get(col - 1)
+                } else {
+                    glyphs.first()
+                };
                 if let Some(g) = g {
                     let top = row.pos.y + g.pos.y - g.font_ascent;
-                    let r = Rect::from_min_max(pos2(rect.min.x, top), pos2(rect.max.x, top + g.font_height));
+                    let r = Rect::from_min_max(
+                        pos2(rect.min.x, top),
+                        pos2(rect.max.x, top + g.font_height),
+                    );
                     return r.translate(p.offset);
                 }
                 break;
@@ -266,7 +301,12 @@ impl TextLayout {
 
     /// The character position nearest to point `at` (region-local).
     pub fn index_at(&self, at: Vec2) -> usize {
-        let p = self.paras.iter().rev().find(|p| at.y >= p.offset.y).or(self.paras.first());
+        let p = self
+            .paras
+            .iter()
+            .rev()
+            .find(|p| at.y >= p.offset.y)
+            .or(self.paras.first());
         match p {
             Some(p) => p.start + p.galley.cursor_from_pos(at - p.offset).index.0.min(p.len),
             None => 0,
@@ -293,8 +333,15 @@ impl TextLayout {
                 let r_a = p.galley.pos_from_cursor(cursor_at(s, true));
                 let r_b = p.galley.pos_from_cursor(cursor_at(e, false));
                 // a selected paragraph break: a little extra width
-                let extra = if hi == p.start + p.len && b > hi && e == r1 { 5.0 } else { 0.0 };
-                let r = Rect::from_min_max(pos2(r_a.min.x, r_a.min.y), pos2(r_b.min.x + extra, r_a.max.y));
+                let extra = if hi == p.start + p.len && b > hi && e == r1 {
+                    5.0
+                } else {
+                    0.0
+                };
+                let r = Rect::from_min_max(
+                    pos2(r_a.min.x, r_a.min.y),
+                    pos2(r_b.min.x + extra, r_a.max.y),
+                );
                 if r.width() > 0.0 {
                     out.push(r.translate(p.offset));
                 }
@@ -324,10 +371,17 @@ impl VnomenApp {
             return family;
         }
         if self.text_fonts.requested.insert(family.clone()) {
-            let (lib, ctx2, fam, name) = (self.font_library.clone(), ctx.clone(), family.clone(), name.to_string());
+            let (lib, ctx2, fam, name) = (
+                self.font_library.clone(),
+                ctx.clone(),
+                family.clone(),
+                name.to_string(),
+            );
             let (bold, italic) = (style.bold, style.italic);
             std::thread::spawn(move || {
-                match fonts::bundled_text_face(&name, bold, italic).or_else(|| lib.load_face(&name, bold, italic)) {
+                match fonts::bundled_text_face(&name, bold, italic)
+                    .or_else(|| lib.load_face(&name, bold, italic))
+                {
                     Some(data) => fonts::add_text_face(&ctx2, &fam, data),
                     None => {
                         if let Ok(mut m) = MISSING.lock() {
@@ -341,12 +395,25 @@ impl VnomenApp {
         let missing = MISSING.lock().is_ok_and(|m| m.contains(&family));
         if style.font.is_some() && (missing || !self.text_fonts.ready.contains(&family)) {
             // the chosen font is loading or not installed: the default face meanwhile
-            return self.text_face(ctx, &TextStyle { font: None, ..style.clone() });
+            return self.text_face(
+                ctx,
+                &TextStyle {
+                    font: None,
+                    ..style.clone()
+                },
+            );
         }
         FontFamily::Proportional
     }
 
-    fn look(&mut self, ctx: &egui::Context, style: &TextStyle, z: f32, color: Color32, spacing: f32) -> Look {
+    fn look(
+        &mut self,
+        ctx: &egui::Context,
+        style: &TextStyle,
+        z: f32,
+        color: Color32,
+        spacing: f32,
+    ) -> Look {
         let size = style.size.unwrap_or(TEXT_SIZE) * PT * z;
         let family = self.text_face(ctx, style);
         let base = FontId::new(size, family.clone());
@@ -358,7 +425,11 @@ impl VnomenApp {
         match style.script {
             Script::Super | Script::Sub => {
                 look.font_id = FontId::new(size * 0.66, family);
-                look.valign = if style.script == Script::Super { Align::TOP } else { Align::BOTTOM };
+                look.valign = if style.script == Script::Super {
+                    Align::TOP
+                } else {
+                    Align::BOTTOM
+                };
             }
             Script::Normal => {}
         }
@@ -369,7 +440,14 @@ impl VnomenApp {
     }
 
     /// Lay out a text region at zoom `z`.
-    pub(crate) fn layout_text(&mut self, ctx: &egui::Context, text: &str, format: &TextFormat, z: f32, color: Color32) -> TextLayout {
+    pub(crate) fn layout_text(
+        &mut self,
+        ctx: &egui::Context,
+        text: &str,
+        format: &TextFormat,
+        z: f32,
+        color: Color32,
+    ) -> TextLayout {
         let chars: Vec<char> = text.chars().collect();
         let styles = format.char_styles(chars.len());
         let wrap = format.width.map(|w| w * z);
@@ -378,7 +456,10 @@ impl VnomenApp {
         for (k, line) in text.split('\n').enumerate() {
             let len = line.chars().count();
             let ps = format.paragraph(k);
-            let mut job = LayoutJob { halign: Align::LEFT, ..Default::default() };
+            let mut job = LayoutJob {
+                halign: Align::LEFT,
+                ..Default::default()
+            };
             job.wrap.max_width = wrap.unwrap_or(f32::INFINITY);
             job.halign = match ps.align {
                 TextAlign::Center => Align::Center,
@@ -388,7 +469,10 @@ impl VnomenApp {
             job.justify = ps.align == TextAlign::Justify;
             if len == 0 {
                 // an empty paragraph still has the height of a line
-                let s = styles.get(start.saturating_sub(1)).cloned().unwrap_or_default();
+                let s = styles
+                    .get(start.saturating_sub(1))
+                    .cloned()
+                    .unwrap_or_default();
                 let look = self.look(ctx, &s, z, color, ps.spacing);
                 job.append("", 0.0, look);
             }
@@ -403,10 +487,16 @@ impl VnomenApp {
                 i = j;
             }
             let galley = ctx.fonts_mut(|f| f.layout_job(job));
-            paras.push(Para { galley, offset: Vec2::ZERO, start, len });
+            paras.push(Para {
+                galley,
+                offset: Vec2::ZERO,
+                start,
+                len,
+            });
             start += len + 1;
         }
-        let width = wrap.unwrap_or_else(|| paras.iter().map(|p| p.galley.size().x).fold(0.0, f32::max));
+        let width =
+            wrap.unwrap_or_else(|| paras.iter().map(|p| p.galley.size().x).fold(0.0, f32::max));
         let mut y = 0.0;
         for (k, p) in paras.iter_mut().enumerate() {
             let x = match format.paragraph(k).align {
@@ -417,7 +507,10 @@ impl VnomenApp {
             p.offset = vec2(x, y);
             y += p.galley.size().y;
         }
-        TextLayout { paras, size: vec2(width.max(4.0 * z), y) }
+        TextLayout {
+            paras,
+            size: vec2(width.max(4.0 * z), y),
+        }
     }
 
     fn text_doc(&self, id: u64) -> Option<Doc> {
@@ -445,7 +538,15 @@ impl VnomenApp {
     }
 
     /// A text region on the page, shown or being edited. Returns its rect.
-    pub(crate) fn text_region_ui(&mut self, ui: &mut Ui, id: u64, top_left: Pos2, origin: Pos2, ghost: Option<Pos2>, faded: bool) -> Rect {
+    pub(crate) fn text_region_ui(
+        &mut self,
+        ui: &mut Ui,
+        id: u64,
+        top_left: Pos2,
+        origin: Pos2,
+        ghost: Option<Pos2>,
+        faded: bool,
+    ) -> Rect {
         let z = self.canvas_zoom;
         let pad = PAD * z;
         let (text, format) = match self.ws.regions.iter().find(|r| r.id == id).map(|r| &r.kind) {
@@ -456,7 +557,9 @@ impl VnomenApp {
         let weak = ui.visuals().weak_text_color();
         let layout = self.layout_text(ui.ctx(), &text, &format, z, color);
         let editing = self.text_editor.as_ref().is_some_and(|e| e.region == id);
-        let content = layout.size.max(vec2(if editing { 60.0 } else { 24.0 }, 20.0) * z);
+        let content = layout
+            .size
+            .max(vec2(if editing { 60.0 } else { 24.0 }, 20.0) * z);
         let rect = Rect::from_min_size(top_left, content + Vec2::splat(2.0 * pad));
         let at = top_left + Vec2::splat(pad);
         let painter = ui.painter().clone();
@@ -479,53 +582,110 @@ impl VnomenApp {
         }
         // ── frame ──
         if editing {
-            painter.rect_stroke(rect.expand(1.0), 3, Stroke::new(1.5, crate::palette::accent()), StrokeKind::Outside);
+            painter.rect_stroke(
+                rect.expand(1.0),
+                3,
+                Stroke::new(1.5, crate::palette::accent()),
+                StrokeKind::Outside,
+            );
         } else if self.is_selected(id) {
-            painter.rect_stroke(rect, 2, Stroke::new(1.2, crate::palette::accent()), StrokeKind::Inside);
+            painter.rect_stroke(
+                rect,
+                2,
+                Stroke::new(1.2, crate::palette::accent()),
+                StrokeKind::Inside,
+            );
             if self.group.contains(&id) {
                 painter.rect_filled(rect, 2, crate::palette::accent().gamma_multiply(0.07));
             }
         } else if resp.hovered() {
-            painter.rect_stroke(rect, 2, Stroke::new(1.0, weak.gamma_multiply(0.5)), StrokeKind::Inside);
+            painter.rect_stroke(
+                rect,
+                2,
+                Stroke::new(1.0, weak.gamma_multiply(0.5)),
+                StrokeKind::Inside,
+            );
         }
         if let Some(g) = ghost {
             let d = g - top_left;
             layout.paint(&painter, at + d, color.gamma_multiply(0.4));
             let r = rect.translate(d);
-            let pts = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
-            painter.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0, weak.gamma_multiply(0.8)), 5.0, 4.0));
+            let pts = [
+                r.left_top(),
+                r.right_top(),
+                r.right_bottom(),
+                r.left_bottom(),
+                r.left_top(),
+            ];
+            painter.extend(egui::Shape::dashed_line(
+                &pts,
+                Stroke::new(1.0, weak.gamma_multiply(0.8)),
+                5.0,
+                4.0,
+            ));
         }
 
         // ── selection and caret ──
         if let Some(ed) = self.text_editor.as_ref().filter(|e| e.region == id) {
             let (a, b) = ed.selection();
             for r in layout.selection_rects(a, b) {
-                painter.rect_filled(r.translate(at.to_vec2()), 1, crate::palette::accent().gamma_multiply(0.28));
+                painter.rect_filled(
+                    r.translate(at.to_vec2()),
+                    1,
+                    crate::palette::accent().gamma_multiply(0.28),
+                );
             }
         }
-        layout.paint(&painter, at, if faded { color.gamma_multiply(0.45) } else { color });
+        layout.paint(
+            &painter,
+            at,
+            if faded {
+                color.gamma_multiply(0.45)
+            } else {
+                color
+            },
+        );
         if let Some(ed) = self.text_editor.as_ref().filter(|e| e.region == id) {
             let c = layout.caret(ed.cursor).translate(at.to_vec2());
             self.caret_page = Some(((c.left_center() - origin) / z).to_pos2());
-            let cursor = Cursor { path: Vec::new(), idx: ed.cursor };
+            let cursor = Cursor {
+                path: Vec::new(),
+                idx: ed.cursor,
+            };
             let alpha = self.caret_alpha(ui.ctx(), id, &cursor, text.len() + ed.anchor * 7919);
             if alpha > 0.0 {
-                painter.line_segment([c.center_top(), c.center_bottom()], Stroke::new(1.6, crate::palette::accent().gamma_multiply(alpha)));
+                painter.line_segment(
+                    [c.center_top(), c.center_bottom()],
+                    Stroke::new(1.6, crate::palette::accent().gamma_multiply(alpha)),
+                );
             }
         }
 
         // ── wrap width: a handle on the right edge ──
         if editing || self.selected == Some(id) {
-            let edge = Rect::from_center_size(rect.right_center(), vec2(8.0, (rect.height() - 8.0).max(8.0)));
-            let hresp = ui.interact(edge, self.wid("vnomen-text-width", id), Sense::click_and_drag());
+            let edge = Rect::from_center_size(
+                rect.right_center(),
+                vec2(8.0, (rect.height() - 8.0).max(8.0)),
+            );
+            let hresp = ui.interact(
+                edge,
+                self.wid("vnomen-text-width", id),
+                Sense::click_and_drag(),
+            );
             if format.width.is_some() || hresp.hovered() || hresp.dragged() {
-                let c = if hresp.hovered() || hresp.dragged() { crate::palette::accent() } else { weak };
+                let c = if hresp.hovered() || hresp.dragged() {
+                    crate::palette::accent()
+                } else {
+                    weak
+                };
                 painter.line_segment([rect.right_top(), rect.right_bottom()], Stroke::new(1.5, c));
             }
             if hresp.hovered() || hresp.dragged() {
                 ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
             }
-            let hresp = hresp.on_hover_text("Drag to set the text width (lines wrap); double-click: no fixed width");
+            let hresp = hresp.on_hover_text(
+                "Drag to set the text width (lines wrap); double-click: no fixed width",
+            );
             if hresp.drag_started() {
                 self.drag_snapshot = Some(self.ws.clone());
             }
@@ -556,7 +716,9 @@ impl VnomenApp {
             }
             let shift = ui.input(|i| i.modifiers.shift);
             let pressed = ui.input(|i| i.pointer.primary_pressed());
-            if let Some(p) = ui.input(|i| i.pointer.interact_pos()).filter(|p| rect.contains(*p))
+            if let Some(p) = ui
+                .input(|i| i.pointer.interact_pos())
+                .filter(|p| rect.contains(*p))
                 && let Some(ed) = self.text_editor.as_mut()
             {
                 let i = layout.index_at(local(p));
@@ -566,7 +728,8 @@ impl VnomenApp {
                 }
             }
             if resp.dragged()
-                && let (Some(p), Some(ed)) = (resp.interact_pointer_pos(), self.text_editor.as_mut())
+                && let (Some(p), Some(ed)) =
+                    (resp.interact_pointer_pos(), self.text_editor.as_mut())
             {
                 ed.move_to(layout.index_at(local(p)), true);
             }
@@ -589,7 +752,11 @@ impl VnomenApp {
         } else {
             if resp.dragged() {
                 let alt = ui.input(|i| i.modifiers.alt);
-                ui.ctx().set_cursor_icon(if alt { CursorIcon::Copy } else { CursorIcon::Grabbing });
+                ui.ctx().set_cursor_icon(if alt {
+                    CursorIcon::Copy
+                } else {
+                    CursorIcon::Grabbing
+                });
             } else if resp.hovered() {
                 ui.ctx().set_cursor_icon(CursorIcon::Text);
             }
@@ -604,8 +771,17 @@ impl VnomenApp {
                 self.end_move(alt);
             }
             if resp.clicked() {
-                let i = resp.interact_pointer_pos().map(|p| layout.index_at(local(p)));
-                self.start_editing(ui.ctx(), id, i.map(|idx| Cursor { path: Vec::new(), idx }));
+                let i = resp
+                    .interact_pointer_pos()
+                    .map(|p| layout.index_at(local(p)));
+                self.start_editing(
+                    ui.ctx(),
+                    id,
+                    i.map(|idx| Cursor {
+                        path: Vec::new(),
+                        idx,
+                    }),
+                );
             }
         }
         if let Some(ed) = self.text_editor.as_mut().filter(|e| e.region == id) {
@@ -616,7 +792,9 @@ impl VnomenApp {
 
     /// Keyboard input for the text being edited (called at the start of a frame).
     pub(crate) fn text_keyboard(&mut self, ctx: &egui::Context) {
-        let Some(id) = self.text_editor.as_ref().map(|e| e.region) else { return };
+        let Some(id) = self.text_editor.as_ref().map(|e| e.region) else {
+            return;
+        };
         if ctx.memory(|m| m.focused().is_some()) {
             return;
         }
@@ -625,7 +803,12 @@ impl VnomenApp {
             i.events.retain(|e| {
                 let take = match e {
                     Event::Text(_) | Event::Paste(_) | Event::Copy | Event::Cut => true,
-                    Event::Key { key, pressed: true, modifiers, .. } => {
+                    Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } => {
                         let cmd = modifiers.command && !modifiers.alt;
                         matches!(
                             key,
@@ -640,7 +823,24 @@ impl VnomenApp {
                                 | Key::Enter
                                 | Key::Escape
                                 | Key::Tab
-                        ) || (cmd && matches!(key, Key::A | Key::B | Key::I | Key::U | Key::E | Key::L | Key::R | Key::J | Key::Num1 | Key::Num2 | Key::Num5)) || (cmd && modifiers.shift && matches!(key, Key::Equals | Key::Plus | Key::Minus))
+                        ) || (cmd
+                            && matches!(
+                                key,
+                                Key::A
+                                    | Key::B
+                                    | Key::I
+                                    | Key::U
+                                    | Key::E
+                                    | Key::L
+                                    | Key::R
+                                    | Key::J
+                                    | Key::Num1
+                                    | Key::Num2
+                                    | Key::Num5
+                            ))
+                            || (cmd
+                                && modifiers.shift
+                                && matches!(key, Key::Equals | Key::Plus | Key::Minus))
                     }
                     _ => false,
                 };
@@ -665,10 +865,17 @@ impl VnomenApp {
         let mut commands = Vec::new();
         let mut events = events.into_iter();
         for e in events.by_ref() {
-            let Some(ed) = self.text_editor.as_mut() else { break };
+            let Some(ed) = self.text_editor.as_mut() else {
+                break;
+            };
             let n = doc.chars.len();
             let (a, b) = ed.selection();
-            let typing = |ed: &TextEditor, doc: &Doc| ed.pending.clone().or_else(|| doc.style_at(a)).unwrap_or_else(|| new_style.clone());
+            let typing = |ed: &TextEditor, doc: &Doc| {
+                ed.pending
+                    .clone()
+                    .or_else(|| doc.style_at(a))
+                    .unwrap_or_else(|| new_style.clone())
+            };
             match e {
                 Event::Text(t) => {
                     let style = typing(ed, &doc);
@@ -710,7 +917,9 @@ impl VnomenApp {
                         Key::R if cmd => commands.push(TextCommand::Align(TextAlign::Right)),
                         Key::J if cmd => commands.push(TextCommand::Align(TextAlign::Justify)),
                         // Ctrl+Shift+"+": superscript, Ctrl+Shift+"-": subscript
-                        Key::Equals | Key::Plus if cmd && shift => commands.push(TextCommand::Super),
+                        Key::Equals | Key::Plus if cmd && shift => {
+                            commands.push(TextCommand::Super)
+                        }
                         Key::Minus if cmd && shift => commands.push(TextCommand::Sub),
                         Key::Num1 if cmd => commands.push(TextCommand::Spacing(1.0)),
                         Key::Num5 if cmd => commands.push(TextCommand::Spacing(1.5)),
@@ -762,7 +971,11 @@ impl VnomenApp {
                             };
                             let c = l.caret(ed.cursor);
                             let x = *ed.h_pos.get_or_insert(c.center().x);
-                            let y = if key == Key::ArrowUp { c.min.y - 2.0 } else { c.max.y + 2.0 };
+                            let y = if key == Key::ArrowUp {
+                                c.min.y - 2.0
+                            } else {
+                                c.max.y + 2.0
+                            };
                             if y < 0.0 || y > l.size.y {
                                 if !shift {
                                     hop = Some(key);
@@ -886,9 +1099,14 @@ impl VnomenApp {
         let style = match self.text_editor.as_ref().and_then(|e| e.pending.clone()) {
             Some(p) => p,
             None if a < b => doc.styles[a].clone(),
-            None => doc.style_at(a).unwrap_or_else(|| self.ws.text_default.style()),
+            None => doc
+                .style_at(a)
+                .unwrap_or_else(|| self.ws.text_default.style()),
         };
-        Some(TextState { style, paragraph: doc.paras.get(doc.para_of(a)).copied().unwrap_or_default() })
+        Some(TextState {
+            style,
+            paragraph: doc.paras.get(doc.para_of(a)).copied().unwrap_or_default(),
+        })
     }
 
     /// Fonts of this worksheet's text, most recently picked first (at most 3).
@@ -910,7 +1128,12 @@ impl VnomenApp {
             }
         }
         add(&self.ws.text_default.font);
-        let mut out: Vec<String> = self.recent_fonts.iter().filter(|f| used.contains(f)).cloned().collect();
+        let mut out: Vec<String> = self
+            .recent_fonts
+            .iter()
+            .filter(|f| used.contains(f))
+            .cloned()
+            .collect();
         for f in used {
             if !out.contains(&f) {
                 out.push(f);
@@ -926,7 +1149,9 @@ impl VnomenApp {
             self.status = "Select a text region (or text in it) to format it".into();
             return;
         };
-        let Some(mut doc) = self.text_doc(id) else { return };
+        let Some(mut doc) = self.text_doc(id) else {
+            return;
+        };
         if !editing {
             self.push_undo(self.ws.clone());
         }
@@ -980,7 +1205,11 @@ impl VnomenApp {
         if a == b {
             // nothing selected: the style of what is typed next
             if let Some(ed) = self.text_editor.as_mut() {
-                let mut s = ed.pending.clone().or_else(|| doc.style_at(a)).unwrap_or_else(|| self.ws.text_default.style());
+                let mut s = ed
+                    .pending
+                    .clone()
+                    .or_else(|| doc.style_at(a))
+                    .unwrap_or_else(|| self.ws.text_default.style());
                 let on = !has(&s);
                 change(&mut s, on);
                 ed.pending = Some(s);

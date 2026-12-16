@@ -27,7 +27,11 @@ pub enum Node {
     Root(Row, Row),
     Abs(Row),
     /// Matrix cells, row by row.
-    Matrix { rows: usize, cols: usize, cells: Vec<Row> },
+    Matrix {
+        rows: usize,
+        cols: usize,
+        cells: Vec<Row>,
+    },
     /// Index written as a subscript: `A[i, j]`.
     Index(Row),
 }
@@ -66,7 +70,11 @@ impl Node {
 
     /// An empty `rows`×`cols` matrix.
     pub fn matrix(rows: usize, cols: usize) -> Node {
-        Node::Matrix { rows, cols, cells: vec![Vec::new(); rows * cols] }
+        Node::Matrix {
+            rows,
+            cols,
+            cells: vec![Vec::new(); rows * cols],
+        }
     }
 
     fn is_empty_structure(&self) -> bool {
@@ -85,15 +93,60 @@ pub struct Cursor {
 /// Characters that belong to a name or number (an operand for `/`).
 /// LaTeX-style names typed after `\`: `\delta` → δ, `\Phi` → Φ.
 pub const GREEK: &[(&str, char)] = &[
-    ("alpha", 'α'), ("beta", 'β'), ("gamma", 'γ'), ("delta", 'δ'), ("epsilon", 'ε'), ("varepsilon", 'ϵ'),
-    ("zeta", 'ζ'), ("eta", 'η'), ("theta", 'θ'), ("vartheta", 'ϑ'), ("iota", 'ι'), ("kappa", 'κ'),
-    ("lambda", 'λ'), ("mu", 'μ'), ("nu", 'ν'), ("xi", 'ξ'), ("omicron", 'ο'), ("pi", 'π'), ("varpi", 'ϖ'),
-    ("rho", 'ρ'), ("varrho", 'ϱ'), ("sigma", 'σ'), ("varsigma", 'ς'), ("tau", 'τ'), ("upsilon", 'υ'),
-    ("phi", 'φ'), ("varphi", 'ϕ'), ("chi", 'χ'), ("psi", 'ψ'), ("omega", 'ω'),
-    ("Alpha", 'Α'), ("Beta", 'Β'), ("Gamma", 'Γ'), ("Delta", 'Δ'), ("Epsilon", 'Ε'), ("Zeta", 'Ζ'),
-    ("Eta", 'Η'), ("Theta", 'Θ'), ("Iota", 'Ι'), ("Kappa", 'Κ'), ("Lambda", 'Λ'), ("Mu", 'Μ'), ("Nu", 'Ν'),
-    ("Xi", 'Ξ'), ("Omicron", 'Ο'), ("Pi", 'Π'), ("Rho", 'Ρ'), ("Sigma", 'Σ'), ("Tau", 'Τ'),
-    ("Upsilon", 'Υ'), ("Phi", 'Φ'), ("Chi", 'Χ'), ("Psi", 'Ψ'), ("Omega", 'Ω'),
+    ("alpha", 'α'),
+    ("beta", 'β'),
+    ("gamma", 'γ'),
+    ("delta", 'δ'),
+    ("epsilon", 'ε'),
+    ("varepsilon", 'ϵ'),
+    ("zeta", 'ζ'),
+    ("eta", 'η'),
+    ("theta", 'θ'),
+    ("vartheta", 'ϑ'),
+    ("iota", 'ι'),
+    ("kappa", 'κ'),
+    ("lambda", 'λ'),
+    ("mu", 'μ'),
+    ("nu", 'ν'),
+    ("xi", 'ξ'),
+    ("omicron", 'ο'),
+    ("pi", 'π'),
+    ("varpi", 'ϖ'),
+    ("rho", 'ρ'),
+    ("varrho", 'ϱ'),
+    ("sigma", 'σ'),
+    ("varsigma", 'ς'),
+    ("tau", 'τ'),
+    ("upsilon", 'υ'),
+    ("phi", 'φ'),
+    ("varphi", 'ϕ'),
+    ("chi", 'χ'),
+    ("psi", 'ψ'),
+    ("omega", 'ω'),
+    ("Alpha", 'Α'),
+    ("Beta", 'Β'),
+    ("Gamma", 'Γ'),
+    ("Delta", 'Δ'),
+    ("Epsilon", 'Ε'),
+    ("Zeta", 'Ζ'),
+    ("Eta", 'Η'),
+    ("Theta", 'Θ'),
+    ("Iota", 'Ι'),
+    ("Kappa", 'Κ'),
+    ("Lambda", 'Λ'),
+    ("Mu", 'Μ'),
+    ("Nu", 'Ν'),
+    ("Xi", 'Ξ'),
+    ("Omicron", 'Ο'),
+    ("Pi", 'Π'),
+    ("Rho", 'Ρ'),
+    ("Sigma", 'Σ'),
+    ("Tau", 'Τ'),
+    ("Upsilon", 'Υ'),
+    ("Phi", 'Φ'),
+    ("Chi", 'Χ'),
+    ("Psi", 'Ψ'),
+    ("Omega", 'Ω'),
 ];
 
 /// Commands besides the Greek letters.
@@ -210,7 +263,18 @@ impl Editor {
     pub fn new(region: u64, source: &str) -> Self {
         let row = from_text(source);
         let idx = row.len();
-        Self { region, row, cursor: Cursor { path: Vec::new(), idx }, context: None, auto_assign: false, auto_at: None, anchor: None }
+        Self {
+            region,
+            row,
+            cursor: Cursor {
+                path: Vec::new(),
+                idx,
+            },
+            context: None,
+            auto_assign: false,
+            auto_at: None,
+            anchor: None,
+        }
     }
 
     pub fn source(&self) -> String {
@@ -252,7 +316,12 @@ impl Editor {
     pub fn selection(&self) -> Option<Selection> {
         let a = self.anchor.as_ref().filter(|a| self.valid(a))?;
         let c = &self.cursor;
-        let k = a.path.iter().zip(&c.path).take_while(|(x, y)| x == y).count();
+        let k = a
+            .path
+            .iter()
+            .zip(&c.path)
+            .take_while(|(x, y)| x == y)
+            .count();
         // each end's span in the common row: a gap, or the whole node it is inside
         let span = |p: &Cursor| match p.path.get(k) {
             None => (p.idx, p.idx),
@@ -264,9 +333,7 @@ impl Editor {
         // part of a name with a subscript (`b_t` of `b_top`): the whole name
         let row = row_at(&self.row, &path);
         let name = |n: &Node| matches!(n, Node::Char(c) if c.is_alphanumeric() || *c == '_');
-        if row[start..end].contains(&Node::Char('_'))
-            && row[start..end].iter().all(name)
-        {
+        if row[start..end].contains(&Node::Char('_')) && row[start..end].iter().all(name) {
             while start > 0 && name(&row[start - 1]) {
                 start -= 1;
             }
@@ -298,12 +365,22 @@ impl Editor {
 
     /// Select `sel` (the caret goes to its end).
     pub fn select(&mut self, sel: &Selection) {
-        self.anchor = Some(Cursor { path: sel.path.clone(), idx: sel.start });
-        self.cursor = Cursor { path: sel.path.clone(), idx: sel.end };
+        self.anchor = Some(Cursor {
+            path: sel.path.clone(),
+            idx: sel.start,
+        });
+        self.cursor = Cursor {
+            path: sel.path.clone(),
+            idx: sel.end,
+        };
     }
 
     pub fn select_all(&mut self) {
-        self.select(&Selection { path: Vec::new(), start: 0, end: self.row.len() });
+        self.select(&Selection {
+            path: Vec::new(),
+            start: 0,
+            end: self.row.len(),
+        });
     }
 
     /// Shift+↑ / Shift+↓: the whole structure around the selection (or caret),
@@ -321,7 +398,11 @@ impl Editor {
             return;
         }
         match path.split_last() {
-            Some((&(ni, _), parent)) => self.select(&Selection { path: parent.to_vec(), start: ni, end: ni + 1 }),
+            Some((&(ni, _), parent)) => self.select(&Selection {
+                path: parent.to_vec(),
+                start: ni,
+                end: ni + 1,
+            }),
             None => self.select_all(),
         }
     }
@@ -347,7 +428,11 @@ impl Editor {
         }
         let path = self.cursor.path.clone();
         if a < b {
-            self.select(&Selection { path, start: a, end: b });
+            self.select(&Selection {
+                path,
+                start: a,
+                end: b,
+            });
         }
     }
 
@@ -359,7 +444,8 @@ impl Editor {
 
     /// The selection as engine text, for the clipboard.
     pub fn selected_text(&self) -> Option<String> {
-        self.selected_nodes().map(|r| row_text(&r).trim().to_string())
+        self.selected_nodes()
+            .map(|r| row_text(&r).trim().to_string())
     }
 
     /// Remove the selected nodes; the caret goes where they were. Returns them.
@@ -367,8 +453,13 @@ impl Editor {
         let s = self.selection()?;
         self.anchor = None;
         self.auto_assign = false;
-        let taken: Row = row_at_mut(&mut self.row, &s.path).drain(s.start..s.end).collect();
-        self.cursor = Cursor { path: s.path, idx: s.start };
+        let taken: Row = row_at_mut(&mut self.row, &s.path)
+            .drain(s.start..s.end)
+            .collect();
+        self.cursor = Cursor {
+            path: s.path,
+            idx: s.start,
+        };
         Some(taken)
     }
 
@@ -395,7 +486,9 @@ impl Editor {
     /// A key typed with a selection: `/` `^` `(` `√` `|` wrap it, anything else
     /// replaces it. Returns true when the key was used up.
     fn type_over_selection(&mut self, c: char) -> bool {
-        let Some(nodes) = self.delete_selection() else { return false };
+        let Some(nodes) = self.delete_selection() else {
+            return false;
+        };
         let wrapped = |nodes: Row| {
             let mut r = vec![Node::Char('(')];
             r.extend(nodes);
@@ -405,7 +498,11 @@ impl Editor {
         match c {
             '/' | '÷' => self.insert_structure(Node::Frac(nodes, Vec::new()), 1),
             '^' => {
-                let base = if is_atomic(&nodes) { nodes } else { wrapped(nodes) };
+                let base = if is_atomic(&nodes) {
+                    nodes
+                } else {
+                    wrapped(nodes)
+                };
                 self.insert_nodes(base);
                 self.insert_structure(Node::Sup(Vec::new()), 0);
             }
@@ -433,7 +530,10 @@ impl Editor {
             return false;
         };
         self.anchor = None;
-        self.cursor = Cursor { path: s.path, idx: if to_end { s.end } else { s.start } };
+        self.cursor = Cursor {
+            path: s.path,
+            idx: if to_end { s.end } else { s.start },
+        };
         true
     }
 
@@ -445,7 +545,13 @@ impl Editor {
         let row = row_at(&self.row, &self.cursor.path);
         match self.cursor.idx.checked_sub(1).and_then(|i| row.get(i)) {
             None => false,
-            Some(Node::Char(c)) => !(c.is_ascii_digit() || matches!(c, '.' | '=' | '+' | '-' | '*' | '/' | '(' | ',' | '<' | '>' | ' ' | ':')),
+            Some(Node::Char(c)) => {
+                !(c.is_ascii_digit()
+                    || matches!(
+                        c,
+                        '.' | '=' | '+' | '-' | '*' | '/' | '(' | ',' | '<' | '>' | ' ' | ':'
+                    ))
+            }
             Some(_) => true,
         }
     }
@@ -476,9 +582,15 @@ impl Editor {
                 self.auto_at = None;
                 return;
             }
-            if self.definition_head().is_some_and(|name| !self.context.as_ref().is_some_and(|env| env.is_defined(&name))) {
+            if self.definition_head().is_some_and(|name| {
+                !self
+                    .context
+                    .as_ref()
+                    .is_some_and(|env| env.is_defined(&name))
+            }) {
                 // a new name (a unit name too: it becomes a variable) (or f(x) of a new f): "=" means define
-                self.row.splice(idx..idx, [Node::Char(':'), Node::Char('=')]);
+                self.row
+                    .splice(idx..idx, [Node::Char(':'), Node::Char('=')]);
                 self.cursor.idx += 2;
                 self.auto_assign = true;
                 self.auto_at = Some(idx);
@@ -506,7 +618,10 @@ impl Editor {
             ' ' => self.exit_right(),
             '(' => {
                 // Typing "sqrt(" or "abs(" becomes the 2-D structure directly.
-                for (name, node) in [("sqrt", Node::Sqrt(Vec::new())), ("abs", Node::Abs(Vec::new()))] {
+                for (name, node) in [
+                    ("sqrt", Node::Sqrt(Vec::new())),
+                    ("abs", Node::Abs(Vec::new())),
+                ] {
                     if self.word_before_cursor() == name {
                         let idx = self.cursor.idx;
                         self.current_mut().drain(idx - name.len()..idx);
@@ -529,10 +644,21 @@ impl Editor {
         if self.cursor.idx != self.row.len() {
             return None;
         }
-        let text: String = self.row.iter().map(|n| if let Node::Char(c) = n { Some(*c) } else { None }).collect::<Option<_>>()?;
+        let text: String = self
+            .row
+            .iter()
+            .map(|n| {
+                if let Node::Char(c) = n {
+                    Some(*c)
+                } else {
+                    None
+                }
+            })
+            .collect::<Option<_>>()?;
         let is_name = |s: &str| {
             let mut cs = s.chars();
-            cs.next().is_some_and(char::is_alphabetic) && cs.all(|c| is_operand_char(c) && c != '.' && c != '\'')
+            cs.next().is_some_and(char::is_alphabetic)
+                && cs.all(|c| is_operand_char(c) && c != '.' && c != '\'')
         };
         let text = text.trim();
         if is_name(text) {
@@ -540,7 +666,8 @@ impl Editor {
         }
         let (name, rest) = text.split_once('(')?;
         let params = rest.strip_suffix(')')?;
-        let ok = is_name(name) && (params.trim().is_empty() || params.split(',').all(|p| is_name(p.trim())));
+        let ok = is_name(name)
+            && (params.trim().is_empty() || params.split(',').all(|p| is_name(p.trim())));
         ok.then(|| name.to_string())
     }
 
@@ -550,7 +677,8 @@ impl Editor {
     pub fn word_at_caret(&self) -> Option<(String, bool)> {
         let row = self.current();
         let idx = self.cursor.idx;
-        let part = |n: Option<&Node>| matches!(n, Some(Node::Char(c)) if c.is_alphanumeric() || *c == '_');
+        let part =
+            |n: Option<&Node>| matches!(n, Some(Node::Char(c)) if c.is_alphanumeric() || *c == '_');
         if part(row.get(idx)) {
             return None;
         }
@@ -565,18 +693,24 @@ impl Editor {
         if a == idx || !matches!(row.get(a), Some(Node::Char(c)) if c.is_alphabetic()) {
             return None;
         }
-        let word: String = row[a..idx].iter().map(|n| if let Node::Char(c) = n { *c } else { ' ' }).collect();
+        let word: String = row[a..idx]
+            .iter()
+            .map(|n| if let Node::Char(c) = n { *c } else { ' ' })
+            .collect();
         let mut k = a;
         while k > 0 && matches!(row.get(k - 1), Some(Node::Char(' '))) {
             k -= 1;
         }
-        let after_number = k > 0 && matches!(row.get(k - 1), Some(Node::Char(c)) if c.is_ascii_digit() || *c == '.');
+        let after_number = k > 0
+            && matches!(row.get(k - 1), Some(Node::Char(c)) if c.is_ascii_digit() || *c == '.');
         Some((word, after_number))
     }
 
     /// Replace the name before the caret (see [`Self::word_at_caret`]) by `name`.
     pub fn complete_word(&mut self, name: &str) {
-        let Some((word, _)) = self.word_at_caret() else { return };
+        let Some((word, _)) = self.word_at_caret() else {
+            return;
+        };
         let idx = self.cursor.idx;
         let start = idx - word.chars().count();
         let row = self.current_mut();
@@ -593,21 +727,28 @@ impl Editor {
     /// The row is one plain word (letters only, caret at its end) that is not a
     /// name in use: a space after it starts a sentence, so the region becomes text.
     pub fn plain_word(&self) -> Option<String> {
-        if !self.cursor.path.is_empty() || self.cursor.idx != self.row.len() || self.row.is_empty() {
+        if !self.cursor.path.is_empty() || self.cursor.idx != self.row.len() || self.row.is_empty()
+        {
             return None;
         }
-        let word: String = self.row.iter().map(|n| match n {
-            Node::Char(c) if c.is_alphabetic() => Some(*c),
-            _ => None,
-        }).collect::<Option<_>>()?;
+        let word: String = self
+            .row
+            .iter()
+            .map(|n| match n {
+                Node::Char(c) if c.is_alphabetic() => Some(*c),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
         let known = self.context.as_ref().is_some_and(|env| env.is_known(&word));
         (!known).then_some(word)
     }
 
     /// True while an automatic `:=` typed in this edit is still there (show the note).
     pub fn assign_note(&self) -> bool {
-        self.auto_at
-            .is_some_and(|i| self.row.get(i) == Some(&Node::Char(':')) && self.row.get(i + 1) == Some(&Node::Char('=')))
+        self.auto_at.is_some_and(|i| {
+            self.row.get(i) == Some(&Node::Char(':'))
+                && self.row.get(i + 1) == Some(&Node::Char('='))
+        })
     }
 
     /// Position of the `\` of a command being typed (`\del|`), if any.
@@ -626,9 +767,20 @@ impl Editor {
     /// the `\` (as `\` alone did before), then is typed as usual.
     /// Returns true when `c` was used up.
     fn command_char(&mut self, c: char) -> bool {
-        let Some(start) = self.pending_command() else { return false };
+        let Some(start) = self.pending_command() else {
+            return false;
+        };
         let idx = self.cursor.idx;
-        let name: String = self.current()[start + 1..idx].iter().filter_map(|n| if let Node::Char(c) = n { Some(*c) } else { None }).collect();
+        let name: String = self.current()[start + 1..idx]
+            .iter()
+            .filter_map(|n| {
+                if let Node::Char(c) = n {
+                    Some(*c)
+                } else {
+                    None
+                }
+            })
+            .collect();
         if c.is_ascii_alphabetic() {
             let word = format!("{name}{c}");
             if let Some(&(_, letter)) = GREEK.iter().find(|(n, _)| *n == word) {
@@ -642,7 +794,12 @@ impl Editor {
                 self.insert_structure(Node::Sqrt(Vec::new()), 0);
                 return true;
             }
-            if GREEK.iter().map(|(n, _)| *n).chain(COMMANDS.iter().copied()).any(|n| n.starts_with(&word)) {
+            if GREEK
+                .iter()
+                .map(|(n, _)| *n)
+                .chain(COMMANDS.iter().copied())
+                .any(|n| n.starts_with(&word))
+            {
                 self.insert_char(c);
                 return true;
             }
@@ -658,14 +815,19 @@ impl Editor {
 
     /// True when the caret is at the top level of a matrix cell (not inside f(…)).
     fn in_matrix_cell(&self) -> bool {
-        self.matrix_depth().is_some() && self.matrix_depth() == self.cursor.path.len().checked_sub(1) && !self.has_open_paren()
+        self.matrix_depth().is_some()
+            && self.matrix_depth() == self.cursor.path.len().checked_sub(1)
+            && !self.has_open_paren()
     }
 
     /// Path depth of the innermost matrix around the caret.
     fn matrix_depth(&self) -> Option<usize> {
         (0..self.cursor.path.len()).rev().find(|&d| {
             let (ni, _) = self.cursor.path[d];
-            matches!(row_at(&self.row, &self.cursor.path[..d])[ni], Node::Matrix { .. })
+            matches!(
+                row_at(&self.row, &self.cursor.path[..d])[ni],
+                Node::Matrix { .. }
+            )
         })
     }
 
@@ -674,7 +836,9 @@ impl Editor {
         let d = self.matrix_depth()?;
         let (ni, s) = self.cursor.path[d];
         let node = &mut row_at_mut(&mut self.row, &self.cursor.path[..d])[ni];
-        let Node::Matrix { cols, .. } = node else { return None };
+        let Node::Matrix { cols, .. } = node else {
+            return None;
+        };
         let (r, c) = (s / *cols, s % *cols);
         Some((d, node, r, c))
     }
@@ -692,7 +856,9 @@ impl Editor {
 
     /// `,` → next column, `;` → first column of the next row; adds one at the end.
     fn matrix_next(&mut self, next_row: bool) {
-        let Some((d, _, r, c)) = self.matrix_at() else { return };
+        let Some((d, _, r, c)) = self.matrix_at() else {
+            return;
+        };
         let (rows, cols) = self.matrix_size(d);
         if next_row {
             if r + 1 >= rows {
@@ -718,8 +884,12 @@ impl Editor {
     /// Insert an empty row (or column) at position `at` of the innermost matrix.
     /// The caret stays in the same cell.
     fn matrix_insert(&mut self, row: bool, at: usize) {
-        let Some((d, node, r, c)) = self.matrix_at() else { return };
-        let Node::Matrix { rows, cols, cells } = node else { return };
+        let Some((d, node, r, c)) = self.matrix_at() else {
+            return;
+        };
+        let Node::Matrix { rows, cols, cells } = node else {
+            return;
+        };
         if row {
             for k in 0..*cols {
                 cells.insert(at * *cols + k, Vec::new());
@@ -731,7 +901,10 @@ impl Editor {
             }
             *cols += 1;
         }
-        let (r, c) = (if row && at <= r { r + 1 } else { r }, if !row && at <= c { c + 1 } else { c });
+        let (r, c) = (
+            if row && at <= r { r + 1 } else { r },
+            if !row && at <= c { c + 1 } else { c },
+        );
         let idx = self.cursor.idx;
         self.goto_cell(d, r, c);
         self.cursor.idx = idx;
@@ -739,16 +912,26 @@ impl Editor {
 
     /// Ribbon commands: add a row below / a column right of the caret's cell.
     pub fn matrix_add(&mut self, row: bool) -> bool {
-        let Some((d, _, r, c)) = self.matrix_at() else { return false };
+        let Some((d, _, r, c)) = self.matrix_at() else {
+            return false;
+        };
         self.matrix_insert(row, if row { r + 1 } else { c + 1 });
-        if row { self.goto_cell(d, r + 1, c) } else { self.goto_cell(d, r, c + 1) }
+        if row {
+            self.goto_cell(d, r + 1, c)
+        } else {
+            self.goto_cell(d, r, c + 1)
+        }
         true
     }
 
     /// Ribbon commands: delete the caret's row / column (the last one removes the matrix).
     pub fn matrix_remove(&mut self, row: bool) -> bool {
-        let Some((d, node, r, c)) = self.matrix_at() else { return false };
-        let Node::Matrix { rows, cols, cells } = node else { return false };
+        let Some((d, node, r, c)) = self.matrix_at() else {
+            return false;
+        };
+        let Node::Matrix { rows, cols, cells } = node else {
+            return false;
+        };
         if (row && *rows == 1) || (!row && *cols == 1) {
             let ni = self.cursor.path[d].0;
             self.cursor.path.truncate(d);
@@ -815,7 +998,10 @@ impl Editor {
         let start = operand_start(row, idx);
         let mut num: Row = row.drain(start..idx).collect();
         // "(a+b)/" → numerator a+b: the fraction bar already groups it.
-        if num.len() >= 2 && num[0] == Node::Char('(') && matching_close(&num, 0) == Some(num.len() - 1) {
+        if num.len() >= 2
+            && num[0] == Node::Char('(')
+            && matching_close(&num, 0) == Some(num.len() - 1)
+        {
             num.pop();
             num.remove(0);
         }
@@ -873,7 +1059,9 @@ impl Editor {
         }
         self.anchor = None;
         let idx = self.cursor.idx;
-        let Some(n) = self.current().get(idx) else { return };
+        let Some(n) = self.current().get(idx) else {
+            return;
+        };
         match n {
             Node::Char(_) => {
                 self.current_mut().remove(idx);
@@ -950,7 +1138,11 @@ impl Editor {
             let node = &row_at(&self.row, &self.cursor.path[..depth])[ni];
             if let Node::Matrix { rows, cols, .. } = node {
                 let r = s / cols;
-                let target = if down { (r + 1 < *rows).then(|| s + cols) } else { r.checked_sub(1).map(|_| s - cols) };
+                let target = if down {
+                    (r + 1 < *rows).then(|| s + cols)
+                } else {
+                    r.checked_sub(1).map(|_| s - cols)
+                };
                 if let Some(t) = target {
                     let len = node.slot(t).len();
                     self.cursor.path.truncate(depth);
@@ -1008,7 +1200,9 @@ fn is_atomic(row: &Row) -> bool {
             }
             // f(x, y) or (a + b): a group closed by the final ')'
             match matching_open(&nodes.to_vec(), nodes.len() - 1) {
-                Some(k) if nodes.last() == Some(&Node::Char(')')) => nodes[..k].iter().all(name_char),
+                Some(k) if nodes.last() == Some(&Node::Char(')')) => {
+                    nodes[..k].iter().all(name_char)
+                }
                 _ => false,
             }
         }
@@ -1094,7 +1288,11 @@ pub fn from_text(source: &str) -> Row {
                 push_str(&mut row, ":=");
                 push_expr(&mut row, &body);
             }
-            Stmt::Eval { expr, explicit, unit } => {
+            Stmt::Eval {
+                expr,
+                explicit,
+                unit,
+            } => {
                 push_expr(&mut row, &expr);
                 if explicit {
                     row.push(Node::Char('='));
@@ -1129,8 +1327,14 @@ fn prec(e: &Expr) -> u8 {
         ExprKind::Assign { .. } => 0,
         ExprKind::Binary { op: BinOp::Div, .. } => 100,
         ExprKind::Unary { op: UnOp::Neg, .. } => 7,
-        ExprKind::Unary { op: UnOp::Factorial, .. } => 11,
-        ExprKind::Unary { op: UnOp::Unit, expr } => prec(expr),
+        ExprKind::Unary {
+            op: UnOp::Factorial,
+            ..
+        } => 11,
+        ExprKind::Unary {
+            op: UnOp::Unit,
+            expr,
+        } => prec(expr),
         ExprKind::Binary { op, .. } => op.precedence(),
     }
 }
@@ -1157,10 +1361,18 @@ fn push_expr(row: &mut Row, e: &Expr) {
         ExprKind::Imag(v) => push_str(row, &format!("{v}i")),
         ExprKind::Var(name) => push_str(row, name),
         ExprKind::Matrix { rows, cols, items } => {
-            row.push(Node::Matrix { rows: *rows, cols: *cols, cells: items.iter().map(expr_row).collect() });
+            row.push(Node::Matrix {
+                rows: *rows,
+                cols: *cols,
+                cells: items.iter().map(expr_row).collect(),
+            });
         }
         ExprKind::Index { target, indices } => {
-            push_wrapped(row, target, prec(target) < 100 || matches!(target.kind, ExprKind::Binary { .. }));
+            push_wrapped(
+                row,
+                target,
+                prec(target) < 100 || matches!(target.kind, ExprKind::Binary { .. }),
+            );
             let mut idx = Vec::new();
             for (k, a) in indices.iter().enumerate() {
                 if k > 0 {
@@ -1175,26 +1387,51 @@ fn push_expr(row: &mut Row, e: &Expr) {
             push_str(row, ":=");
             push_expr(row, value);
         }
-        ExprKind::Unary { op: UnOp::Neg, expr } => {
+        ExprKind::Unary {
+            op: UnOp::Neg,
+            expr,
+        } => {
             row.push(Node::Char('-'));
             push_wrapped(row, expr, prec(expr) < 7);
         }
-        ExprKind::Unary { op: UnOp::Factorial, expr } => {
-            push_wrapped(row, expr, prec(expr) < 100 || matches!(expr.kind, ExprKind::Binary { op: BinOp::Div, .. }));
+        ExprKind::Unary {
+            op: UnOp::Factorial,
+            expr,
+        } => {
+            push_wrapped(
+                row,
+                expr,
+                prec(expr) < 100 || matches!(expr.kind, ExprKind::Binary { op: BinOp::Div, .. }),
+            );
             row.push(Node::Char('!'));
         }
-        ExprKind::Unary { op: UnOp::Unit, expr } => push_expr(row, expr),
+        ExprKind::Unary {
+            op: UnOp::Unit,
+            expr,
+        } => push_expr(row, expr),
         // "5 m": a number and its unit, typed without '*'
-        ExprKind::Binary { op: BinOp::Mul, lhs, rhs }
-            if matches!(lhs.kind, ExprKind::Num(_) | ExprKind::Matrix { .. })
-                && matches!(rhs.kind, ExprKind::Unary { op: UnOp::Unit, .. }) =>
+        ExprKind::Binary {
+            op: BinOp::Mul,
+            lhs,
+            rhs,
+        } if matches!(lhs.kind, ExprKind::Num(_) | ExprKind::Matrix { .. })
+            && matches!(rhs.kind, ExprKind::Unary { op: UnOp::Unit, .. }) =>
         {
             push_expr(row, lhs);
             push_expr(row, rhs);
         }
-        ExprKind::Binary { op: BinOp::Div, lhs, rhs } => row.push(Node::Frac(expr_row(lhs), expr_row(rhs))),
-        ExprKind::Binary { op: BinOp::Pow, lhs, rhs } => {
-            let paren = prec(lhs) <= 9 || matches!(lhs.kind, ExprKind::Binary { op: BinOp::Div, .. });
+        ExprKind::Binary {
+            op: BinOp::Div,
+            lhs,
+            rhs,
+        } => row.push(Node::Frac(expr_row(lhs), expr_row(rhs))),
+        ExprKind::Binary {
+            op: BinOp::Pow,
+            lhs,
+            rhs,
+        } => {
+            let paren =
+                prec(lhs) <= 9 || matches!(lhs.kind, ExprKind::Binary { op: BinOp::Div, .. });
             push_wrapped(row, lhs, paren);
             row.push(Node::Sup(expr_row(rhs)));
         }
@@ -1280,21 +1517,51 @@ mod tests {
     #[test]
     fn navigation_through_fraction() {
         let mut e = typed("a/b");
-        assert_eq!(e.cursor, Cursor { path: vec![(0, 1)], idx: 1 });
+        assert_eq!(
+            e.cursor,
+            Cursor {
+                path: vec![(0, 1)],
+                idx: 1
+            }
+        );
         e.vertical(false);
         assert_eq!(e.cursor.path, vec![(0, 0)]);
         e.right(); // end of numerator → start of denominator
-        assert_eq!(e.cursor, Cursor { path: vec![(0, 1)], idx: 0 });
+        assert_eq!(
+            e.cursor,
+            Cursor {
+                path: vec![(0, 1)],
+                idx: 0
+            }
+        );
         e.end();
         e.right(); // leave fraction
-        assert_eq!(e.cursor, Cursor { path: vec![], idx: 1 });
+        assert_eq!(
+            e.cursor,
+            Cursor {
+                path: vec![],
+                idx: 1
+            }
+        );
         e.left(); // enter denominator from the right
-        assert_eq!(e.cursor, Cursor { path: vec![(0, 1)], idx: 1 });
+        assert_eq!(
+            e.cursor,
+            Cursor {
+                path: vec![(0, 1)],
+                idx: 1
+            }
+        );
         e.home();
         e.left();
         e.left(); // numerator → before fraction
         e.left();
-        assert_eq!(e.cursor, Cursor { path: vec![], idx: 0 });
+        assert_eq!(
+            e.cursor,
+            Cursor {
+                path: vec![],
+                idx: 0
+            }
+        );
     }
 
     #[test]
@@ -1351,7 +1618,9 @@ mod tests {
         for src in sources {
             let back = to_text(&from_text(src));
             let a = engine::parse_statement(src).unwrap().unwrap();
-            let b = engine::parse_statement(&back).unwrap_or_else(|e| panic!("{src} → {back}: {e}")).unwrap();
+            let b = engine::parse_statement(&back)
+                .unwrap_or_else(|e| panic!("{src} → {back}: {e}"))
+                .unwrap();
             assert_eq!(stmt_key(&a), stmt_key(&b), "{src} → {back}");
         }
     }
@@ -1361,9 +1630,11 @@ mod tests {
         match s {
             Stmt::Assign { name, expr } => format!("{name}:={expr}"),
             Stmt::FnDef { name, params, body } => format!("{name}({}):={body}", params.join(",")),
-            Stmt::Eval { expr, unit, .. } => {
-                format!("{expr}={}", unit.as_ref().map(|u| u.to_string()).unwrap_or_default()).replace(char::is_whitespace, "")
-            }
+            Stmt::Eval { expr, unit, .. } => format!(
+                "{expr}={}",
+                unit.as_ref().map(|u| u.to_string()).unwrap_or_default()
+            )
+            .replace(char::is_whitespace, ""),
             Stmt::Symbolic { expr } => format!("{expr}→"),
         }
     }
@@ -1407,7 +1678,11 @@ mod tests {
         e.begin_select();
         e.left();
         e.left();
-        assert_eq!(sel_text(&e), "b/c", "leaving into a fraction selects all of it");
+        assert_eq!(
+            sel_text(&e),
+            "b/c",
+            "leaving into a fraction selects all of it"
+        );
         for _ in 0..4 {
             e.left();
         }
@@ -1432,13 +1707,22 @@ mod tests {
     fn subscript_names_and_words() {
         let mut e = Editor::new(0, "2*b_top");
         // select "top" only
-        e.anchor = Some(Cursor { path: vec![], idx: 4 });
+        e.anchor = Some(Cursor {
+            path: vec![],
+            idx: 4,
+        });
         assert_eq!(sel_text(&e), "top");
         // from inside "b" across the "_": the whole name
-        e.anchor = Some(Cursor { path: vec![], idx: 3 });
+        e.anchor = Some(Cursor {
+            path: vec![],
+            idx: 3,
+        });
         e.cursor.idx = 5;
         assert_eq!(sel_text(&e), "b_top");
-        e.set_cursor(Cursor { path: vec![], idx: 1 });
+        e.set_cursor(Cursor {
+            path: vec![],
+            idx: 1,
+        });
         e.select_word();
         assert_eq!(sel_text(&e), "2");
         e.select_all();
@@ -1488,10 +1772,16 @@ mod tests {
         let mut f = Editor::new(1, "M:=2*");
         f.paste_text(&piece);
         assert_eq!(f.source().replace(' ', ""), "M:=2*(F*L)/4");
-        assert!(matches!(f.row.last(), Some(Node::Frac(..))), "the fraction stays a fraction");
+        assert!(
+            matches!(f.row.last(), Some(Node::Frac(..))),
+            "the fraction stays a fraction"
+        );
         // a selection is replaced by the paste
         let mut g = Editor::new(2, "x+y");
-        g.anchor = Some(Cursor { path: vec![], idx: 2 });
+        g.anchor = Some(Cursor {
+            path: vec![],
+            idx: 2,
+        });
         g.paste_text("z^2");
         assert_eq!(g.source(), "x+z^2");
     }
@@ -1505,7 +1795,11 @@ mod tests {
         assert_eq!(e.source().replace(' ', ""), "A*B_top");
         let mut e = Editor::new(0, "");
         e.type_str("12 k");
-        assert_eq!(e.word_at_caret(), Some(("k".to_string(), true)), "after a number: a unit");
+        assert_eq!(
+            e.word_at_caret(),
+            Some(("k".to_string(), true)),
+            "after a number: a unit"
+        );
         e.type_str("+3");
         assert_eq!(e.word_at_caret(), None);
     }
@@ -1528,7 +1822,10 @@ mod tests {
         assert_eq!(with("", "f(t)=t^2").source().replace(' ', ""), "f(t):=t^2");
         // a known name, a call with values, or an expression: "=" shows a value
         assert_eq!(with("x := 2", "x=").source().replace(' ', ""), "x=");
-        assert_eq!(with("f(t) := t", "f(3)=").source().replace(' ', ""), "f(3)=");
+        assert_eq!(
+            with("f(t) := t", "f(3)=").source().replace(' ', ""),
+            "f(3)="
+        );
         assert_eq!(with("", "2+3=").source().replace(' ', ""), "2+3=");
         // a unit name starting a region is a new variable (A the area, not the ampere)
         assert_eq!(with("", "A=5").source().replace(' ', ""), "A:=5");
@@ -1552,7 +1849,9 @@ mod tests {
     #[test]
     fn plain_words_become_text() {
         let mut e = Editor::new(0, "");
-        e.context = Some(std::rc::Rc::new(Worksheet::from_script("x := 1").env_before(u64::MAX)));
+        e.context = Some(std::rc::Rc::new(
+            Worksheet::from_script("x := 1").env_before(u64::MAX),
+        ));
         e.type_str("Beam");
         assert_eq!(e.plain_word().as_deref(), Some("Beam"));
         let check = |keys: &str| {

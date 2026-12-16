@@ -28,7 +28,12 @@ impl VnomenApp {
 
     /// Regions matching the query, in reading order (top to bottom, then left to right).
     pub(crate) fn search_matches(&self) -> Vec<u64> {
-        let Some(q) = self.search.as_ref().map(|s| s.query.trim().to_lowercase()).filter(|q| !q.is_empty()) else {
+        let Some(q) = self
+            .search
+            .as_ref()
+            .map(|s| s.query.trim().to_lowercase())
+            .filter(|q| !q.is_empty())
+        else {
             return Vec::new();
         };
         let mut found: Vec<(f32, f32, u64)> = self
@@ -56,7 +61,9 @@ impl VnomenApp {
 
     /// The find bar, over the top right corner of the page.
     pub(crate) fn search_ui(&mut self, ctx: &egui::Context) {
-        let (Some(canvas), Some(_)) = (self.canvas_rect, self.search.as_ref()) else { return };
+        let (Some(canvas), Some(_)) = (self.canvas_rect, self.search.as_ref()) else {
+            return;
+        };
         let matches = self.search_matches();
         let mut close = false;
         let mut step: i32 = 0;
@@ -65,51 +72,85 @@ impl VnomenApp {
             .fixed_pos(pos)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        let s = self.search.as_mut().expect("open");
-                        let edit = ui.add(
-                            egui::TextEdit::singleline(&mut s.query)
-                                .hint_text("Find in worksheet")
-                                .desired_width(200.0)
-                                .id(egui::Id::unique("vnomen-find-text")),
-                        );
-                        if s.focus {
-                            edit.request_focus();
-                            if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), edit.id) {
-                                let all = egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(s.query.chars().count()));
-                                state.cursor.set_char_range(Some(all));
-                                state.store(ui.ctx(), edit.id);
+                egui::Frame::popup(ui.style())
+                    .inner_margin(egui::Margin::symmetric(10, 6))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            let s = self.search.as_mut().expect("open");
+                            let edit = ui.add(
+                                egui::TextEdit::singleline(&mut s.query)
+                                    .hint_text("Find in worksheet")
+                                    .desired_width(200.0)
+                                    .id(egui::Id::unique("vnomen-find-text")),
+                            );
+                            if s.focus {
+                                edit.request_focus();
+                                if let Some(mut state) =
+                                    egui::TextEdit::load_state(ui.ctx(), edit.id)
+                                {
+                                    let all = egui::text::CCursorRange::two(
+                                        egui::text::CCursor::new(0),
+                                        egui::text::CCursor::new(s.query.chars().count()),
+                                    );
+                                    state.cursor.set_char_range(Some(all));
+                                    state.store(ui.ctx(), edit.id);
+                                }
+                                s.focus = false;
                             }
-                            s.focus = false;
-                        }
-                        if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
-                            close = true;
-                        }
-                        if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                            step = if ui.input(|i| i.modifiers.shift) { -1 } else { 1 };
-                            edit.request_focus();
-                        }
-                        let count = if s.query.trim().is_empty() {
-                            String::new()
-                        } else if matches.is_empty() {
-                            "No matches".into()
-                        } else {
-                            format!("{} of {}", s.current.min(matches.len() - 1) + 1, matches.len())
-                        };
-                        ui.add_sized([74.0, 20.0], egui::Label::new(RichText::new(count).size(12.0).color(ui.visuals().weak_text_color())));
-                        let any = !matches.is_empty();
-                        if ui.add_enabled(any, egui::Button::new("↑").frame(false)).on_hover_text("Previous (Shift+Enter)").clicked() {
-                            step = -1;
-                        }
-                        if ui.add_enabled(any, egui::Button::new("↓").frame(false)).on_hover_text("Next (Enter)").clicked() {
-                            step = 1;
-                        }
-                        if ui.add(egui::Button::new("✕").frame(false)).on_hover_text("Close (Esc)").clicked() {
-                            close = true;
-                        }
+                            if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
+                                close = true;
+                            }
+                            if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                                step = if ui.input(|i| i.modifiers.shift) {
+                                    -1
+                                } else {
+                                    1
+                                };
+                                edit.request_focus();
+                            }
+                            let count = if s.query.trim().is_empty() {
+                                String::new()
+                            } else if matches.is_empty() {
+                                "No matches".into()
+                            } else {
+                                format!(
+                                    "{} of {}",
+                                    s.current.min(matches.len() - 1) + 1,
+                                    matches.len()
+                                )
+                            };
+                            ui.add_sized(
+                                [74.0, 20.0],
+                                egui::Label::new(
+                                    RichText::new(count)
+                                        .size(12.0)
+                                        .color(ui.visuals().weak_text_color()),
+                                ),
+                            );
+                            let any = !matches.is_empty();
+                            if ui
+                                .add_enabled(any, egui::Button::new("↑").frame(false))
+                                .on_hover_text("Previous (Shift+Enter)")
+                                .clicked()
+                            {
+                                step = -1;
+                            }
+                            if ui
+                                .add_enabled(any, egui::Button::new("↓").frame(false))
+                                .on_hover_text("Next (Enter)")
+                                .clicked()
+                            {
+                                step = 1;
+                            }
+                            if ui
+                                .add(egui::Button::new("✕").frame(false))
+                                .on_hover_text("Close (Esc)")
+                                .clicked()
+                            {
+                                close = true;
+                            }
+                        });
                     });
-                });
             });
         // Esc on the page closes the bar too, unless it ends editing a region
         let editing = self.editor.is_some() || self.text_editor.is_some() || self.editing.is_some();

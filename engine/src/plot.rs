@@ -53,7 +53,12 @@ pub enum TraceStyle {
 }
 
 impl TraceStyle {
-    pub const ALL: [TraceStyle; 4] = [TraceStyle::Auto, TraceStyle::Line, TraceStyle::Dots, TraceStyle::Both];
+    pub const ALL: [TraceStyle; 4] = [
+        TraceStyle::Auto,
+        TraceStyle::Line,
+        TraceStyle::Dots,
+        TraceStyle::Both,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -117,7 +122,12 @@ impl PlotSpec {
     }
 
     pub fn new(traces: &[&str], x_min: f64, x_max: f64) -> Self {
-        Self { traces: traces.iter().map(|t| t.to_string()).collect(), x_min, x_max, ..Self::default() }
+        Self {
+            traces: traces.iter().map(|t| t.to_string()).collect(),
+            x_min,
+            x_max,
+            ..Self::default()
+        }
     }
 
     /// Zoom by `factor` (< 1 zooms in) around the point (`cx`, `cy`); a `None`
@@ -182,7 +192,11 @@ const MAX_DEPTH: u32 = 5;
 
 /// Evaluate every trace of `spec` with the definitions in `env`.
 pub fn compute(env: &Env, spec: &PlotSpec) -> PlotData {
-    let (x0, x1) = if spec.x_max > spec.x_min { (spec.x_min, spec.x_max) } else { (-10.0, 10.0) };
+    let (x0, x1) = if spec.x_max > spec.x_min {
+        (spec.x_min, spec.x_max)
+    } else {
+        (-10.0, 10.0)
+    };
     let traces: Vec<Trace> = spec
         .traces
         .iter()
@@ -207,11 +221,21 @@ pub fn compute(env: &Env, spec: &PlotSpec) -> PlotData {
             if b > a { [a, b] } else { [a - 1.0, a + 1.0] }
         }
     };
-    PlotData { traces, x_range: [x0, x1], y_range }
+    PlotData {
+        traces,
+        x_range: [x0, x1],
+        y_range,
+    }
 }
 
 fn error_trace(label: &str, msg: impl Into<String>) -> Trace {
-    Trace { label: label.to_string(), segments: Vec::new(), markers: false, line: true, error: Some(msg.into()) }
+    Trace {
+        label: label.to_string(),
+        segments: Vec::new(),
+        markers: false,
+        line: true,
+        error: Some(msg.into()),
+    }
 }
 
 fn trace(env: &Env, src: &str, x0: f64, x1: f64) -> Trace {
@@ -222,9 +246,18 @@ fn trace(env: &Env, src: &str, x0: f64, x1: f64) -> Trace {
     };
     // a bare function name `f` means f(x)
     let expr = match &expr.kind {
-        ExprKind::Var(name) if env.var(name).is_none() && env.function(name).is_some_and(|f| f.params.len() == 1) => {
+        ExprKind::Var(name)
+            if env.var(name).is_none()
+                && env.function(name).is_some_and(|f| f.params.len() == 1) =>
+        {
             let x = Expr::new(ExprKind::Var("x".into()), expr.span);
-            Expr::new(ExprKind::Call { name: name.clone(), args: vec![x] }, expr.span)
+            Expr::new(
+                ExprKind::Call {
+                    name: name.clone(),
+                    args: vec![x],
+                },
+                expr.span,
+            )
         }
         _ => expr,
     };
@@ -235,10 +268,15 @@ fn trace(env: &Env, src: &str, x0: f64, x1: f64) -> Trace {
     let mut first_error = None;
     let mut f = |x: f64| -> Option<f64> {
         match env.eval_with(&expr, "x", Value::number(x)) {
-            Ok(Value::Scalar(s)) if s.im.abs() <= 1e-12 * s.re.abs().max(1.0) && s.re.is_finite() => Some(s.re),
+            Ok(Value::Scalar(s))
+                if s.im.abs() <= 1e-12 * s.re.abs().max(1.0) && s.re.is_finite() =>
+            {
+                Some(s.re)
+            }
             Ok(Value::Scalar(_)) => None, // complex: undefined on the real plane
             Ok(Value::Matrix(_)) => {
-                first_error.get_or_insert_with(|| "the trace gives a matrix for some x".to_string());
+                first_error
+                    .get_or_insert_with(|| "the trace gives a matrix for some x".to_string());
                 None
             }
             Err(e) => {
@@ -253,7 +291,13 @@ fn trace(env: &Env, src: &str, x0: f64, x1: f64) -> Trace {
     } else {
         None
     };
-    Trace { label: label.to_string(), segments, markers: false, line: true, error }
+    Trace {
+        label: label.to_string(),
+        segments,
+        markers: false,
+        line: true,
+        error,
+    }
 }
 
 /// Points from a matrix: N×2 rows (x, y), 2×N columns, or a vector of y values at x = 1, 2, ….
@@ -267,9 +311,19 @@ fn data_trace(label: &str, m: &Matrix) -> Trace {
     } else if m.rows == 2 {
         (0..m.cols).map(|j| [at(0, j), at(1, j)]).collect()
     } else if m.cols == 1 || m.rows == 1 {
-        m.data.iter().enumerate().map(|(k, s)| [(k + 1) as f64, s.re]).collect()
+        m.data
+            .iter()
+            .enumerate()
+            .map(|(k, s)| [(k + 1) as f64, s.re])
+            .collect()
     } else {
-        return error_trace(label, format!("a {}×{} matrix: use N×2 points (x, y) or a vector", m.rows, m.cols));
+        return error_trace(
+            label,
+            format!(
+                "a {}×{} matrix: use N×2 points (x, y) or a vector",
+                m.rows, m.cols
+            ),
+        );
     };
     let segments: Vec<Vec<[f64; 2]>> = pts
         .split(|p| !(p[0].is_finite() && p[1].is_finite()))
@@ -278,18 +332,30 @@ fn data_trace(label: &str, m: &Matrix) -> Trace {
         .collect();
     // a few measured points get a dot each; a computed curve or drawing is just a line
     let markers = segments.iter().map(Vec::len).sum::<usize>() <= MARKER_LIMIT;
-    Trace { label: label.to_string(), segments, markers, line: true, error: None }
+    Trace {
+        label: label.to_string(),
+        segments,
+        markers,
+        line: true,
+        error: None,
+    }
 }
 
 /// Adaptive sampling: uniform samples, halved where the curve bends; a gap
 /// where `f` has no value or the curve jumps.
 fn sample(f: &mut dyn FnMut(f64) -> Option<f64>, x0: f64, x1: f64) -> Vec<Vec<[f64; 2]>> {
-    let xs: Vec<f64> = (0..=SAMPLES).map(|i| x0 + (x1 - x0) * i as f64 / SAMPLES as f64).collect();
+    let xs: Vec<f64> = (0..=SAMPLES)
+        .map(|i| x0 + (x1 - x0) * i as f64 / SAMPLES as f64)
+        .collect();
     let ys: Vec<Option<f64>> = xs.iter().map(|&x| f(x)).collect();
     let scale = {
         let mut v: Vec<f64> = ys.iter().flatten().copied().collect();
         v.sort_by(f64::total_cmp);
-        if v.is_empty() { 1.0 } else { (v[v.len() * 9 / 10] - v[v.len() / 10]).abs().max(1e-12) }
+        if v.is_empty() {
+            1.0
+        } else {
+            (v[v.len() * 9 / 10] - v[v.len() / 10]).abs().max(1e-12)
+        }
     };
     let mut segs: Vec<Vec<[f64; 2]>> = Vec::new();
     let mut cur: Vec<[f64; 2]> = Vec::new();
@@ -478,7 +544,14 @@ pub fn tick_label(v: f64, step: f64) -> String {
 /// Colors of successive traces (readable on white and on dark backgrounds).
 pub const COLORS: [(u8, u8, u8); 6] =
     // the app palette's level 600: azure, red, turquoise, mustard, fuchsia, deep azure
-    [(0x32, 0x87, 0xd5), (0xd1, 0x5f, 0x63), (0x00, 0x98, 0x81), (0xa5, 0x7e, 0x00), (0xae, 0x69, 0xbe), (0x18, 0x4c, 0x7c)];
+    [
+        (0x32, 0x87, 0xd5),
+        (0xd1, 0x5f, 0x63),
+        (0x00, 0x98, 0x81),
+        (0xa5, 0x7e, 0x00),
+        (0xae, 0x69, 0xbe),
+        (0x18, 0x4c, 0x7c),
+    ];
 
 /// The plot as a standalone SVG image.
 pub fn to_svg(spec: &PlotSpec, data: &PlotData) -> String {
@@ -500,42 +573,93 @@ pub fn to_svg_with_id(spec: &PlotSpec, data: &PlotData, id: &str) -> String {
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="sans-serif" font-size="11">"#
     );
     let _ = writeln!(s, r#"<rect width="{w}" height="{h}" fill="white"/>"#);
-    let _ = writeln!(s, r#"<defs><clipPath id="{id}"><rect x="{ml}" y="{mt}" width="{pw}" height="{ph}"/></clipPath></defs>"#);
+    let _ = writeln!(
+        s,
+        r#"<defs><clipPath id="{id}"><rect x="{ml}" y="{mt}" width="{pw}" height="{ph}"/></clipPath></defs>"#
+    );
     let (xt, xstep) = ticks(x0, x1, (pw / 70.0).max(2.0) as usize);
     let (yt, ystep) = ticks(y0, y1, (ph / 40.0).max(2.0) as usize);
     for &x in &xt {
         if spec.grid {
-            let _ = writeln!(s, r##"<line x1="{0:.2}" y1="{mt}" x2="{0:.2}" y2="{1:.2}" stroke="#e5e7eb"/>"##, sx(x), mt + ph);
+            let _ = writeln!(
+                s,
+                r##"<line x1="{0:.2}" y1="{mt}" x2="{0:.2}" y2="{1:.2}" stroke="#e5e7eb"/>"##,
+                sx(x),
+                mt + ph
+            );
         }
         let label = tick_label(x, xstep);
-        let _ = writeln!(s, r##"<text x="{:.2}" y="{:.2}" text-anchor="middle" fill="#444">{label}</text>"##, sx(x), mt + ph + 16.0);
+        let _ = writeln!(
+            s,
+            r##"<text x="{:.2}" y="{:.2}" text-anchor="middle" fill="#444">{label}</text>"##,
+            sx(x),
+            mt + ph + 16.0
+        );
     }
     for &y in &yt {
         if spec.grid {
-            let _ = writeln!(s, r##"<line x1="{ml}" y1="{0:.2}" x2="{1:.2}" y2="{0:.2}" stroke="#e5e7eb"/>"##, sy(y), ml + pw);
+            let _ = writeln!(
+                s,
+                r##"<line x1="{ml}" y1="{0:.2}" x2="{1:.2}" y2="{0:.2}" stroke="#e5e7eb"/>"##,
+                sy(y),
+                ml + pw
+            );
         }
         let label = tick_label(y, ystep);
-        let _ = writeln!(s, r##"<text x="{:.2}" y="{:.2}" text-anchor="end" fill="#444">{label}</text>"##, ml - 6.0, sy(y) + 4.0);
+        let _ = writeln!(
+            s,
+            r##"<text x="{:.2}" y="{:.2}" text-anchor="end" fill="#444">{label}</text>"##,
+            ml - 6.0,
+            sy(y) + 4.0
+        );
     }
     if x0 < 0.0 && x1 > 0.0 {
-        let _ = writeln!(s, r##"<line x1="{0:.2}" y1="{mt}" x2="{0:.2}" y2="{1:.2}" stroke="#888"/>"##, sx(0.0), mt + ph);
+        let _ = writeln!(
+            s,
+            r##"<line x1="{0:.2}" y1="{mt}" x2="{0:.2}" y2="{1:.2}" stroke="#888"/>"##,
+            sx(0.0),
+            mt + ph
+        );
     }
     if y0 < 0.0 && y1 > 0.0 {
-        let _ = writeln!(s, r##"<line x1="{ml}" y1="{0:.2}" x2="{1:.2}" y2="{0:.2}" stroke="#888"/>"##, sy(0.0), ml + pw);
+        let _ = writeln!(
+            s,
+            r##"<line x1="{ml}" y1="{0:.2}" x2="{1:.2}" y2="{0:.2}" stroke="#888"/>"##,
+            sy(0.0),
+            ml + pw
+        );
     }
-    let _ = writeln!(s, r##"<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#888"/>"##);
-    let _ = writeln!(s, r#"<g clip-path="url(#{id})" fill="none" stroke-width="1.6" stroke-linejoin="round">"#);
+    let _ = writeln!(
+        s,
+        r##"<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#888"/>"##
+    );
+    let _ = writeln!(
+        s,
+        r#"<g clip-path="url(#{id})" fill="none" stroke-width="1.6" stroke-linejoin="round">"#
+    );
     for (k, t) in data.traces.iter().enumerate() {
         let (r, g, b) = COLORS[k % COLORS.len()];
         for seg in &t.segments {
-            let pts: Vec<String> = seg.iter().map(|p| format!("{:.2},{:.2}", sx(p[0]), sy(p[1]).clamp(-1e4, 1e4))).collect();
+            let pts: Vec<String> = seg
+                .iter()
+                .map(|p| format!("{:.2},{:.2}", sx(p[0]), sy(p[1]).clamp(-1e4, 1e4)))
+                .collect();
             if t.line {
-                let _ = writeln!(s, r#"<polyline stroke="rgb({r},{g},{b})" points="{}"/>"#, pts.join(" "));
+                let _ = writeln!(
+                    s,
+                    r#"<polyline stroke="rgb({r},{g},{b})" points="{}"/>"#,
+                    pts.join(" ")
+                );
             }
             if t.markers {
                 for p in seg {
                     let rad = if t.line { 2.5 } else { 3.0 };
-                    let _ = writeln!(s, r#"<circle cx="{:.2}" cy="{:.2}" r="{rad}" fill="rgb({r},{g},{b})"/>"#, sx(p[0]), sy(p[1]));
+                    let _ = writeln!(
+                        s,
+                        r#"<circle cx="{:.2}" cy="{:.2}" r="{rad}" fill="rgb({r},{g},{b})"/>"#,
+                        sx(p[0]),
+                        sy(p[1])
+                    );
                 }
             }
         }
@@ -546,13 +670,31 @@ pub fn to_svg_with_id(spec: &PlotSpec, data: &PlotData, id: &str) -> String {
             let (r, g, b) = COLORS[k % COLORS.len()];
             let y = mt + 14.0 + 15.0 * k as f64;
             let x = ml + 10.0;
-            let label = t.label.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+            let label = t
+                .label
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
             if t.line {
-                let _ = writeln!(s, r#"<line x1="{x}" y1="{0}" x2="{1}" y2="{0}" stroke="rgb({r},{g},{b})" stroke-width="2"/>"#, y - 4.0, x + 16.0);
+                let _ = writeln!(
+                    s,
+                    r#"<line x1="{x}" y1="{0}" x2="{1}" y2="{0}" stroke="rgb({r},{g},{b})" stroke-width="2"/>"#,
+                    y - 4.0,
+                    x + 16.0
+                );
             } else {
-                let _ = writeln!(s, r#"<circle cx="{}" cy="{}" r="3" fill="rgb({r},{g},{b})"/>"#, x + 8.0, y - 4.0);
+                let _ = writeln!(
+                    s,
+                    r#"<circle cx="{}" cy="{}" r="3" fill="rgb({r},{g},{b})"/>"#,
+                    x + 8.0,
+                    y - 4.0
+                );
             }
-            let _ = writeln!(s, r##"<text x="{}" y="{y}" fill="#222">{label}</text>"##, x + 21.0);
+            let _ = writeln!(
+                s,
+                r##"<text x="{}" y="{y}" fill="#222">{label}</text>"##,
+                x + 21.0
+            );
         }
     }
     s.push_str("</svg>\n");
@@ -574,12 +716,19 @@ mod tests {
 
     #[test]
     fn samples_functions() {
-        let d = compute(&env("f(t) := t^2"), &PlotSpec::new(&["sin(x)", "f", "nope(x)"], -3.0, 3.0));
+        let d = compute(
+            &env("f(t) := t^2"),
+            &PlotSpec::new(&["sin(x)", "f", "nope(x)"], -3.0, 3.0),
+        );
         assert_eq!(d.traces.len(), 3);
         let sin = &d.traces[0];
         assert_eq!(sin.segments.len(), 1);
         assert!(sin.segments[0].len() > SAMPLES);
-        assert!(sin.segments[0].iter().all(|p| (p[1] - p[0].sin()).abs() < 1e-12));
+        assert!(
+            sin.segments[0]
+                .iter()
+                .all(|p| (p[1] - p[0].sin()).abs() < 1e-12)
+        );
         let sq = &d.traces[1];
         assert!(sq.error.is_none());
         assert!((sq.segments[0].last().unwrap()[1] - 9.0).abs() < 1e-9);
@@ -591,18 +740,31 @@ mod tests {
     #[test]
     fn gaps_and_poles() {
         // sqrt is undefined for x < 0; 1/x jumps at 0; tan has poles
-        let d = compute(&Env::new(), &PlotSpec::new(&["sqrt(x)", "1/x", "tan(x)"], -2.0, 2.0));
+        let d = compute(
+            &Env::new(),
+            &PlotSpec::new(&["sqrt(x)", "1/x", "tan(x)"], -2.0, 2.0),
+        );
         assert!(d.traces[0].segments.iter().flatten().all(|p| p[0] >= 0.0));
         assert_eq!(d.traces[1].segments.len(), 2, "1/x splits at 0");
         let d = compute(&Env::new(), &PlotSpec::new(&["tan(x)"], -4.0, 4.0));
         assert!(d.traces[0].segments.len() >= 3);
-        assert!(d.y_range[1] < 20.0, "poles do not blow up the range: {:?}", d.y_range);
+        assert!(
+            d.y_range[1] < 20.0,
+            "poles do not blow up the range: {:?}",
+            d.y_range
+        );
     }
 
     #[test]
     fn data_points_and_svg() {
-        let d = compute(&env("P := [0, 1; 1, 3; 2, 2]"), &PlotSpec::new(&["P", "[4; 5; 6]"], 0.0, 3.0));
-        assert_eq!(d.traces[0].segments[0], vec![[0.0, 1.0], [1.0, 3.0], [2.0, 2.0]]);
+        let d = compute(
+            &env("P := [0, 1; 1, 3; 2, 2]"),
+            &PlotSpec::new(&["P", "[4; 5; 6]"], 0.0, 3.0),
+        );
+        assert_eq!(
+            d.traces[0].segments[0],
+            vec![[0.0, 1.0], [1.0, 3.0], [2.0, 2.0]]
+        );
         assert!(d.traces[0].markers);
         // a scatter: dots, no line, whatever the number of points
         let mut spec2 = PlotSpec::new(&["P", "[4; 5; 6]"], 0.0, 3.0);
@@ -613,7 +775,11 @@ mod tests {
         assert!(spec2.styles.is_empty(), "all automatic: nothing to save");
         assert_eq!(d.traces[1].segments[0][2], [3.0, 6.0]);
         let svg = to_svg(&PlotSpec::default(), &d);
-        assert!(svg.starts_with("<svg") && svg.contains("polyline") && svg.trim_end().ends_with("</svg>"));
+        assert!(
+            svg.starts_with("<svg")
+                && svg.contains("polyline")
+                && svg.trim_end().ends_with("</svg>")
+        );
     }
 
     #[test]
@@ -625,13 +791,19 @@ mod tests {
         assert_eq!((s.x_min, s.x_max), (-15.0, 5.0));
         assert_eq!((s.y_min, s.y_max), (Some(-3.0), Some(1.0)));
         s.pan(1.0, 0.5, [-3.0, 1.0]);
-        assert_eq!((s.x_min, s.x_max, s.y_min, s.y_max), (-14.0, 6.0, Some(-2.5), Some(1.5)));
+        assert_eq!(
+            (s.x_min, s.x_max, s.y_min, s.y_max),
+            (-14.0, 6.0, Some(-2.5), Some(1.5))
+        );
     }
 
     #[test]
     fn nice_ticks() {
         assert_eq!(ticks(-1.0, 1.0, 4).0, vec![-1.0, -0.5, 0.0, 0.5, 1.0]);
-        assert_eq!(ticks(0.0, 100.0, 5).0, vec![0.0, 20.0, 40.0, 60.0, 80.0, 100.0]);
+        assert_eq!(
+            ticks(0.0, 100.0, 5).0,
+            vec![0.0, 20.0, 40.0, 60.0, 80.0, 100.0]
+        );
         assert_eq!(tick_label(0.5, 0.5), "0.5");
         assert_eq!(tick_label(-2.0, 1.0), "−2");
     }

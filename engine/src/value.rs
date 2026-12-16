@@ -24,7 +24,11 @@ pub struct Scalar {
 
 /// Human text for a unit, for error messages.
 pub fn unit_name(dim: &Dim) -> String {
-    if *dim == DIMENSIONLESS { "a plain number (no unit)".into() } else { dim_text(dim) }
+    if *dim == DIMENSIONLESS {
+        "a plain number (no unit)".into()
+    } else {
+        dim_text(dim)
+    }
 }
 
 fn mismatch(a: &Dim, b: &Dim) -> String {
@@ -58,7 +62,10 @@ impl Scalar {
 
     /// The real quantity, if there is no imaginary part.
     pub fn quantity(&self) -> Option<Quantity> {
-        self.is_real().then_some(Quantity { value: self.re, dim: self.dim })
+        self.is_real().then_some(Quantity {
+            value: self.re,
+            dim: self.dim,
+        })
     }
 
     pub fn abs(&self) -> f64 {
@@ -168,8 +175,9 @@ impl Scalar {
         } else if !p.is_real() {
             return Err("a value with a unit cannot have a complex exponent".into());
         } else {
-            dim_pow(self.dim, p.re)
-                .ok_or_else(|| format!("cannot raise {} to the power {}", dim_text(&self.dim), p.re))?
+            dim_pow(self.dim, p.re).ok_or_else(|| {
+                format!("cannot raise {} to the power {}", dim_text(&self.dim), p.re)
+            })?
         };
         if self.is_zero() {
             if p.re < 0.0 {
@@ -204,10 +212,18 @@ impl Scalar {
         }
         let im_text = |v: f64| {
             let s = format_number(v, opts);
-            if s == "1" { "i".to_string() } else { format!("{s}i") }
+            if s == "1" {
+                "i".to_string()
+            } else {
+                format!("{s}i")
+            }
         };
         if re == 0.0 {
-            return if im < 0.0 { format!("-{}", im_text(-im)) } else { im_text(im) };
+            return if im < 0.0 {
+                format!("-{}", im_text(-im))
+            } else {
+                im_text(im)
+            };
         }
         let sign = if im < 0.0 { '-' } else { '+' };
         format!("{} {sign} {}", format_number(re, opts), im_text(im.abs()))
@@ -233,7 +249,9 @@ impl Matrix {
             return Err("a matrix needs at least one row and one column".into());
         }
         if rows.saturating_mul(cols) > MAX_ELEMENTS {
-            return Err(format!("matrix is too large (more than {MAX_ELEMENTS} elements)"));
+            return Err(format!(
+                "matrix is too large (more than {MAX_ELEMENTS} elements)"
+            ));
         }
         Ok(Self::new(rows, cols, vec![s; rows * cols]))
     }
@@ -269,18 +287,31 @@ impl Matrix {
     }
 
     pub fn map(&self, f: impl Fn(Scalar) -> Result<Scalar, String>) -> Result<Self, String> {
-        let data = self.data.iter().map(|s| f(*s)).collect::<Result<Vec<_>, _>>()?;
+        let data = self
+            .data
+            .iter()
+            .map(|s| f(*s))
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(Self::new(self.rows, self.cols, data))
     }
 
-    pub fn zip(&self, o: &Self, f: impl Fn(Scalar, Scalar) -> Result<Scalar, String>) -> Result<Self, String> {
+    pub fn zip(
+        &self,
+        o: &Self,
+        f: impl Fn(Scalar, Scalar) -> Result<Scalar, String>,
+    ) -> Result<Self, String> {
         if self.rows != o.rows || self.cols != o.cols {
             return Err(format!(
                 "matrix sizes do not match: {}×{} and {}×{}",
                 self.rows, self.cols, o.rows, o.cols
             ));
         }
-        let data = self.data.iter().zip(&o.data).map(|(a, b)| f(*a, *b)).collect::<Result<Vec<_>, _>>()?;
+        let data = self
+            .data
+            .iter()
+            .zip(&o.data)
+            .map(|(a, b)| f(*a, *b))
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(Self::new(self.rows, self.cols, data))
     }
 
@@ -309,7 +340,14 @@ impl Matrix {
     pub fn tidy(&self) -> Self {
         let big = self.data.iter().map(Scalar::abs).fold(0.0, f64::max);
         let tiny = |x: f64| if x.abs() <= 1e-13 * big { 0.0 } else { x };
-        Self::new(self.rows, self.cols, self.data.iter().map(|s| Scalar::new(tiny(s.re), tiny(s.im), s.dim)).collect())
+        Self::new(
+            self.rows,
+            self.cols,
+            self.data
+                .iter()
+                .map(|s| Scalar::new(tiny(s.re), tiny(s.im), s.dim))
+                .collect(),
+        )
     }
 
     /// The unit shared by every element, if there is one.
@@ -319,12 +357,16 @@ impl Matrix {
     }
 
     fn uniform_dim(&self, what: &str) -> Result<Dim, String> {
-        self.common_dim().ok_or_else(|| format!("{what} needs every element to have the same unit"))
+        self.common_dim()
+            .ok_or_else(|| format!("{what} needs every element to have the same unit"))
     }
 
     fn square(&self, what: &str) -> Result<usize, String> {
         if self.rows != self.cols {
-            return Err(format!("{what} needs a square matrix (this one is {}×{})", self.rows, self.cols));
+            return Err(format!(
+                "{what} needs a square matrix (this one is {}×{})",
+                self.rows, self.cols
+            ));
         }
         Ok(self.rows)
     }
@@ -333,13 +375,19 @@ impl Matrix {
     /// Returns (lu, permutation, sign), or `None` if singular.
     fn lu(&self) -> (Vec<Scalar>, Vec<usize>, f64, bool) {
         let n = self.rows;
-        let mut a: Vec<Scalar> = self.data.iter().map(|s| Scalar::complex(s.re, s.im)).collect();
+        let mut a: Vec<Scalar> = self
+            .data
+            .iter()
+            .map(|s| Scalar::complex(s.re, s.im))
+            .collect();
         let mut perm: Vec<usize> = (0..n).collect();
         let mut sign = 1.0;
         let scale = a.iter().map(Scalar::abs).fold(0.0, f64::max);
         let mut singular = false;
         for k in 0..n {
-            let p = (k..n).max_by(|&i, &j| a[i * n + k].abs().total_cmp(&a[j * n + k].abs())).unwrap_or(k);
+            let p = (k..n)
+                .max_by(|&i, &j| a[i * n + k].abs().total_cmp(&a[j * n + k].abs()))
+                .unwrap_or(k);
             if a[p * n + k].abs() <= 1e-13 * scale.max(f64::MIN_POSITIVE) {
                 singular = true;
                 continue;
@@ -357,7 +405,10 @@ impl Matrix {
                 a[i * n + k] = f;
                 for c in k + 1..n {
                     let v = a[k * n + c];
-                    a[i * n + c] = Scalar::complex(a[i * n + c].re - (f.mul(v)).re, a[i * n + c].im - (f.mul(v)).im);
+                    a[i * n + c] = Scalar::complex(
+                        a[i * n + c].re - (f.mul(v)).re,
+                        a[i * n + c].im - (f.mul(v)).im,
+                    );
                 }
             }
         }
@@ -394,10 +445,12 @@ impl Matrix {
         let mut out = vec![Scalar::number(0.0); n * b.cols];
         for c in 0..b.cols {
             // forward substitution (L has unit diagonal), then back substitution
-            let mut y: Vec<Scalar> = (0..n).map(|i| {
-                let s = b.get(perm[i], c);
-                Scalar::complex(s.re, s.im)
-            }).collect();
+            let mut y: Vec<Scalar> = (0..n)
+                .map(|i| {
+                    let s = b.get(perm[i], c);
+                    Scalar::complex(s.re, s.im)
+                })
+                .collect();
             for i in 0..n {
                 for k in 0..i {
                     let t = lu[i * n + k].mul(y[k]);
@@ -500,7 +553,9 @@ impl Value {
 
     /// SI unit text (`N`, `m^2`), or `None` for plain numbers or mixed-unit matrices.
     pub fn unit_text(&self) -> Option<String> {
-        self.dim().filter(|d| *d != DIMENSIONLESS).map(|d| dim_text(&d))
+        self.dim()
+            .filter(|d| *d != DIMENSIONLESS)
+            .map(|d| dim_text(&d))
     }
 
     pub fn is_finite(&self) -> bool {
@@ -529,7 +584,11 @@ impl Value {
     pub fn neg(&self) -> Value {
         match self {
             Value::Scalar(s) => Value::Scalar(s.neg()),
-            Value::Matrix(m) => Value::Matrix(Matrix::new(m.rows, m.cols, m.data.iter().map(|s| s.neg()).collect())),
+            Value::Matrix(m) => Value::Matrix(Matrix::new(
+                m.rows,
+                m.cols,
+                m.data.iter().map(|s| s.neg()).collect(),
+            )),
         }
     }
 
@@ -537,7 +596,11 @@ impl Value {
         match (self, o) {
             (Value::Scalar(a), Value::Scalar(b)) => a.add(*b).map(Value::Scalar),
             (Value::Matrix(a), Value::Matrix(b)) => a.zip(b, Scalar::add).map(Value::Matrix),
-            _ => Err(format!("cannot add {} and {}", self.describe(), o.describe())),
+            _ => Err(format!(
+                "cannot add {} and {}",
+                self.describe(),
+                o.describe()
+            )),
         }
     }
 
@@ -545,7 +608,11 @@ impl Value {
         match (self, o) {
             (Value::Scalar(a), Value::Scalar(b)) => a.sub(*b).map(Value::Scalar),
             (Value::Matrix(a), Value::Matrix(b)) => a.zip(b, Scalar::sub).map(Value::Matrix),
-            _ => Err(format!("cannot subtract {} from {}", o.describe(), self.describe())),
+            _ => Err(format!(
+                "cannot subtract {} from {}",
+                o.describe(),
+                self.describe()
+            )),
         }
     }
 
@@ -599,7 +666,11 @@ impl Value {
                 }
                 Ok(Value::Matrix(acc))
             }
-            _ => Err(format!("cannot raise {} to {}", self.describe(), p.describe())),
+            _ => Err(format!(
+                "cannot raise {} to {}",
+                self.describe(),
+                p.describe()
+            )),
         }
     }
 }
@@ -634,7 +705,10 @@ mod tests {
         let p = Scalar::number(-1.0).pow(Scalar::number(0.5)).unwrap();
         assert!((p.re.abs() < 1e-15) && (p.im - 1.0).abs() < 1e-15);
         let fmt = FormatOptions::default();
-        assert_eq!(Scalar::complex(3.0, -4.0).format_number(1.0, &fmt), "3 - 4i");
+        assert_eq!(
+            Scalar::complex(3.0, -4.0).format_number(1.0, &fmt),
+            "3 - 4i"
+        );
         assert_eq!(Scalar::complex(0.0, 1.0).format_number(1.0, &fmt), "i");
         assert_eq!(Scalar::complex(0.0, -2.0).format_number(1.0, &fmt), "-2i");
     }
@@ -652,12 +726,21 @@ mod tests {
         let x = a.solve(&m(2, 1, &[10.0, 12.0])).unwrap();
         assert!((x.data[0].re - 1.0).abs() < 1e-12 && (x.data[1].re - 2.0).abs() < 1e-12);
         assert!(m(2, 2, &[1.0, 2.0, 2.0, 4.0]).inverse().is_err());
-        assert_eq!(m(2, 3, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]).transpose().get(2, 1).re, 6.0);
+        assert_eq!(
+            m(2, 3, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+                .transpose()
+                .get(2, 1)
+                .re,
+            6.0
+        );
     }
 
     #[test]
     fn matrix_text() {
         let fmt = FormatOptions::default();
-        assert_eq!(m(2, 2, &[1.0, 2.0, 3.0, 4.5]).format(1.0, false, &fmt), "[1, 2; 3, 4.5]");
+        assert_eq!(
+            m(2, 2, &[1.0, 2.0, 3.0, 4.5]).format(1.0, false, &fmt),
+            "[1, 2; 3, 4.5]"
+        );
     }
 }

@@ -58,28 +58,40 @@ pub struct ShotRequest {
 impl ShotRequest {
     pub fn from_env() -> Option<Self> {
         let gif = std::env::var("VNOMEN_GIF").ok();
-        let path = std::env::var("VNOMEN_SCREENSHOT").ok().or_else(|| gif.clone())?;
-        let tab = std::env::var("VNOMEN_TAB").ok().and_then(|t| match t.to_lowercase().as_str() {
-            "home" => Some(Tab::Home),
-            "insert" => Some(Tab::Insert),
-            "math" => Some(Tab::Math),
-            "units" => Some(Tab::Units),
-            "matrix" => Some(Tab::Matrix),
-            "solve" => Some(Tab::Solve),
-            "plot" => Some(Tab::Plot),
-            "view" => Some(Tab::View),
-            "help" => Some(Tab::Help),
-            _ => None,
-        });
+        let path = std::env::var("VNOMEN_SCREENSHOT")
+            .ok()
+            .or_else(|| gif.clone())?;
+        let tab = std::env::var("VNOMEN_TAB")
+            .ok()
+            .and_then(|t| match t.to_lowercase().as_str() {
+                "home" => Some(Tab::Home),
+                "insert" => Some(Tab::Insert),
+                "math" => Some(Tab::Math),
+                "units" => Some(Tab::Units),
+                "matrix" => Some(Tab::Matrix),
+                "solve" => Some(Tab::Solve),
+                "plot" => Some(Tab::Plot),
+                "view" => Some(Tab::View),
+                "help" => Some(Tab::Help),
+                _ => None,
+            });
         Some(Self {
             path,
-            zoom: std::env::var("VNOMEN_ZOOM").ok().and_then(|z| z.parse().ok()).unwrap_or(1.0),
-            canvas_zoom: std::env::var("VNOMEN_CANVAS_ZOOM").ok().and_then(|z| z.parse().ok()).unwrap_or(1.0),
+            zoom: std::env::var("VNOMEN_ZOOM")
+                .ok()
+                .and_then(|z| z.parse().ok())
+                .unwrap_or(1.0),
+            canvas_zoom: std::env::var("VNOMEN_CANVAS_ZOOM")
+                .ok()
+                .and_then(|z| z.parse().ok())
+                .unwrap_or(1.0),
             tab,
             edit_first: std::env::var("VNOMEN_EDIT").is_ok(),
             dark: std::env::var("VNOMEN_DARK").is_ok(),
             keys: std::env::var("VNOMEN_KEYS").ok(),
-            scroll: std::env::var("VNOMEN_SCROLL").ok().and_then(|z| z.parse().ok()),
+            scroll: std::env::var("VNOMEN_SCROLL")
+                .ok()
+                .and_then(|z| z.parse().ok()),
             frame: 0,
             image: Arc::default(),
             requested: false,
@@ -97,7 +109,9 @@ impl ShotRequest {
             if self.frame != 4 {
                 return Vec::new();
             }
-            let Some(keys) = self.keys.take() else { return Vec::new() };
+            let Some(keys) = self.keys.take() else {
+                return Vec::new();
+            };
             let mut events = Vec::new();
             for step in parse(&keys) {
                 if let Step::Events(e) = step {
@@ -108,7 +122,12 @@ impl ShotRequest {
         }
         if self.frame == 6 {
             // the first picture: the starting state
-            self.steps = self.keys.take().map(|k| parse(&k)).unwrap_or_default().into();
+            self.steps = self
+                .keys
+                .take()
+                .map(|k| parse(&k))
+                .unwrap_or_default()
+                .into();
             self.steps.push_front(Step::Events(Vec::new()));
         }
         if self.frame < 6 || self.settle > 0 || self.requested {
@@ -136,13 +155,18 @@ impl ShotRequest {
         }
         // Give SVG loaders and layout a few frames to settle.
         // VNOMEN_SHOT_FRAME=n: take it at frame n instead (to wait for slow work)
-        let at = std::env::var("VNOMEN_SHOT_FRAME").ok().and_then(|n| n.parse().ok()).unwrap_or(12);
+        let at = std::env::var("VNOMEN_SHOT_FRAME")
+            .ok()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(12);
         if self.frame >= at && !self.requested {
             self.requested = true;
             let slot = self.image.clone();
-            ctx.send_viewport_cmd(ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
-                *slot.lock().unwrap() = Some(img);
-            })));
+            ctx.send_viewport_cmd(ViewportCommand::Screenshot(egui::ScreenshotCallback::new(
+                move |img| {
+                    *slot.lock().unwrap() = Some(img);
+                },
+            )));
         }
         if let Some(img) = self.image.lock().unwrap().take() {
             let rgba: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
@@ -164,9 +188,11 @@ impl ShotRequest {
             if self.settle == 0 && !self.requested {
                 self.requested = true;
                 let slot = self.image.clone();
-                ctx.send_viewport_cmd(ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
-                    *slot.lock().unwrap() = Some(img);
-                })));
+                ctx.send_viewport_cmd(ViewportCommand::Screenshot(egui::ScreenshotCallback::new(
+                    move |img| {
+                        *slot.lock().unwrap() = Some(img);
+                    },
+                )));
             }
         }
         if let Some(img) = self.image.lock().unwrap().take() {
@@ -219,15 +245,29 @@ fn parse(keys: &str) -> Vec<Step> {
                 if let (Some(x), Some(y)) = (xy.next(), xy.next()) {
                     let pos = egui::pos2(x, y);
                     let mut events = vec![egui::Event::PointerMoved(pos)];
-                    let clicks = match what { "dclick" => 2, "tclick" => 3, _ => 0 };
+                    let clicks = match what {
+                        "dclick" => 2,
+                        "tclick" => 3,
+                        _ => 0,
+                    };
                     for _ in 0..clicks {
                         for pressed in [true, false] {
-                            events.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+                            events.push(egui::Event::PointerButton {
+                                pos,
+                                button: egui::PointerButton::Primary,
+                                pressed,
+                                modifiers: egui::Modifiers::NONE,
+                            });
                         }
                     }
                     if matches!(what, "press" | "release") {
                         let pressed = what == "press";
-                        events.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+                        events.push(egui::Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: egui::Modifiers::NONE,
+                        });
                     }
                     steps.push(Step::Events(events));
                 }
@@ -259,7 +299,13 @@ fn parse(keys: &str) -> Vec<Step> {
                 "tab" => egui::Key::Tab,
                 other => egui::Key::from_name(other).unwrap_or(egui::Key::Escape),
             };
-            steps.push(Step::Events(vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }]));
+            steps.push(Step::Events(vec![egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            }]));
         } else {
             let c = rest.chars().next().unwrap();
             steps.push(Step::Events(vec![egui::Event::Text(c.to_string())]));
@@ -276,7 +322,11 @@ fn write_png(path: &str, w: u32, h: u32, rgba: &[u8]) -> std::io::Result<()> {
         for &b in data {
             crc ^= b as u32;
             for _ in 0..8 {
-                crc = if crc & 1 != 0 { (crc >> 1) ^ 0xedb8_8320 } else { crc >> 1 };
+                crc = if crc & 1 != 0 {
+                    (crc >> 1) ^ 0xedb8_8320
+                } else {
+                    crc >> 1
+                };
             }
         }
         !crc

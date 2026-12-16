@@ -90,49 +90,159 @@ fn role_color(role: Role) -> Option<Color32> {
 
 /// The coloured part of `icon`, if it has one.
 fn accent(icon: &ImageSource<'_>) -> Option<(ImageSource<'static>, Role)> {
-    let ImageSource::Bytes { uri, .. } = icon else { return None };
+    let ImageSource::Bytes { uri, .. } = icon else {
+        return None;
+    };
     if uri.contains("/accent/") {
         return None;
     }
     let name = uri.strip_suffix(".svg")?.rsplit('/').next()?;
     Some(match name {
-        "about" => (include_image!("../assets/icons/accent/about.svg"), Role::Blue),
-        "cli" => (include_image!("../assets/icons/accent/cli.svg"), Role::Green),
-        "copy" => (include_image!("../assets/icons/accent/copy.svg"), Role::Blue),
-        "delete" => (include_image!("../assets/icons/accent/delete.svg"), Role::Red),
-        "factorial" => (include_image!("../assets/icons/accent/factorial.svg"), Role::Purple),
-        "find" => (include_image!("../assets/icons/accent/find.svg"), Role::Blue),
-        "fraction" => (include_image!("../assets/icons/accent/fraction.svg"), Role::Purple),
-        "fsa" => (include_image!("../assets/icons/accent/fsa.svg"), Role::Purple),
-        "function" => (include_image!("../assets/icons/accent/function.svg"), Role::Purple),
-        "guide" => (include_image!("../assets/icons/accent/guide.svg"), Role::Blue),
-        "help" => (include_image!("../assets/icons/accent/help.svg"), Role::Blue),
-        "line_spacing" => (include_image!("../assets/icons/accent/line_spacing.svg"), Role::Blue),
-        "math" => (include_image!("../assets/icons/accent/math.svg"), Role::Purple),
-        "matrix" => (include_image!("../assets/icons/accent/matrix.svg"), Role::Purple),
-        "names" => (include_image!("../assets/icons/accent/names.svg"), Role::Teal),
-        "natural" => (include_image!("../assets/icons/accent/natural.svg"), Role::Purple),
-        "new" => (include_image!("../assets/icons/accent/new.svg"), Role::Green),
-        "open" => (include_image!("../assets/icons/accent/open.svg"), Role::Amber),
-        "page_setup" => (include_image!("../assets/icons/accent/page_setup.svg"), Role::Slate),
-        "pages" => (include_image!("../assets/icons/accent/pages.svg"), Role::Slate),
+        "about" => (
+            include_image!("../assets/icons/accent/about.svg"),
+            Role::Blue,
+        ),
+        "cli" => (
+            include_image!("../assets/icons/accent/cli.svg"),
+            Role::Green,
+        ),
+        "copy" => (
+            include_image!("../assets/icons/accent/copy.svg"),
+            Role::Blue,
+        ),
+        "delete" => (
+            include_image!("../assets/icons/accent/delete.svg"),
+            Role::Red,
+        ),
+        "factorial" => (
+            include_image!("../assets/icons/accent/factorial.svg"),
+            Role::Purple,
+        ),
+        "find" => (
+            include_image!("../assets/icons/accent/find.svg"),
+            Role::Blue,
+        ),
+        "fraction" => (
+            include_image!("../assets/icons/accent/fraction.svg"),
+            Role::Purple,
+        ),
+        "fsa" => (
+            include_image!("../assets/icons/accent/fsa.svg"),
+            Role::Purple,
+        ),
+        "function" => (
+            include_image!("../assets/icons/accent/function.svg"),
+            Role::Purple,
+        ),
+        "guide" => (
+            include_image!("../assets/icons/accent/guide.svg"),
+            Role::Blue,
+        ),
+        "help" => (
+            include_image!("../assets/icons/accent/help.svg"),
+            Role::Blue,
+        ),
+        "line_spacing" => (
+            include_image!("../assets/icons/accent/line_spacing.svg"),
+            Role::Blue,
+        ),
+        "math" => (
+            include_image!("../assets/icons/accent/math.svg"),
+            Role::Purple,
+        ),
+        "matrix" => (
+            include_image!("../assets/icons/accent/matrix.svg"),
+            Role::Purple,
+        ),
+        "names" => (
+            include_image!("../assets/icons/accent/names.svg"),
+            Role::Teal,
+        ),
+        "natural" => (
+            include_image!("../assets/icons/accent/natural.svg"),
+            Role::Purple,
+        ),
+        "new" => (
+            include_image!("../assets/icons/accent/new.svg"),
+            Role::Green,
+        ),
+        "open" => (
+            include_image!("../assets/icons/accent/open.svg"),
+            Role::Amber,
+        ),
+        "page_setup" => (
+            include_image!("../assets/icons/accent/page_setup.svg"),
+            Role::Slate,
+        ),
+        "pages" => (
+            include_image!("../assets/icons/accent/pages.svg"),
+            Role::Slate,
+        ),
         "pdf" => (include_image!("../assets/icons/accent/pdf.svg"), Role::Red),
-        "pi" => (include_image!("../assets/icons/accent/pi.svg"), Role::Purple),
-        "picture" => (include_image!("../assets/icons/accent/picture.svg"), Role::Green),
-        "plot" => (include_image!("../assets/icons/accent/plot.svg"), Role::Orange),
-        "power" => (include_image!("../assets/icons/accent/power.svg"), Role::Purple),
-        "recalc" => (include_image!("../assets/icons/accent/recalc.svg"), Role::Green),
-        "redo" => (include_image!("../assets/icons/accent/redo.svg"), Role::Blue),
-        "save" => (include_image!("../assets/icons/accent/save.svg"), Role::Blue),
-        "sections" => (include_image!("../assets/icons/accent/sections.svg"), Role::Blue),
-        "sqrt" => (include_image!("../assets/icons/accent/sqrt.svg"), Role::Purple),
-        "text" => (include_image!("../assets/icons/accent/text.svg"), Role::Blue),
-        "theme" => (include_image!("../assets/icons/accent/theme.svg"), Role::Gold),
-        "undo" => (include_image!("../assets/icons/accent/undo.svg"), Role::Blue),
-        "units_table" => (include_image!("../assets/icons/accent/units_table.svg"), Role::Teal),
-        "zoom_in" => (include_image!("../assets/icons/accent/zoom_in.svg"), Role::Blue),
-        "zoom_out" => (include_image!("../assets/icons/accent/zoom_out.svg"), Role::Blue),
-        "zoom_reset" => (include_image!("../assets/icons/accent/zoom_reset.svg"), Role::Blue),
+        "pi" => (
+            include_image!("../assets/icons/accent/pi.svg"),
+            Role::Purple,
+        ),
+        "picture" => (
+            include_image!("../assets/icons/accent/picture.svg"),
+            Role::Green,
+        ),
+        "plot" => (
+            include_image!("../assets/icons/accent/plot.svg"),
+            Role::Orange,
+        ),
+        "power" => (
+            include_image!("../assets/icons/accent/power.svg"),
+            Role::Purple,
+        ),
+        "recalc" => (
+            include_image!("../assets/icons/accent/recalc.svg"),
+            Role::Green,
+        ),
+        "redo" => (
+            include_image!("../assets/icons/accent/redo.svg"),
+            Role::Blue,
+        ),
+        "save" => (
+            include_image!("../assets/icons/accent/save.svg"),
+            Role::Blue,
+        ),
+        "sections" => (
+            include_image!("../assets/icons/accent/sections.svg"),
+            Role::Blue,
+        ),
+        "sqrt" => (
+            include_image!("../assets/icons/accent/sqrt.svg"),
+            Role::Purple,
+        ),
+        "text" => (
+            include_image!("../assets/icons/accent/text.svg"),
+            Role::Blue,
+        ),
+        "theme" => (
+            include_image!("../assets/icons/accent/theme.svg"),
+            Role::Gold,
+        ),
+        "undo" => (
+            include_image!("../assets/icons/accent/undo.svg"),
+            Role::Blue,
+        ),
+        "units_table" => (
+            include_image!("../assets/icons/accent/units_table.svg"),
+            Role::Teal,
+        ),
+        "zoom_in" => (
+            include_image!("../assets/icons/accent/zoom_in.svg"),
+            Role::Blue,
+        ),
+        "zoom_out" => (
+            include_image!("../assets/icons/accent/zoom_out.svg"),
+            Role::Blue,
+        ),
+        "zoom_reset" => (
+            include_image!("../assets/icons/accent/zoom_reset.svg"),
+            Role::Blue,
+        ),
         _ => return None,
     })
 }
@@ -140,11 +250,21 @@ fn accent(icon: &ImageSource<'_>) -> Option<(ImageSource<'static>, Role)> {
 /// Draw a ribbon icon: the outline in `color`, the accent part in its palette
 /// colour (in `color` too when the button is unavailable or the scheme has no
 /// colour for it).
-pub fn paint(ui: &egui::Ui, icon: ImageSource<'static>, rect: egui::Rect, color: Color32, enabled: bool) {
+pub fn paint(
+    ui: &egui::Ui,
+    icon: ImageSource<'static>,
+    rect: egui::Rect,
+    color: Color32,
+    enabled: bool,
+) {
     let part = accent(&icon);
     egui::Image::new(icon).tint(color).paint_at(ui, rect);
     if let Some((part, role)) = part {
-        let tint = if enabled { role_color(role).unwrap_or(color) } else { color };
+        let tint = if enabled {
+            role_color(role).unwrap_or(color)
+        } else {
+            color
+        };
         egui::Image::new(part).tint(tint).paint_at(ui, rect);
     }
 }

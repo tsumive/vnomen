@@ -21,7 +21,16 @@ pub enum Paper {
 }
 
 impl Paper {
-    pub const ALL: [Paper; 8] = [Paper::A4, Paper::A3, Paper::A5, Paper::B5, Paper::Letter, Paper::Legal, Paper::Tabloid, Paper::AnsiC];
+    pub const ALL: [Paper; 8] = [
+        Paper::A4,
+        Paper::A3,
+        Paper::A5,
+        Paper::B5,
+        Paper::Letter,
+        Paper::Legal,
+        Paper::Tabloid,
+        Paper::AnsiC,
+    ];
 
     /// Width × height in millimetres (portrait).
     pub fn size_mm(self) -> (f32, f32) {
@@ -65,7 +74,12 @@ impl Default for Margins {
     fn default() -> Self {
         // 40 pt at 96 dpi, the margin of the endless page
         let m = 40.0 / PX_PER_MM;
-        Self { top: m, bottom: m, left: m, right: m }
+        Self {
+            top: m,
+            bottom: m,
+            left: m,
+            right: m,
+        }
     }
 }
 
@@ -95,7 +109,10 @@ impl PageSetup {
     pub fn content_pt(&self) -> (f32, f32) {
         let (w, h) = self.paper_pt();
         let m = self.margins;
-        ((w - (m.left + m.right) * PX_PER_MM).max(50.0), (h - (m.top + m.bottom) * PX_PER_MM).max(50.0))
+        (
+            (w - (m.left + m.right) * PX_PER_MM).max(50.0),
+            (h - (m.top + m.bottom) * PX_PER_MM).max(50.0),
+        )
     }
 }
 
@@ -110,7 +127,11 @@ mod tests {
         assert!((w - 793.7).abs() < 0.1 && (h - 1122.5).abs() < 0.1);
         let (cw, _) = p.content_pt();
         assert!((cw - 713.7).abs() < 0.1);
-        let l = PageSetup { landscape: true, paper: Paper::Letter, ..Default::default() };
+        let l = PageSetup {
+            landscape: true,
+            paper: Paper::Letter,
+            ..Default::default()
+        };
         assert!((l.paper_pt().0 - 1056.0).abs() < 0.1);
     }
 }
