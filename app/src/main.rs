@@ -186,8 +186,9 @@ pub struct VnomenApp {
     /// The caret on the page (page points), and a caret x to aim for in the
     /// region entered with Up/Down: (region, x, from above).
     pub(crate) caret_page: Option<egui::Pos2>,
-    /// Bottom of the math caret on screen, for the suggestion list.
-    pub(crate) caret_screen: Option<egui::Pos2>,
+    /// Where the suggestion list hangs from, on screen: the caret's x, from the
+    /// top of the region being typed in to the bottom of it (its error line too).
+    pub(crate) caret_screen: Option<egui::Rect>,
     pub(crate) complete: complete::Completion,
     /// Tab presses taken from egui for the math editor (see `raw_input_hook`).
     pub(crate) pending_tabs: u32,
@@ -243,8 +244,9 @@ pub struct VnomenApp {
     pub(crate) deferred: Option<busy::Deferred>,
     /// How long each kind of slow work took last time (ms).
     pub(crate) slow_ms: HashMap<&'static str, f64>,
-    /// Where the canvas was drawn last frame (greyed while loading).
-    canvas_rect: Option<egui::Rect>,
+    /// Where the canvas was drawn last frame (greyed while loading); the
+    /// suggestion list stays inside it, off the ribbon and the status bar.
+    pub(crate) canvas_rect: Option<egui::Rect>,
     status: String,
 }
 
@@ -627,6 +629,7 @@ impl VnomenApp {
             Action::ConversionTable => self.conversion.open = !self.conversion.open,
             Action::NamesWindow => self.names.toggle(),
             Action::About => self.about.open = !self.about.open,
+            Action::FixUnits => self.apply_fixes(),
             Action::TogglePageView => {
                 self.prefs.page_view = !self.prefs.page_view;
                 self.prefs.save();
@@ -1095,6 +1098,22 @@ impl VnomenApp {
                     {
                         self.goto_next_error();
                     }
+                    // a unit on its own (`A =`), from a worksheet made before 0.2.0
+                    let fixable = self.fixable_count();
+                    if fixable > 0 {
+                        ui.separator();
+                        let text = format!("Fix {fixable} unit{} shown alone", if fixable == 1 { "" } else { "s" });
+                        if status_link(ui, text, ui.visuals().warn_fg_color)
+                            .on_hover_text(
+                                "Since vNomen 0.2.0, a region such as A = asks for a variable A, so a unit on its own \
+                                 is \"not defined\". Click to write these regions as 1 A =, which shows the unit. \
+                                 Ctrl+Z undoes it.",
+                            )
+                            .clicked()
+                        {
+                            actions.push(Action::FixUnits);
+                        }
+                    }
                 } else {
                     ui.label("no errors");
                 }
@@ -1178,6 +1197,7 @@ fn script_action(name: &str) -> Option<Action> {
         "text" => Action::AddText,
         "names" => Action::NamesWindow,
         "about" => Action::About,
+        "fixunits" => Action::FixUnits,
         "dots" => Action::PlotStyle(None, engine::TraceStyle::Dots),
         _ => return None,
     })

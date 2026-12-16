@@ -40,6 +40,6 @@ pub use richtext::{
 pub use units::{Conversion, Quantity, conversions, is_unit, lookup_unit, unit_expr};
 pub use value::{Matrix, Scalar, Value};
 pub use worksheet::{
-    Picture, Region, RegionKind, RegionResult, ResultKind, Section, Worksheet, parses,
+    Fix, Picture, Region, RegionKind, RegionResult, ResultKind, Section, Worksheet, parses,
     split_define_show,
 };

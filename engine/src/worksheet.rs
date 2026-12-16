@@ -134,6 +134,18 @@ pub struct RegionResult {
     /// each variable replaced by its value, in engine syntax (`12 kN*5 m/4`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub substituted: Option<String>,
+    /// A one-click fix for the error, when there is an obvious one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fix: Option<Fix>,
+}
+
+/// A change that resolves a region's error: its source becomes `source`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Fix {
+    /// What the fix does, e.g. "Show the unit: 1 A =".
+    pub label: String,
+    /// The region's whole source with the fix applied.
+    pub source: String,
 }
 
 /// A section of the page: from its line at `y` down to the next section's line.
@@ -558,6 +570,7 @@ fn plot_result(env: &Env, id: u64, spec: &PlotSpec) -> RegionResult {
         plot: Some(data),
         warning: None,
         substituted: None,
+        fix: None,
     }
 }
 
@@ -760,6 +773,7 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
         error: None,
         warning: None,
         substituted: None,
+        fix: None,
     };
     let stmt = match parse_statement(source) {
         Ok(Some(stmt)) => stmt,
@@ -825,10 +839,41 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
         }
         Err(e) => {
             r.kind = ResultKind::Error;
+            r.fix = lone_unit_fix(env, &stmt, source, &e);
             r.error = Some(e);
         }
     }
     r
+}
+
+/// The fix for a unit on its own (`A =` with no variable `A`, which versions
+/// before 0.2.0 showed as the unit): `1 A =`, which still shows it.
+fn lone_unit_fix(env: &Env, stmt: &Stmt, source: &str, e: &MathError) -> Option<Fix> {
+    let Stmt::Eval { expr, .. } = stmt else {
+        return None;
+    };
+    let ExprKind::Var(name) = &expr.kind else {
+        return None;
+    };
+    if e.span != Some(expr.span) || env.is_defined(name) || !crate::units::is_unit(name) {
+        return None;
+    }
+    // spans count characters, not bytes
+    let chars: Vec<char> = source.chars().collect();
+    let (a, b) = (expr.span.start, expr.span.end);
+    if a > b || b > chars.len() || chars[a..b].iter().collect::<String>() != *name {
+        return None;
+    }
+    let fixed: String = chars[..a]
+        .iter()
+        .copied()
+        .chain(format!("1 {name}").chars())
+        .chain(chars[b..].iter().copied())
+        .collect();
+    Some(Fix {
+        label: format!("Show the unit: {}", fixed.trim()),
+        source: fixed,
+    })
 }
 
 /// Number part and unit of a result: `15 kN*m`, `3 + 4i`, `[1, 2] m`.
@@ -1055,6 +1100,51 @@ t := 2 h",
         assert!(r[0].error.as_ref().unwrap().message.contains("not defined"));
         let env = Worksheet::from_script("x := 1").env_before(u64::MAX);
         assert!(!env.is_defined("A") && env.is_defined("x") && env.is_defined("sin"));
+    }
+
+    #[test]
+    fn lone_unit_says_why_and_offers_a_fix() {
+        // regions from an older worksheet that showed a unit on its own
+        let ws = Worksheet::from_script("A =\nkN = lbf\nA := 2\nA =\nµm =");
+        let r = ws.recalculate();
+        let e = r[0].error.as_ref().unwrap();
+        assert!(e.message.contains("'A' is not defined"), "{}", e.message);
+        assert!(
+            e.message.contains("ampere") && e.message.contains("0.2.0"),
+            "{}",
+            e.message
+        );
+        let fix = r[0].fix.as_ref().unwrap();
+        assert_eq!(fix.source, "1 A =");
+        assert_eq!(fix.label, "Show the unit: 1 A =");
+        // a prefixed unit; the display unit after = is kept
+        assert!(r[1].error.as_ref().unwrap().message.contains("kilonewton"));
+        assert_eq!(r[1].fix.as_ref().unwrap().source, "1 kN = lbf");
+        // once A is a variable, `A =` is fine and there is nothing to fix
+        assert!(r[3].error.is_none() && r[3].fix.is_none(), "{:?}", r[3]);
+        // spans count characters, not bytes (µ is two bytes)
+        assert!(r[4].error.as_ref().unwrap().message.contains("micrometre"));
+        assert_eq!(r[4].fix.as_ref().unwrap().source, "1 µm =");
+        // leading spaces stay where they are
+        let env = Env::new();
+        let stmt = parse_statement("  A =").unwrap().unwrap();
+        let e = env.clone().exec(&stmt).unwrap_err();
+        assert_eq!(
+            lone_unit_fix(&env, &stmt, "  A =", &e).unwrap().source,
+            "  1 A ="
+        );
+        // the fixed text calculates
+        let fixed = Worksheet::from_script("1 A =\n1 kN = lbf").recalculate();
+        assert!(fixed.iter().all(|r| r.error.is_none()), "{fixed:?}");
+        assert_eq!(fixed[1].display.as_deref(), Some("224.808943"));
+        // other errors have no fix, and the JSON leaves the field out
+        let other = Worksheet::from_script("y + 1 =\nB_x =").recalculate();
+        assert!(
+            other.iter().all(|r| r.error.is_some() && r.fix.is_none()),
+            "{other:?}"
+        );
+        assert!(!serde_json::to_string(&other).unwrap().contains("\"fix\""));
+        assert!(serde_json::to_string(&r).unwrap().contains("\"fix\""));
     }
 
     #[test]

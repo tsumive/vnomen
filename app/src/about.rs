@@ -28,6 +28,20 @@ struct List {
     crates: Vec<Component>,
 }
 
+/// The GitHub bug form (.github/ISSUE_TEMPLATE/bug.yml) with this version and
+/// operating system filled in. Opened in the browser only when the user clicks it.
+fn report_problem_url() -> String {
+    let os = match std::env::consts::OS {
+        "windows" => "Windows",
+        "linux" => "Linux",
+        _ => "Other",
+    };
+    format!(
+        "{REPO}/issues/new?template=bug.yml&labels=bug&version={}&os={os}",
+        env!("CARGO_PKG_VERSION")
+    )
+}
+
 #[derive(Default)]
 pub(crate) struct AboutWindow {
     pub open: bool,
@@ -56,7 +70,14 @@ impl VnomenApp {
                         ui.vertical(|ui| {
                             ui.label(RichText::new("vNomen").size(24.0).strong());
                             ui.label(format!("Version {}  ·  Engineering calculations on a worksheet", env!("CARGO_PKG_VERSION")));
-                            ui.hyperlink_to("github.com/tsumive/vnomen", REPO);
+                            ui.horizontal(|ui| {
+                                ui.hyperlink_to("github.com/tsumive/vnomen", REPO);
+                                ui.label(RichText::new("·").weak());
+                                ui.hyperlink_to("Report a problem", report_problem_url())
+                                    .on_hover_text("Opens a bug report on GitHub in your browser, with this version filled in");
+                                ui.label(RichText::new("·").weak());
+                                ui.hyperlink_to("Suggest a feature", format!("{REPO}/issues/new?template=feature.yml"));
+                            });
                         });
                     });
                     ui.add_space(8.0);
@@ -136,5 +157,26 @@ impl VnomenApp {
         if let Some(s) = status {
             self.status = s;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn report_link_fills_in_the_bug_form() {
+        let url = report_problem_url();
+        assert!(url.starts_with("https://github.com/tsumive/vnomen/issues/new?template=bug.yml"));
+        assert!(url.contains(&format!("version={}", env!("CARGO_PKG_VERSION"))));
+        // the os value must be one of the dropdown options in bug.yml
+        let os = url.rsplit("os=").next().unwrap();
+        assert!(["Windows", "Linux", "Other"].contains(&os));
+        let form = include_str!("../../.github/ISSUE_TEMPLATE/bug.yml");
+        assert!(
+            form.contains("id: version")
+                && form.contains("id: os")
+                && form.contains(&format!("- {os}"))
+        );
     }
 }

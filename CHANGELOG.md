@@ -3,6 +3,31 @@
 All notable changes to vNomen. Downloads for each version are on the
 [Releases page](https://github.com/tsumive/vnomen/releases).
 
+## 0.2.1
+
+A patch release: nothing new to learn, a few rough edges fixed, and more checks behind each release.
+
+### New
+- **Fix units shown alone.** Since 0.2.0, a region such as `A =` asks for a variable `A`, so in
+  older worksheets a unit on its own shows "not defined". The error now says why
+  (`'A' is not defined (A is the ampere unit; since 0.2.0, write 1 A = to see it)`), and the
+  status bar offers **Fix N units shown alone**: one click writes these regions as `1 A =`,
+  which shows the unit. Ctrl+Z undoes it. `vnomen-cli` gives the same fix as `fix` in JSON.
+- **Report a problem** and **Suggest a feature** in Help → About open a form on GitHub, with your
+  vNomen version and operating system filled in. Nothing is sent until you submit it there.
+
+### Fixed
+- The list of suggestions while typing a name no longer covers the ribbon or the status bar:
+  near the bottom of the window it opens above the region, and it always stays on the page.
+- The page scrolls with the mouse wheel next to the suggestion list (under the box describing
+  the chosen name); before, that corner did not take the wheel or clicks.
+
+### Behind the scenes
+- Every change to the code is now checked on Windows and Linux (formatting, lints and tests),
+  not only when releasing.
+- More tests: selection, suggestions, copying to Word and between windows, and screenshot checks
+  of the example worksheets.
+
 ## 0.2.0
 
 This version changes how a name that is both a variable and a unit is read (see Changed), so a few

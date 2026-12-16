@@ -114,6 +114,8 @@ pub enum Action {
     NamesWindow,
     /// Help → About.
     About,
+    /// Status bar "Fix N units shown alone": `A =` becomes `1 A =`.
+    FixUnits,
     /// Insert an empty matrix at the cursor (Ctrl+M: 2×2).
     InsertMatrix {
         rows: usize,

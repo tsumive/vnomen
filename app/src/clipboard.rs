@@ -41,6 +41,88 @@ struct OnClipboard {
     height: f32,
 }
 
+/// The regions as HTML (formulas as MathML) and as plain text, in order.
+pub(crate) fn clipboard_views(
+    regions: &[Region],
+    results: &std::collections::HashMap<u64, engine::RegionResult>,
+    copy_define: bool,
+) -> (String, String) {
+    use engine::RegionKind;
+    let mut html = String::new();
+    let mut text = Vec::new();
+    for r in regions {
+        match &r.kind {
+            RegionKind::Math { source } => {
+                let result = results.get(&r.id);
+                let laid = engine::mathbox::region(source, result, r.fsa);
+                match laid.math {
+                    Some(m) => {
+                        html += &format!(
+                            "<p>{}</p>",
+                            engine::mathbox::math_element_with(&m, copy_define)
+                        )
+                    }
+                    None => html += &format!("<p>{}</p>", engine::export::escape(source)),
+                }
+                let plain = engine::mathbox::plain_text(source, result);
+                text.push(if copy_define {
+                    plain
+                } else {
+                    plain.replacen(":=", "=", 1)
+                });
+            }
+            RegionKind::Text { text: t, format } => {
+                html += &format!("<p>{}</p>", engine::richtext::to_html(t, format));
+                text.push(t.clone());
+            }
+            RegionKind::Image(p) => {
+                html += &format!(
+                    "<p><img src=\"data:{};base64,{}\" width=\"{:.0}\" height=\"{:.0}\"></p>",
+                    p.mime(),
+                    p.data,
+                    p.width,
+                    p.height
+                );
+            }
+            RegionKind::Plot(spec) => text.push(format!("(plot of {})", spec.traces.join(", "))),
+        }
+    }
+    (html, text.join("\r\n"))
+}
+
+/// Copied regions as they go on the system clipboard (JSON).
+fn to_wire(clip: &RegionClip) -> Option<String> {
+    serde_json::to_string(&OnClipboard {
+        regions: clip.regions.clone(),
+        width: clip.size.x,
+        height: clip.size.y,
+    })
+    .ok()
+}
+
+/// Regions read back from the system clipboard.
+fn from_wire(json: &str) -> Option<RegionClip> {
+    let w: OnClipboard = serde_json::from_str(json).ok()?;
+    Some(RegionClip {
+        regions: w.regions,
+        size: vec2(w.width, w.height),
+    })
+}
+
+/// Copied regions, sorted top to bottom then left to right, moved so the box
+/// around them (`bounds`, in worksheet points) starts at 0, 0.
+fn place_at_origin(mut regions: Vec<Region>, bounds: Rect) -> RegionClip {
+    regions.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    for r in &mut regions {
+        r.x -= bounds.min.x;
+        r.y -= bounds.min.y;
+    }
+    RegionClip {
+        regions,
+        size: bounds.size(),
+    }
+}
+
 impl VnomenApp {
     /// The box of region `id` in worksheet coordinates.
     fn ws_rect(&self, r: &Region) -> Rect {
@@ -55,7 +137,7 @@ impl VnomenApp {
     pub(crate) fn copy_regions(&mut self, #[allow(unused)] ctx: &egui::Context, cut: bool) {
         self.stop_editing();
         let ids = self.selection();
-        let mut chosen: Vec<Region> = self
+        let chosen: Vec<Region> = self
             .ws
             .regions
             .iter()
@@ -67,23 +149,10 @@ impl VnomenApp {
         }
         let rects: Vec<Rect> = chosen.iter().map(|r| self.ws_rect(r)).collect();
         let bounds = rects.iter().skip(1).fold(rects[0], |a, b| a.union(*b));
-        chosen.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
-        for r in &mut chosen {
-            r.x -= bounds.min.x;
-            r.y -= bounds.min.y;
-        }
-        let n = chosen.len();
-        let (html, text) = self.clipboard_views(&chosen);
-        let clip = RegionClip {
-            regions: chosen,
-            size: bounds.size(),
-        };
-        let wire = OnClipboard {
-            regions: clip.regions.clone(),
-            width: clip.size.x,
-            height: clip.size.y,
-        };
-        if let Ok(json) = serde_json::to_string(&wire) {
+        let clip = place_at_origin(chosen, bounds);
+        let n = clip.regions.len();
+        let (html, text) = clipboard_views(&clip.regions, &self.results, self.prefs.copy_define);
+        if let Some(json) = to_wire(&clip) {
             if let Err(e) = system::put(&html, &text, &json) {
                 // the regions still paste within this window
                 self.status = format!("Could not use the clipboard: {e}");
@@ -191,53 +260,6 @@ impl VnomenApp {
         };
     }
 
-    /// The regions as HTML (formulas as MathML) and as plain text, in order.
-    fn clipboard_views(&self, regions: &[Region]) -> (String, String) {
-        use engine::RegionKind;
-        let mut html = String::new();
-        let mut text = Vec::new();
-        for r in regions {
-            match &r.kind {
-                RegionKind::Math { source } => {
-                    let result = self.results.get(&r.id);
-                    let laid = engine::mathbox::region(source, result, r.fsa);
-                    match laid.math {
-                        Some(m) => {
-                            html += &format!(
-                                "<p>{}</p>",
-                                engine::mathbox::math_element_with(&m, self.prefs.copy_define)
-                            )
-                        }
-                        None => html += &format!("<p>{}</p>", engine::export::escape(source)),
-                    }
-                    let plain = engine::mathbox::plain_text(source, result);
-                    text.push(if self.prefs.copy_define {
-                        plain
-                    } else {
-                        plain.replacen(":=", "=", 1)
-                    });
-                }
-                RegionKind::Text { text: t, format } => {
-                    html += &format!("<p>{}</p>", engine::richtext::to_html(t, format));
-                    text.push(t.clone());
-                }
-                RegionKind::Image(p) => {
-                    html += &format!(
-                        "<p><img src=\"data:{};base64,{}\" width=\"{:.0}\" height=\"{:.0}\"></p>",
-                        p.mime(),
-                        p.data,
-                        p.width,
-                        p.height
-                    );
-                }
-                RegionKind::Plot(spec) => {
-                    text.push(format!("(plot of {})", spec.traces.join(", ")))
-                }
-            }
-        }
-        (html, text.join("\r\n"))
-    }
-
     /// Ctrl+C / Ctrl+X / Ctrl+V on the page when nothing is being typed in.
     pub(crate) fn region_clipboard_input(&mut self, ctx: &egui::Context) {
         // a new, still empty math region: copied regions are pasted in its place
@@ -284,15 +306,12 @@ impl VnomenApp {
             self.copy_regions(ctx, cut);
         }
         if let Some(json) = pasted {
-            match serde_json::from_str::<OnClipboard>(&json) {
-                Ok(w) => {
-                    self.region_clip = Some(RegionClip {
-                        regions: w.regions,
-                        size: vec2(w.width, w.height),
-                    });
+            match from_wire(&json) {
+                Some(clip) => {
+                    self.region_clip = Some(clip);
                     self.paste_regions(fresh);
                 }
-                Err(_) => self.status = "The copied regions could not be read".into(),
+                None => self.status = "The copied regions could not be read".into(),
             }
         }
     }
@@ -415,5 +434,96 @@ mod system {
 
     pub fn regions() -> Option<String> {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use engine::{RegionKind, Worksheet};
+    use std::collections::HashMap;
+
+    fn sheet(script: &str) -> (Worksheet, HashMap<u64, engine::RegionResult>) {
+        let ws = Worksheet::from_script(script);
+        let res = ws.recalculate().into_iter().map(|r| (r.id, r)).collect();
+        (ws, res)
+    }
+
+    #[test]
+    fn copies_as_mathml_for_word_and_as_plain_text() {
+        let (mut ws, res) = sheet("L := 5 m\nL = mm");
+        ws.regions.push(Region {
+            id: 99,
+            x: 0.0,
+            y: 100.0,
+            kind: RegionKind::Text {
+                text: "Beam span".into(),
+                format: Default::default(),
+            },
+            fsa: false,
+        });
+        let (html, text) = clipboard_views(&ws.regions, &res, false);
+        // one paragraph per region, each formula a MathML <math> Word turns into an equation
+        assert_eq!(html.matches("<p>").count(), 3, "{html}");
+        assert_eq!(
+            html.matches(r#"<math xmlns="http://www.w3.org/1998/Math/MathML""#)
+                .count(),
+            2,
+            "{html}"
+        );
+        // a one-letter unit stays upright in Word
+        assert!(
+            html.contains(r#"<mi mathvariant="normal">m</mi>"#),
+            "{html}"
+        );
+        assert!(html.contains("Beam span"));
+        // plain text, one line per region (CRLF), definitions written with "="
+        let lines: Vec<&str> = text.split("\r\n").collect();
+        assert_eq!(lines.len(), 3, "{text:?}");
+        assert!(
+            !lines[0].contains(":=") && lines[0].contains('5'),
+            "{text:?}"
+        );
+        assert!(lines[1].contains("5000"), "{text:?}");
+        assert_eq!(lines[2], "Beam span");
+        // with the "Keep := when copying" setting
+        let (html2, text2) = clipboard_views(&ws.regions, &res, true);
+        assert!(
+            text2.starts_with("L :=") || text2.starts_with("L:="),
+            "{text2:?}"
+        );
+        assert_ne!(html, html2);
+    }
+
+    #[test]
+    fn regions_go_round_the_clipboard_unchanged() {
+        let (mut ws, _) = sheet("a := 1\nb := a + 1\nb =");
+        ws.regions[0].x = 140.0;
+        ws.regions[0].y = 200.0;
+        ws.regions[1].x = 100.0;
+        ws.regions[1].y = 180.0;
+        ws.regions[2].x = 100.0;
+        ws.regions[2].y = 240.0;
+        ws.regions[2].fsa = true;
+        let bounds = Rect::from_min_max(pos2(100.0, 180.0), pos2(260.0, 260.0));
+        let clip = place_at_origin(ws.regions.clone(), bounds);
+        // top to bottom, from the box's corner
+        let at: Vec<(f32, f32)> = clip.regions.iter().map(|r| (r.x, r.y)).collect();
+        assert_eq!(at, vec![(0.0, 0.0), (40.0, 20.0), (0.0, 60.0)]);
+        assert_eq!(clip.size, vec2(160.0, 80.0));
+        // through the JSON on the system clipboard and back
+        let json = to_wire(&clip).unwrap();
+        let back = from_wire(&json).unwrap();
+        assert_eq!(back.regions, clip.regions);
+        assert_eq!(back.size, clip.size);
+        assert!(back.regions[2].fsa);
+        // anything else is not regions
+        assert!(from_wire("not json").is_none());
+        assert!(from_wire("{\"regions\": 3}").is_none());
+    }
+
+    #[test]
+    fn copied_regions_are_recognised() {
+        assert!(holds_regions(&format!("{MARK}{{}}")));
     }
 }

@@ -2,3 +2,6 @@
 # machine-specific: points at this PC's build of vnomen-cli
 .mcp.json
 *.tmp~
+
+# screenshot-test pictures: they match only the PC that made them (tools/shot_check.py)
+tests/shots/*.png

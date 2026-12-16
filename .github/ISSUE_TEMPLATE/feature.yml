@@ -1,0 +1,23 @@
+name: Feature request
+description: A function, unit, export or other change that would help your calculations.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you are trying to do
+      description: The calculation or report you are working on, and where vNomen gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: How you would like it to work. An example of what you would type, and what the page should show, helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: elsewhere
+    attributes:
+      label: How other tools do it
+      description: Optional. How you do this today, in another program or by hand.

@@ -1,0 +1,3 @@
+# The commit that formatted the whole workspace with rustfmt (no behaviour change).
+# git blame skips it: git config blame.ignoreRevsFile .git-blame-ignore-revs
+c55cd30da266a591219334f8bc2ac5bd5dbf18ae

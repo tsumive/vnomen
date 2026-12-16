@@ -719,7 +719,10 @@ impl VnomenApp {
                 let p = base + spot.at;
                 self.caret_page = Some(((p - origin) / z).to_pos2());
                 // the suggestion list goes under the whole region (its error line too)
-                self.caret_screen = Some(pos2(p.x, rect.max.y.max(p.y + spot.descent)));
+                self.caret_screen = Some(Rect::from_x_y_ranges(
+                    p.x..=p.x,
+                    rect.min.y.min(p.y - spot.ascent)..=rect.max.y.max(p.y + spot.descent),
+                ));
                 let alpha = self.caret_alpha(ui.ctx(), id, &ed.cursor.clone(), ed.row.len());
                 if alpha > 0.0 {
                     painter.line_segment(
@@ -2157,4 +2160,118 @@ pub fn help_ui(ui: &mut Ui) {
     ui.code("vnomen-cli run sheet.txt");
     ui.code("vnomen-cli repl --json");
     ui.label("Help → CLI / AI (user guide) explains the JSON output and the MCP server for AI assistants.");
+}
+
+/// Regions whose error has a one-click fix (a unit on its own, `A =`, from a
+/// worksheet made before 0.2.0), with the fixed source. Only results that
+/// still belong to the region's text count; `skip` is the region being typed in.
+pub(crate) fn fixable_regions(
+    ws: &engine::Worksheet,
+    results: &HashMap<u64, engine::RegionResult>,
+    skip: Option<u64>,
+) -> Vec<(u64, String)> {
+    ws.regions
+        .iter()
+        .filter(|r| Some(r.id) != skip)
+        .filter_map(|r| {
+            let RegionKind::Math { source } = &r.kind else {
+                return None;
+            };
+            let res = results.get(&r.id)?;
+            let fix = res.fix.as_ref()?;
+            (res.kind == ResultKind::Error && res.input == *source)
+                .then(|| (r.id, fix.source.clone()))
+        })
+        .collect()
+}
+
+impl VnomenApp {
+    /// The status bar's "Fix N" link: how many regions a click would fix.
+    pub(crate) fn fixable_count(&self) -> usize {
+        let typing = self.editor.as_ref().map(|e| e.region);
+        fixable_regions(&self.ws, &self.results, typing).len()
+    }
+
+    /// Status bar "Fix N units shown alone": apply every one-click fix at once,
+    /// as one undo step, and recalculate.
+    pub(crate) fn apply_fixes(&mut self) {
+        let typing = self.editor.as_ref().map(|e| e.region);
+        let fixes = fixable_regions(&self.ws, &self.results, typing);
+        if fixes.is_empty() {
+            return;
+        }
+        self.push_undo(self.ws.clone());
+        for (id, fixed) in &fixes {
+            if let Some(r) = self.ws.regions.iter_mut().find(|r| r.id == *id)
+                && let RegionKind::Math { source } = &mut r.kind
+            {
+                *source = fixed.clone();
+            }
+        }
+        self.last_error_at = None;
+        self.dirty = true;
+        self.relayout = true;
+        self.recalculate();
+        let n = fixes.len();
+        self.status = format!(
+            "Fixed {n} unit{} shown alone (Ctrl+Z undoes it)",
+            if n == 1 { "" } else { "s" }
+        );
+    }
+}
+
+#[cfg(test)]
+mod fix_tests {
+    use super::*;
+    use engine::Worksheet;
+
+    fn results(ws: &Worksheet) -> HashMap<u64, engine::RegionResult> {
+        ws.recalculate().into_iter().map(|r| (r.id, r)).collect()
+    }
+
+    fn source(ws: &Worksheet, id: u64) -> &str {
+        match &ws.regions.iter().find(|r| r.id == id).unwrap().kind {
+            RegionKind::Math { source } => source,
+            _ => panic!("not math"),
+        }
+    }
+
+    #[test]
+    fn units_shown_alone_are_fixed() {
+        let mut ws = Worksheet::from_script("A =\nx := 2\nkN = lbf\ny + 1 =\nx =");
+        let res = results(&ws);
+        let fixes = fixable_regions(&ws, &res, None);
+        let ids: Vec<u64> = ws.regions.iter().map(|r| r.id).collect();
+        assert_eq!(
+            fixes,
+            vec![
+                (ids[0], "1 A =".to_string()),
+                (ids[2], "1 kN = lbf".to_string())
+            ]
+        );
+        // the region being typed in is left alone
+        assert_eq!(fixable_regions(&ws, &res, Some(ids[0])).len(), 1);
+        // results from before an edit do not apply to the new text
+        if let RegionKind::Math { source } = &mut ws.regions[0].kind {
+            *source = "A := 1".into();
+        }
+        assert_eq!(fixable_regions(&ws, &res, None).len(), 1);
+        // applied, every fixed region calculates; the unrelated error stays
+        let mut ws = Worksheet::from_script("A =\nkN = lbf\ny + 1 =");
+        for (id, fixed) in fixable_regions(&ws, &results(&ws), None) {
+            if let Some(r) = ws.regions.iter_mut().find(|r| r.id == id)
+                && let RegionKind::Math { source } = &mut r.kind
+            {
+                *source = fixed;
+            }
+        }
+        let after = ws.recalculate();
+        assert!(
+            after[0].error.is_none() && after[1].error.is_none(),
+            "{after:?}"
+        );
+        assert!(after[2].error.is_some());
+        assert_eq!(source(&ws, ws.regions[0].id), "1 A =");
+        assert!(fixable_regions(&ws, &results(&ws), None).is_empty());
+    }
 }

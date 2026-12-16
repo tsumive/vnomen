@@ -256,6 +256,31 @@ pub fn lookup_unit(name: &str) -> Option<Quantity> {
     None
 }
 
+/// What a unit symbol stands for: `A` → "ampere", `kN` → "kilonewton".
+pub fn unit_long_name(name: &str) -> Option<String> {
+    if let Some(info) = UNITS.iter().find(|u| u.symbol == name) {
+        return Some(info.name.to_string());
+    }
+    PREFIXES.iter().find_map(|(prefix, _)| {
+        let rest = name.strip_prefix(prefix)?;
+        let info = UNITS.iter().find(|u| u.symbol == rest && u.prefixable)?;
+        let word = match *prefix {
+            "T" => "tera",
+            "G" => "giga",
+            "M" => "mega",
+            "k" => "kilo",
+            "d" => "deci",
+            "c" => "centi",
+            "m" => "milli",
+            "µ" | "μ" | "u" => "micro",
+            "n" => "nano",
+            "p" => "pico",
+            _ => return Some(info.name.to_string()),
+        };
+        Some(format!("{word}{}", info.name))
+    })
+}
+
 pub fn is_unit(name: &str) -> bool {
     lookup_unit(name).is_some()
 }

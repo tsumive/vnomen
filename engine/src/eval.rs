@@ -78,6 +78,22 @@ impl Default for Env {
 /// Local variables: function parameters and names assigned inside line/for/while.
 type Frame = Vec<(String, Value)>;
 
+/// `A =` with no variable `A`: since 0.2.0 a name on its own asks for a
+/// variable, so a unit alone is "not defined". Older worksheets may hold such
+/// regions; the error says why, and the worksheet offers `1 A =` as a fix
+/// (`worksheet::lone_unit_fix`).
+fn lone_unit_error(name: &str, span: Span) -> MathError {
+    let what = crate::units::unit_long_name(name)
+        .map(|n| format!(" the {n}"))
+        .unwrap_or_else(|| " a".to_string());
+    err(
+        format!(
+            "'{name}' is not defined ({name} is{what} unit; since 0.2.0, write 1 {name} = to see it)"
+        ),
+        span,
+    )
+}
+
 fn err(msg: impl Into<String>, span: Span) -> MathError {
     MathError::new(msg, span)
 }
@@ -333,10 +349,7 @@ impl Env {
                     && !self.vars.contains_key(name)
                     && lookup_unit(name).is_some()
                 {
-                    return Err(err(
-                        format!("'{name}' is not defined (to see the unit, write 1 {name} =)"),
-                        expr.span,
-                    ));
+                    return Err(lone_unit_error(name, expr.span));
                 }
                 let value = self.eval(expr)?;
                 let Some(unit) = unit else {

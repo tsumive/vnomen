@@ -1,0 +1,58 @@
+name: Bug report
+description: Something in vNomen gives a wrong result, crashes or does not work as described.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a problem. A worksheet that shows it helps most:
+        attach the `.vnomen` file (zip it first if GitHub refuses it), or paste its regions below.
+  - type: input
+    id: version
+    attributes:
+      label: vNomen version
+      description: Help → About shows it.
+      placeholder: "0.2.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What to type or click, starting from a new worksheet if you can.
+      placeholder: |
+        1. Type `F := 12 kN`
+        2. Type `F = lbf`
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: worksheet
+    attributes:
+      label: Worksheet or crash report
+      description: Attach the `.vnomen` file, or paste the crash report vNomen offered to save.
+  - type: dropdown
+    id: older
+    attributes:
+      label: Did this work in an earlier version?
+      options:
+        - I don't know
+        - "Yes"
+        - "No"

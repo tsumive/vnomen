@@ -5,7 +5,8 @@
 //! Optional: `VNOMEN_ZOOM=2.0`, `VNOMEN_TAB=math`, `VNOMEN_EDIT=1`,
 //! `VNOMEN_DARK=1`, `VNOMEN_KEYS="x^2{right}+1/2{left}"` (types into a new
 //! math region; `{left}` `{right}` `{up}` `{down}` `{bs}` `{del}` `{home}` `{end}`
-//! `{enter}` `{esc}` `{tab}`, `{ctrl+f}`, `{shift+enter}`).
+//! `{enter}` `{esc}` `{tab}`, `{ctrl+f}`, `{shift+enter}`); `{wheel:x,y,dy}` turns the
+//! mouse wheel at a screen point (dy < 0 scrolls the page down).
 //!
 //! `VNOMEN_GIF=dir`: record instead of one screenshot. The keys are typed one
 //! step at a time (a character or a `{…}` token) and the window is saved as
@@ -112,13 +113,23 @@ impl ShotRequest {
             let Some(keys) = self.keys.take() else {
                 return Vec::new();
             };
+            // keys go into a new region; ribbon commands (`{!name}`) run after them
             let mut events = Vec::new();
+            let mut actions = Vec::new();
             for step in parse(&keys) {
-                if let Step::Events(e) = step {
-                    events.extend(e);
+                match step {
+                    Step::Events(e) => events.extend(e),
+                    Step::Action(name) => actions.push(Step::Action(name)),
+                    Step::NewRegion(..) => {}
                 }
             }
-            return vec![Step::NewRegion(420.0, 40.0), Step::Events(events)];
+            let mut steps = Vec::new();
+            if !events.is_empty() {
+                steps.push(Step::NewRegion(420.0, 40.0));
+                steps.push(Step::Events(events));
+            }
+            steps.extend(actions);
+            return steps;
         }
         if self.frame == 6 {
             // the first picture: the starting state
@@ -233,6 +244,24 @@ fn parse(keys: &str) -> Vec<Step> {
                 let mut xy = at.split(',').filter_map(|v| v.trim().parse::<f32>().ok());
                 if let (Some(x), Some(y)) = (xy.next(), xy.next()) {
                     steps.push(Step::NewRegion(x, y));
+                }
+                continue;
+            }
+            // mouse wheel, in screen points: {wheel:x,y,dy} (dy < 0 scrolls the page down)
+            if let Some(at) = token.strip_prefix("wheel:") {
+                let mut v = at.split(',').filter_map(|v| v.trim().parse::<f32>().ok());
+                if let (Some(x), Some(y), Some(dy)) = (v.next(), v.next(), v.next()) {
+                    let pos = egui::pos2(x, y);
+                    steps.push(Step::Events(vec![
+                        egui::Event::PointerMoved(pos),
+                        egui::Event::MouseWheel {
+                            unit: egui::MouseWheelUnit::Point,
+                            delta: egui::vec2(0.0, dy),
+                            phase: egui::TouchPhase::Move,
+                            source: egui::MouseWheelSource::Wheel,
+                            modifiers: egui::Modifiers::NONE,
+                        },
+                    ]));
                 }
                 continue;
             }

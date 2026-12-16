@@ -1704,6 +1704,83 @@ mod tests {
     }
 
     #[test]
+    fn selection_never_splits_roots_and_matrices() {
+        // Shift+Left from after a root: the whole root, never part of it
+        let mut e = Editor::new(0, "1+sqrt(x+2)");
+        e.end();
+        e.begin_select();
+        e.left();
+        assert_eq!(sel_text(&e), "sqrt(x+2)");
+        // a matrix the same way
+        let mut e = Editor::new(0, "2*[1, 2; 3, 4]");
+        e.end();
+        e.begin_select();
+        e.left();
+        let m = sel_text(&e);
+        assert!(m.starts_with('[') && m.ends_with(']'), "{m}");
+        // anchored inside a root, the caret outside: the root is taken whole
+        let mut e = Editor::new(0, "sqrt(ab)+c");
+        e.home();
+        e.right(); // into the root, before a
+        e.right(); // after a
+        e.begin_select();
+        let inside = e.cursor.clone();
+        e.set_cursor(Cursor {
+            path: vec![],
+            idx: e.row.len(),
+        });
+        e.anchor = Some(inside);
+        assert_eq!(sel_text(&e), "sqrt(ab)+c");
+    }
+
+    #[test]
+    fn select_grow_steps_out_one_structure_at_a_time() {
+        // caret inside the numerator of a fraction inside a root
+        let mut e = Editor::new(0, "y+sqrt(a/b)");
+        e.home();
+        e.right();
+        e.right();
+        e.right(); // into the root
+        e.right(); // into the numerator
+        assert!(!e.cursor.path.is_empty());
+        e.select_grow();
+        assert_eq!(sel_text(&e), "a/b");
+        e.select_grow();
+        assert_eq!(sel_text(&e), "sqrt(a/b)");
+        e.select_grow();
+        assert_eq!(sel_text(&e), "y+sqrt(a/b)");
+        // nothing bigger than everything
+        e.select_grow();
+        assert_eq!(sel_text(&e), "y+sqrt(a/b)");
+    }
+
+    #[test]
+    fn cut_and_paste_keeps_the_formula_whole() {
+        // cut the fraction, paste it at the end: same structures, new order
+        let mut e = Editor::new(0, "x/2+y");
+        e.home();
+        e.begin_select();
+        e.right(); // the whole fraction
+        let piece = e.selected_text().unwrap();
+        assert_eq!(piece.replace(' ', ""), "x/2");
+        e.delete_selection();
+        assert_eq!(e.source().replace(' ', ""), "+y");
+        e.end();
+        e.paste_text(&piece);
+        assert_eq!(e.source().replace(' ', ""), "+yx/2");
+        assert!(matches!(e.row.last(), Some(Node::Frac(..))));
+        // Ctrl+A then typing replaces everything
+        e.select_all();
+        e.type_str("1");
+        assert_eq!(e.source(), "1");
+        // pasting engine text with units and a subscript keeps what it means
+        let mut f = Editor::new(1, "");
+        f.paste_text("F_d := 12 kN");
+        let script = format!("{}\nF_d = N", f.source());
+        assert_eq!(value(&script).as_deref(), Some("12000"), "{script}");
+    }
+
+    #[test]
     fn subscript_names_and_words() {
         let mut e = Editor::new(0, "2*b_top");
         // select "top" only

@@ -31,20 +31,32 @@ The start-window ASCII mark and the *nomen* dictionary entry are also in (`app/s
 
 ---
 
-## v0.2.1: hardening (patch)
+## v0.2.1: hardening (patch) — shipped 2026-12-16
 
 Nothing new for users to learn; makes 0.2.0 safer to build on.
 
-- [ ] **CI on every push and pull request** (H, S). Today `release.yml` runs only on version tags,
+- [x] **CI on every push and pull request** (H, S). Today `release.yml` runs only on version tags,
       so tests run only when releasing. Add a workflow that runs `cargo fmt --check`,
       `cargo clippy -- -D warnings` and `cargo test --workspace` on Windows and Linux.
-- [ ] **Helper for the CR-2 behaviour change** (M, S). When an older file has regions that hold only
+      *Shipped as `.github/workflows/ci.yml`; the workspace was formatted with rustfmt first
+      (one commit, listed in `.git-blame-ignore-revs`).*
+- [x] **Helper for the CR-2 behaviour change** (M, S). When an older file has regions that hold only
       a unit (`A =`) and now show "not defined", say why in the error and offer a one-click fix.
-- [ ] **More tests in the app crate** (M, M). The engine is well covered; the app has tests mainly in
+      *Shipped as a clearer error and the status-bar link "Fix N units shown alone" (`1 A =`,
+      undoable); results carry the fix as `fix` in JSON for `vnomen-cli` too.*
+- [x] **More tests in the app crate** (M, M). The engine is well covered; the app has tests mainly in
       `editor.rs`. Add tests for selection, suggestions, clipboard round trips and the
       variable/unit name rule, and screenshot tests through `shot.rs`.
-- [ ] **Bug reports from the field** (H, ongoing). Add issue templates (bug, feature) to the
+      *App tests 27 → 40. Screenshot tests: `tools/shot_check.py` (local, not in CI: it needs a
+      window); region boxes are stored in `tests/shots/`, pictures stay on the PC that made them.*
+- [x] **Bug reports from the field** (H, ongoing). Add issue templates (bug, feature) to the
       GitHub repository and link "Report a problem" from Help → About.
+      *Bug reports keep coming in, so this stays open as a habit: read new issues each week.*
+
+Also in 0.2.1 (found while testing):
+- [x] The suggestion list moves above the region, or stays inside the page, instead of covering the
+      ribbon or the status bar.
+- [x] The page scrolls under the empty corner beside the suggestion list.
 
 ## v0.3.0: engine power
 
