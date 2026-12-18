@@ -327,8 +327,9 @@ pub(crate) fn trivia(ui: &mut Ui, width: f32) {
     ui.label(job);
 }
 
-/// Seconds between frames of the moving backdrop (about 30 frames a second).
-const BACKDROP_FRAME: f32 = 1.0 / 30.0;
+/// Seconds between frames of the moving backdrop: 20 a second is smooth for
+/// blobs this slow, and the whole start page is drawn again each frame.
+const BACKDROP_FRAME: f32 = 1.0 / 20.0;
 
 /// The moving backdrop: a few soft colour blobs that circle slowly near the
 /// bottom of the window. They fade out well below the text, and are faint, so
@@ -339,7 +340,7 @@ fn backdrop(ui: &Ui, rect: Rect) {
     let t = ui.input(|i| i.time) as f32;
     let dark = crate::palette::dark();
     // the strongest a blob gets, at the very bottom
-    let strength = if dark { 0.26 } else { 0.20 };
+    let strength = if dark { 0.30 } else { 0.23 };
     let h = rect.height();
     // transparent above 45 % of the height, full strength at the bottom
     let fade_from = rect.top() + 0.45 * h;
@@ -370,8 +371,12 @@ fn backdrop(ui: &Ui, rect: Rect) {
         let radius = 240.0 * scale * breathe;
         soft_disc(painter, center, radius, color, strength, &mask);
     }
-    ui.ctx()
-        .request_repaint_after(std::time::Duration::from_secs_f32(BACKDROP_FRAME));
+    // still while the window is in the background or minimized: no frames drawn for nothing
+    let shown = ui.input(|i| i.focused && i.viewport().minimized != Some(true));
+    if shown {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_secs_f32(BACKDROP_FRAME));
+    }
 }
 
 /// A disc of `color` that fades from `strength` in the middle to nothing at
@@ -384,13 +389,16 @@ fn soft_disc(
     strength: f32,
     mask: &dyn Fn(f32) -> f32,
 ) {
-    const RINGS: u32 = 10;
-    const SEGMENTS: u32 = 64;
+    // the falloff is smooth, so few rings do: 6 × 40 vertices a blob
+    const RINGS: u32 = 6;
+    const SEGMENTS: u32 = 40;
     let shade = |p: egui::Pos2, falloff: f32| {
         let a = (255.0 * strength * falloff * mask(p.y)).round() as u8;
         Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), a)
     };
     let mut mesh = egui::Mesh::default();
+    mesh.reserve_vertices((1 + RINGS * SEGMENTS) as usize);
+    mesh.reserve_triangles((SEGMENTS * (2 * RINGS - 1)) as usize);
     mesh.colored_vertex(center, shade(center, 1.0));
     for ring in 1..=RINGS {
         let f = ring as f32 / RINGS as f32;

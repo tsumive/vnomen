@@ -1155,7 +1155,7 @@ impl VnomenApp {
         });
         self.canvas_rect = (!self.backstage_open).then_some(panel.response.rect);
         if let Some(rect) = self.canvas_rect {
-            self.busy_overlay(&ctx, rect);
+            self.busy_overlay(&ctx, rect, panel.response.layer_id);
         }
         self.search_ui(&ctx);
 

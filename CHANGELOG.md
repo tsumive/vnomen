@@ -46,6 +46,8 @@ calculate as before.
 
 ### Fixed
 - The Open button on the start page showed no icon.
+- Windows (About, Variables & units) could be covered by grey while a slow calculation ran; the
+  grey now stays on the page, below every window.
 - The Variables & units window could not be made narrower than its widest row; long values are now
   cut short, with the whole value on hover.
 

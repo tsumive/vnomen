@@ -13,7 +13,7 @@
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Color32, CursorIcon, Id, Order, Rect, Sense, Ui, vec2};
+use eframe::egui::{self, Color32, CursorIcon, Id, LayerId, Order, Rect, Sense, Ui, vec2};
 use engine::RegionResult;
 
 use crate::VnomenApp;
@@ -164,12 +164,17 @@ impl VnomenApp {
     }
 
     /// Grey over the canvas while something loads; it takes the clicks.
-    pub(crate) fn busy_overlay(&self, ctx: &egui::Context, canvas: Rect) {
+    /// It lies right on the page (`page_layer`), below every window: as a
+    /// foreground layer it covered About or Variables & units, when open, while
+    /// a slow calculation ran.
+    pub(crate) fn busy_overlay(&self, ctx: &egui::Context, canvas: Rect, page_layer: LayerId) {
         if self.busy().is_none() {
             return;
         }
-        egui::Area::new(Id::unique("vnomen-busy"))
-            .order(Order::Foreground)
+        let id = Id::unique("vnomen-busy");
+        ctx.set_sublayer(page_layer, LayerId::new(Order::Background, id));
+        egui::Area::new(id)
+            .order(Order::Background)
             .fixed_pos(canvas.min)
             .interactable(true)
             .show(ctx, |ui| {
