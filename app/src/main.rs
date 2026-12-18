@@ -61,6 +61,7 @@ fn main() -> eframe::Result {
             .with_inner_size([1200.0, 820.0])
             .with_min_inner_size([640.0, 420.0])
             .with_icon(app_icon()),
+        wgpu_options: low_power_gpu(),
         ..Default::default()
     };
     eframe::run_native(
@@ -68,6 +69,22 @@ fn main() -> eframe::Result {
         options,
         Box::new(|cc| Ok(Box::new(VnomenApp::new(cc)))),
     )
+}
+
+/// Draw on the low-power GPU (on a laptop: the one built into the processor).
+/// egui asks for the high-performance one by default, which wakes a separate
+/// graphics card just to draw a worksheet. `WGPU_POWER_PREF=high` still asks
+/// for it.
+fn low_power_gpu() -> eframe::egui_wgpu::WgpuConfiguration {
+    use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
+    use eframe::wgpu::PowerPreference;
+    WgpuConfiguration {
+        wgpu_setup: WgpuSetup::CreateNew(WgpuSetupCreateNew {
+            power_preference: PowerPreference::from_env().unwrap_or(PowerPreference::LowPower),
+            ..WgpuSetupCreateNew::without_display_handle()
+        }),
+        ..Default::default()
+    }
 }
 
 /// The window icon (assets/vnomen.ico holds the same picture for the .exe; assets/icon.png is the 4096 px source).
@@ -252,6 +269,16 @@ pub struct VnomenApp {
 
 impl VnomenApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        // VNOMEN_FPS=1: also say which graphics card draws the window
+        if std::env::var_os("VNOMEN_FPS").is_some()
+            && let Some(rs) = &cc.wgpu_render_state
+        {
+            let info = rs.adapter.get_info();
+            eprintln!(
+                "vnomen: drawing on {} ({:?}, {:?})",
+                info.name, info.device_type, info.backend
+            );
+        }
         egui_extras::install_image_loaders(&cc.egui_ctx);
         cc.egui_ctx.set_visuals(egui::Visuals::light());
         cc.egui_ctx.all_styles_mut(|s| {
@@ -936,12 +963,32 @@ impl eframe::App for VnomenApp {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        frame_rate_log();
         // a crash while drawing: keep the worksheet and say where it went
         let ran =
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame_ui(ui, frame)));
         if ran.is_err() {
             self.rescue_after_crash();
         }
+    }
+}
+
+/// `VNOMEN_FPS=1`: print the frames drawn each second to stderr, to check
+/// that an idle window draws nothing and the start page only what it needs.
+fn frame_rate_log() {
+    use std::sync::Mutex;
+    use std::time::Instant;
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static COUNT: Mutex<Option<(Instant, u32)>> = Mutex::new(None);
+    if !*ON.get_or_init(|| std::env::var_os("VNOMEN_FPS").is_some()) {
+        return;
+    }
+    let mut c = COUNT.lock().unwrap_or_else(|e| e.into_inner());
+    let (since, n) = c.get_or_insert((Instant::now(), 0));
+    *n += 1;
+    if since.elapsed().as_secs_f32() >= 1.0 {
+        eprintln!("vnomen: {n} frames/s");
+        *c = Some((Instant::now(), 0));
     }
 }
 

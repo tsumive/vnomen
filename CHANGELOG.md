@@ -33,7 +33,8 @@ calculate as before.
   - linear systems too: `solve([x + y == 3; x - y == 1], [x; y]) →`;
   - matrices of symbols: `[a, b; c, d]^T`, products, powers, `det`, `inverse` and `trace`.
 
-- **Start page:** a soft, slowly moving colour backdrop below the content, and one-colour icons.
+- **Start page:** a soft, slowly moving colour backdrop below the content (it rests after a minute
+  without input), and one-colour icons that turn a strong blue when pointed at.
 
 ### Changed
 - `expand`, `factor`, `simplify` and `substitute` with `=` now give the value (using the variables
@@ -45,6 +46,8 @@ calculate as before.
   `given =` or in formulas.
 
 ### Fixed
+- vNomen drew on the high-performance graphics card, which on a laptop woke a separate GPU just to
+  show a worksheet. It now asks for the low-power one (`WGPU_POWER_PREF=high` still picks the other).
 - The Open button on the start page showed no icon.
 - Windows (About, Variables & units) could be covered by grey while a slow calculation ran; the
   grey now stays on the page, below every window.

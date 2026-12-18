@@ -157,8 +157,10 @@ fn big_button(
     let p = ui.painter();
     p.rect(rect, 10, fill, Stroke::new(1.0, stroke), StrokeKind::Inside);
     let icon_rect = Rect::from_center_size(rect.center_top() + vec2(0.0, 44.0), Vec2::splat(48.0));
+    // hovered: the strong selection blue, 8:1 against the hovered card in the
+    // light theme and 12:1 in the dark one (the pale fill gave 1.2:1 and 1.8:1)
     let tint = if resp.hovered() {
-        accent
+        v.selection.stroke.color
     } else {
         v.strong_text_color()
     };
@@ -327,9 +329,14 @@ pub(crate) fn trivia(ui: &mut Ui, width: f32) {
     ui.label(job);
 }
 
-/// Seconds between frames of the moving backdrop: 20 a second is smooth for
-/// blobs this slow, and the whole start page is drawn again each frame.
-const BACKDROP_FRAME: f32 = 1.0 / 20.0;
+/// Seconds between frames of the moving backdrop. The blobs move a few pixels
+/// a frame and are very soft, so 12 frames a second look smooth; each frame
+/// draws the whole window again, so fewer frames is what saves the GPU.
+const BACKDROP_FRAME: f32 = 1.0 / 12.0;
+
+/// The backdrop stops after this long without mouse or keyboard input, and
+/// moves again at the next.
+const BACKDROP_IDLE: f64 = 60.0;
 
 /// The moving backdrop: a few soft colour blobs that circle slowly near the
 /// bottom of the window. They fade out well below the text, and are faint, so
@@ -371,9 +378,25 @@ fn backdrop(ui: &Ui, rect: Rect) {
         let radius = 240.0 * scale * breathe;
         soft_disc(painter, center, radius, color, strength, &mask);
     }
-    // still while the window is in the background or minimized: no frames drawn for nothing
-    let shown = ui.input(|i| i.focused && i.viewport().minimized != Some(true));
-    if shown {
+    // still while the window is in the background or minimized, or nobody has
+    // touched it for a minute: no frames drawn for nothing
+    let (now, active, shown) = ui.input(|i| {
+        let active = !i.events.is_empty() || i.pointer.is_moving() || i.pointer.any_down();
+        (
+            i.time,
+            active,
+            i.focused && i.viewport().minimized != Some(true),
+        )
+    });
+    let last_id = egui::Id::unique("vnomen-backdrop-input");
+    let last = ui.ctx().data_mut(|d| {
+        let last = d.get_temp_mut_or(last_id, now);
+        if active {
+            *last = now;
+        }
+        *last
+    });
+    if shown && now - last < BACKDROP_IDLE {
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_secs_f32(BACKDROP_FRAME));
     }
