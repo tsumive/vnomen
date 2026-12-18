@@ -38,6 +38,8 @@ pulldown-cmark = { version = "0.13", default-features = false, features = ["html
 [target.'cfg(windows)'.dependencies]
 # several formats on the clipboard at once (equations for Word, text, regions)
 clipboard-win = "5"
+# which graphics card drives the screens (already built for wgpu and accesskit)
+windows = { version = "0.62", features = ["Win32_Graphics_Dxgi"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # file dialogs through the desktop's portal (GNOME, KDE…), no GTK needed

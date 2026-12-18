@@ -46,8 +46,12 @@ calculate as before.
   `given =` or in formulas.
 
 ### Fixed
-- vNomen drew on the high-performance graphics card, which on a laptop woke a separate GPU just to
-  show a worksheet. It now asks for the low-power one (`WGPU_POWER_PREF=high` still picks the other).
+- Less work for the graphics card:
+  - vNomen draws on the card the screen is connected to. Before, it always asked for the
+    high-performance one, which on most laptops wakes a separate GPU just to show a worksheet
+    (`WGPU_POWER_PREF=low` or `high` still decides).
+  - The blinking caret redrew the window at the screen's full rate during each fade (about 45
+    frames a second on a 120 Hz screen); it now needs about 10.
 - The Open button on the start page showed no icon.
 - Windows (About, Variables & units) could be covered by grey while a slow calculation ran; the
   grey now stays on the page, below every window.

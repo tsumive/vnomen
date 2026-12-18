@@ -71,20 +71,80 @@ fn main() -> eframe::Result {
     )
 }
 
-/// Draw on the low-power GPU (on a laptop: the one built into the processor).
-/// egui asks for the high-performance one by default, which wakes a separate
-/// graphics card just to draw a worksheet. `WGPU_POWER_PREF=high` still asks
-/// for it.
+/// Draw on the graphics card that drives the screens. A frame drawn on the
+/// other card of a laptop has to be copied over to reach the screen, and on a
+/// laptop whose screen hangs off the separate GPU (a MUX switch) the built-in
+/// one is also the slower: measured on an RTX 3050 laptop, the start page took
+/// 3 % of the RTX against 10 % of the Intel UHD. When that card is not known,
+/// the low-power one (egui would wake the separate GPU). `WGPU_POWER_PREF`
+/// (`low` or `high`) still decides when set.
 fn low_power_gpu() -> eframe::egui_wgpu::WgpuConfiguration {
     use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
-    use eframe::wgpu::PowerPreference;
+    use eframe::wgpu::{Backend, PowerPreference};
+    let from_env = PowerPreference::from_env();
+    let screen = if from_env.is_none() {
+        display_gpu()
+    } else {
+        None
+    };
+    let selector: Option<eframe::egui_wgpu::NativeAdapterSelectorMethod> =
+        screen.map(|(vendor, device)| {
+            std::sync::Arc::new(
+                move |adapters: &[eframe::wgpu::Adapter],
+                      surface: Option<&eframe::wgpu::Surface<'_>>| {
+                    let usable = |a: &&eframe::wgpu::Adapter| {
+                        surface.is_none_or(|s| a.is_surface_supported(s))
+                    };
+                    let on_screen_card = |a: &&eframe::wgpu::Adapter| {
+                        let i = a.get_info();
+                        i.vendor == vendor && i.device == device
+                    };
+                    // that card, on a native backend before OpenGL; else whatever works
+                    adapters
+                        .iter()
+                        .filter(usable)
+                        .filter(on_screen_card)
+                        .min_by_key(|a| a.get_info().backend == Backend::Gl)
+                        .or_else(|| adapters.iter().find(usable))
+                        .cloned()
+                        .ok_or_else(|| "no graphics adapter can draw this window".to_string())
+                },
+            ) as eframe::egui_wgpu::NativeAdapterSelectorMethod
+        });
     WgpuConfiguration {
         wgpu_setup: WgpuSetup::CreateNew(WgpuSetupCreateNew {
-            power_preference: PowerPreference::from_env().unwrap_or(PowerPreference::LowPower),
+            power_preference: from_env.unwrap_or(PowerPreference::LowPower),
+            native_adapter_selector: selector,
             ..WgpuSetupCreateNew::without_display_handle()
         }),
         ..Default::default()
     }
+}
+
+/// PCI vendor and device of the graphics card the main screen is connected
+/// to: DXGI lists that adapter first among those with outputs.
+#[cfg(windows)]
+fn display_gpu() -> Option<(u32, u32)> {
+    use windows::Win32::Graphics::Dxgi::{
+        CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, IDXGIFactory1,
+    };
+    // SAFETY: plain DXGI queries; every interface is released when dropped.
+    unsafe {
+        let factory: IDXGIFactory1 = CreateDXGIFactory1().ok()?;
+        (0..)
+            .map_while(|i| factory.EnumAdapters1(i).ok())
+            .find_map(|adapter| {
+                let desc = adapter.GetDesc1().ok()?;
+                let software = desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0;
+                let has_screen = adapter.EnumOutputs(0).is_ok();
+                (has_screen && !software).then_some((desc.VendorId, desc.DeviceId))
+            })
+    }
+}
+
+#[cfg(not(windows))]
+fn display_gpu() -> Option<(u32, u32)> {
+    None
 }
 
 /// The window icon (assets/vnomen.ico holds the same picture for the .exe; assets/icon.png is the 4096 px source).

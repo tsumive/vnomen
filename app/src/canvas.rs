@@ -933,10 +933,12 @@ impl VnomenApp {
         } else {
             (smooth((t - off_end) / FADE), None)
         };
-        match next {
-            Some(wait) => ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait)),
-            None => ctx.request_repaint(),
-        }
+        // a fade at 24 frames a second: still soft, while repainting at once
+        // ran at the screen's rate (120 frames a second on a 120 Hz screen,
+        // a whole window drawn each time, ~45 frames a second on average)
+        const FADE_FRAME: f64 = 1.0 / 24.0;
+        let wait = next.unwrap_or(FADE_FRAME).max(0.0);
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
         alpha as f32
     }
 
