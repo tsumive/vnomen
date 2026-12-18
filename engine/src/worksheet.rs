@@ -841,6 +841,9 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
             r.text = Some(format!("unit {name} := {}", value_text(&r)));
             r.name = Some(name);
         }
+        // nothing to show: the block is solved by find
+        Ok(Outcome::Given) => r.text = Some("given".into()),
+        Ok(Outcome::Condition) => r.text = Some(source.trim().to_string()),
         Ok(Outcome::FunctionDefined { name, .. }) => {
             r.kind = ResultKind::Function;
             r.name = Some(name);

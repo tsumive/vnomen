@@ -21,7 +21,8 @@ calculate as before.
   error, never a silent extrapolation.
 - **Statistics:** `median`, `stdev`, `var`, `percentile`, `count` (next to `mean`).
 - **Systems of equations:** `find([eq1; eq2], [x; y])` solves several equations, linear or not,
-  from the start values defined above, with units.
+  from the start values defined above, with units. Or write them as a **solve block**: `given`,
+  one equation per region, inequalities (`x < 0`) to pick a solution, then `find(x, y)`.
 - **Differential equations:** `odesolve(f, t, y, y0, t0, t1)` solves y′ = f(t, y) (also systems,
   with a vector y) and gives a table of t and y; `rkfixed` uses fixed Runge–Kutta steps.
 - **CSV files:** `READCSV("loads.csv")` reads a table next to the worksheet into a matrix. Heading
@@ -32,11 +33,21 @@ calculate as before.
   - linear systems too: `solve([x + y == 3; x - y == 1], [x; y]) →`;
   - matrices of symbols: `[a, b; c, d]^T`, products, powers, `det`, `inverse` and `trace`.
 
+- **Start page:** a soft, slowly moving colour backdrop below the content, and one-colour icons.
+
 ### Changed
 - `expand`, `factor`, `simplify` and `substitute` with `=` now give the value (using the variables
   defined above) instead of asking for `→`.
 - A matrix whose elements have different units shows each element in the worksheet's units of
   results.
+- Text in quotes (a file name) is drawn as typed, spaces and dashes included.
+- `given` alone in a region now opens a solve block; a variable named `given` still works with
+  `given =` or in formulas.
+
+### Fixed
+- The Open button on the start page showed no icon.
+- The Variables & units window could not be made narrower than its widest row; long values are now
+  cut short, with the whole value on hover.
 
 ### Behind the scenes
 - New engine modules for tables, CSV files, symbolic matrices and exact roots; the numeric solvers

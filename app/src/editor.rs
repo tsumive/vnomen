@@ -1324,6 +1324,7 @@ pub fn from_text(source: &str) -> Row {
                 push_expr(&mut row, &expr);
                 row.push(Node::Char('→'));
             }
+            Stmt::Given => push_str(&mut row, "given"),
             Stmt::UnitDef { name, expr } => {
                 push_str(&mut row, "unit");
                 row.push(Node::Char(' '));
@@ -1665,6 +1666,7 @@ mod tests {
             .replace(char::is_whitespace, ""),
             Stmt::Symbolic { expr } => format!("{expr}→"),
             Stmt::UnitDef { name, expr } => format!("unit {name}:={expr}"),
+            Stmt::Given => "given".into(),
         }
     }
 

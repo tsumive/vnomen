@@ -167,6 +167,21 @@ pub enum Stmt {
     Symbolic { expr: Expr },
     /// `unit tonf := 9.80665 kN`: a unit of the worksheet's own
     UnitDef { name: String, expr: Expr },
+    /// `given`: the equations below it, up to `find(x, y)`, are conditions
+    Given,
+}
+
+impl Expr {
+    /// `a == b`, `a < b`, `a >= b`…: a condition of a `given` block (not `!=`).
+    pub fn is_condition(&self) -> bool {
+        matches!(
+            &self.kind,
+            ExprKind::Binary {
+                op: BinOp::Eq | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge,
+                ..
+            }
+        )
+    }
 }
 
 /// `5 m`: a number with its unit.

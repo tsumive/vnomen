@@ -212,8 +212,8 @@ pub const BUILTINS: &[BuiltinInfo] = &[
     },
     BuiltinInfo {
         name: "find",
-        signature: "find([eq1; eq2], [x; y])",
-        description: "solve a system of equations; starts from the values x, y have above",
+        signature: "find([eq1; eq2], [x; y]) / find(x, y) after given",
+        description: "solve a system of equations; starts from the values x, y have above. After a region 'given', find(x, y) solves the equations and inequalities written one per region below it",
     },
     BuiltinInfo {
         name: "odesolve",

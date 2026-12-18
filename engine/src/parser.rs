@@ -422,6 +422,12 @@ pub fn parse_statement(src: &str) -> Result<Option<Stmt>> {
         p.expect_end(true)?;
         return Ok(Some(Stmt::UnitDef { name, expr: rhs }));
     }
+    // `given` alone opens a solve block (a region holding only the name)
+    if matches!(&p.peek().tok, Tok::Ident(k) if k == "given" || k == "Given")
+        && p.toks.get(1).is_none_or(|t| t.tok == Tok::Eof)
+    {
+        return Ok(Some(Stmt::Given));
+    }
     let lhs = p.parse_expr(0)?;
     match p.peek().tok.clone() {
         Tok::Assign => {

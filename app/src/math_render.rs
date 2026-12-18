@@ -491,6 +491,7 @@ impl<'a> MathLayout<'a> {
                 ])
             }
             Stmt::Symbolic { expr } => Self::row([self.expr(expr, s), self.op("→", s, 0.25)]),
+            Stmt::Given => self.text("given", s, false),
             Stmt::UnitDef { name, expr } => Self::row([
                 self.text("unit ", s, false),
                 self.text(name, s, false),
@@ -1261,6 +1262,14 @@ impl<'a> MathLayout<'a> {
             b.append(MathBox::space(size * right), 0.0);
             b
         };
+        // text in quotes (a file name): every character as typed, no math spacing
+        let quotes_before = row[..i]
+            .iter()
+            .filter(|n| matches!(n, Node::Char('"')))
+            .count();
+        if c != '"' && quotes_before % 2 == 1 {
+            return self.text(&c.to_string(), size, false);
+        }
         let joins_eq = next == Some('=');
         let natural = natural();
         match c {
@@ -1419,8 +1428,8 @@ impl<'a> MathLayout<'a> {
     fn in_variable_name(&self, row: &Row, i: usize) -> bool {
         let (a, z, _) = Self::name_at(row, i);
         let starts_latin = matches!(row.get(a), Some(Node::Char(c)) if c.is_ascii_alphabetic());
-        // the keyword of `unit tonf := …` is upright
-        if a == 0 && unit_definition(row) {
+        // the keyword of `unit tonf := …` is upright, and so is `given`
+        if a == 0 && (unit_definition(row) || given_keyword(row)) {
             return false;
         }
         // a file name in quotes ("data.csv") is text, not names
@@ -1442,6 +1451,15 @@ impl<'a> MathLayout<'a> {
         let follows_sub = a > 0 && matches!(row.get(a - 1), Some(Node::Char('_')));
         starts_latin && !is_call && !follows_sub
     }
+}
+
+/// Is the row the `given` of a solve block (alone in its region)?
+fn given_keyword(row: &Row) -> bool {
+    let text: String = row
+        .iter()
+        .map(|n| if let Node::Char(c) = n { *c } else { '\u{0}' })
+        .collect();
+    matches!(text.trim(), "given" | "Given")
 }
 
 /// Does the row start with `unit ` (a unit definition)?

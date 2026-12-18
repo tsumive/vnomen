@@ -138,6 +138,19 @@ odesolve(f, t, y, y0, t0, t1, n)                       n steps in the table
 rkfixed(f, t, y, y0, t0, t1, n) =                      fixed-step RK4
 ```
 
+Solve block: `given` alone opens it; each `==`, `<`, `>`, `<=`, `>=` statement below it is a
+condition (no result); `find(x, y)` solves them and ends the block. Inequalities choose between
+solutions and do not count as equations:
+
+```
+x := 1; y := 2
+given
+x^2 + y^2 == 25
+y == x + 1
+x < 0
+find(x, y) =                                           [-4; -3]
+```
+
 `odesolve`/`rkfixed` take a vector y for a system; f must be in y's unit per t's unit.
 `expand`, `factor`, `simplify` with `=` give the value of their argument; `substitute(f, x, v) =`
 evaluates f with x = v.

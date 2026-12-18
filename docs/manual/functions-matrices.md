@@ -74,8 +74,8 @@ reading a design table past its last row is usually a mistake.
 T := READCSV("pile-tests.csv")
 ```
 
-- The file name is in quotes and is found next to the worksheet; a full path works too. Save a new
-  worksheet first, so vNomen knows its folder.
+- The file name is in quotes and is found next to the worksheet; a full path works too. Spaces in
+  the name are fine (`"pile tests 2024.csv"`). Save a new worksheet first, so vNomen knows its folder.
 - The separator is found from the file: comma, semicolon or tab. In a file separated by semicolons a
   comma is the decimal point (`1,5`), as many spreadsheets write it.
 - Heading rows at the top are skipped, an empty cell is NaN, and a cell may carry a unit (`12 kN`).
@@ -107,6 +107,26 @@ find([N*x == 30 kN*m; N + 200 kN/m*x == 160 kN], [N; x]) =   →  [100 kN; 0.3 m
 
 Each equation is `lhs == rhs`, or an expression that should be 0. A different start can lead to a
 different solution; when no solution is found, try other start values.
+
+The same system can be written as a **solve block**, one equation per region, which reads better in a
+report:
+
+```
+x := 1      y := 2          start values
+given
+x^2 + y^2 == 25
+y == x + 1
+x < 0
+find(x, y) =        →  [−4; −3]
+```
+
+- `given` alone in a region opens the block (`Given` works too).
+- Each equation (`==`) or inequality (`<`, `>`, `<=`, `>=`) below it, up to `find`, is a condition.
+  Conditions show no result of their own.
+- `find(x, y)` names the unknowns and ends the block: `sol := find(x, y)` keeps the answer.
+- Inequalities pick between solutions: above, `x < 0` chooses the second crossing of the circle and
+  the line. They do not count as equations, so a block needs as many equations as unknowns.
+- A second `given` further down starts a new block.
 
 ### Differential equations
 

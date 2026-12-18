@@ -80,7 +80,7 @@ Numerics
 - [x] **Systems of nonlinear equations** (H, L): a solve block (`given … find`) with several unknowns,
       units kept.
       *Shipped as the function `find([eq1; eq2], [x; y])` (Levenberg–Marquardt, start values from the
-      definitions above). The multi-region `given … find` block is not built: see 0.3.x below.*
+      definitions above) and as the `given … find` block, with inequalities.*
 - [x] **Interpolation and lookup** (H, M): `linterp`, `cspline`, `lookup` on tables, for code
       tables and charts.
       *Shipped with `linterp2` (two-way tables) and `vlookup`; no extrapolation (`tables.rs`).*
@@ -102,11 +102,11 @@ Data
       re-read on recalculation.
       *Adds text literals (`"…"`) to the language, used only for file names.*
 
-### Left for 0.3.x
+### Added before release (were 0.3.x)
 
-- [ ] **`given … find` solve block** spanning several regions (the function form `find` covers the maths).
-- [ ] **File names with spaces typed in the app**: a space inside `"…"` is kept, but check typing,
-      selection and copy with such names.
+- [x] **`given … find` solve block** spanning several regions: `given`, then one condition per region
+      (equations and inequalities), then `find(x, y)`. Inequalities choose between solutions.
+- [x] **File names with spaces typed in the app**: quoted text keeps spaces and is drawn as typed.
 
 ## v0.4.0: reports
 

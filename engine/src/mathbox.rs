@@ -107,6 +107,7 @@ pub fn region(source: &str, result: Option<&RegionResult>, fsa: bool) -> RegionM
             m.push(expr(body));
             rows += height(body);
         }
+        Stmt::Given => m.push(M::Text("given".into())),
         Stmt::UnitDef { name, expr: e } => {
             m.push(M::Text("unit".into()));
             m.push(M::ThinSpace);
@@ -214,6 +215,7 @@ fn region_plain(stmt: &Stmt) -> RegionMath {
         | Stmt::Symbolic { expr: e }
         | Stmt::UnitDef { expr: e, .. } => expr(e),
         Stmt::FnDef { body, .. } => expr(body),
+        Stmt::Given => M::Text("given".into()),
     };
     RegionMath {
         math: Some(m),

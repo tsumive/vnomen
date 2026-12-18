@@ -58,6 +58,10 @@ pub enum Outcome {
         name: String,
         value: Value,
     },
+    /// `given`: a solve block starts
+    Given,
+    /// an equation or inequality of a `given` block, kept for `find`
+    Condition,
 }
 
 /// Variables and user functions visible to the worksheet, in definition order.
@@ -73,6 +77,8 @@ pub struct Env {
     pub strict_names: bool,
     /// Folder of the worksheet file: `READCSV("data.csv")` reads from here.
     pub base_dir: Option<std::path::PathBuf>,
+    /// The conditions of an open `given` block, in order (`None`: no block).
+    given: Option<Vec<Expr>>,
 }
 
 /// Names that [`Env::new`] starts with.
@@ -222,6 +228,7 @@ impl Env {
             units: HashMap::new(),
             strict_names: false,
             base_dir: None,
+            given: None,
         }
     }
 
@@ -339,7 +346,55 @@ impl Env {
 
     /// Execute one statement, updating the environment for `:=`.
     pub fn exec(&mut self, stmt: &Stmt) -> Result<Outcome> {
+        // inside a `given` block an equation or inequality is a condition
+        if let (
+            Some(list),
+            Stmt::Eval {
+                expr,
+                explicit: false,
+                unit: None,
+            },
+        ) = (&mut self.given, stmt)
+            && expr.is_condition()
+        {
+            list.push(expr.clone());
+            return Ok(Outcome::Condition);
+        }
+        let out = self.exec_inner(stmt);
+        // `find(x, y)` ends the block, whether it solved or not
+        let expr = match stmt {
+            Stmt::Assign { expr, .. } | Stmt::Eval { expr, .. } => Some(expr),
+            _ => None,
+        };
+        if self.given.is_some() && expr.is_some_and(|e| self.block_find(e)) {
+            self.given = None;
+        }
+        out
+    }
+
+    /// Does `e` call `find` with names only (`find(x, y)`, the end of a `given` block)?
+    fn block_find(&self, e: &Expr) -> bool {
+        match &e.kind {
+            ExprKind::Call { name, args } => {
+                (name == "find" && is_block_find(args)) || args.iter().any(|a| self.block_find(a))
+            }
+            ExprKind::Matrix { items, .. } => items.iter().any(|a| self.block_find(a)),
+            ExprKind::Index { target, indices } => {
+                self.block_find(target) || indices.iter().any(|a| self.block_find(a))
+            }
+            ExprKind::Assign { value, .. } => self.block_find(value),
+            ExprKind::Unary { expr, .. } => self.block_find(expr),
+            ExprKind::Binary { lhs, rhs, .. } => self.block_find(lhs) || self.block_find(rhs),
+            _ => false,
+        }
+    }
+
+    fn exec_inner(&mut self, stmt: &Stmt) -> Result<Outcome> {
         match stmt {
+            Stmt::Given => {
+                self.given = Some(Vec::new());
+                Ok(Outcome::Given)
+            }
             Stmt::Assign { name, expr } => {
                 let value = self.eval(expr)?;
                 self.vars.insert(name.clone(), value.clone());
@@ -810,10 +865,19 @@ impl Env {
                 return self.solve(f, x, rest, span, frame, depth);
             }
             ("solve", _) => return Err(usage("solve(f, x) or solve(f, x, a, b)")),
+            ("find", names)
+                if is_block_find(names) && (self.given.is_some() || names.len() != 2) =>
+            {
+                return self.find_block(names, span, frame, depth);
+            }
             ("find", [eqs, xs]) => return self.find(eqs, xs, span, frame, depth),
             ("READCSV", [file]) => return self.read_csv(file),
             ("READCSV", _) => return Err(usage("READCSV(\"file.csv\")")),
-            ("find", _) => return Err(usage("find([eq1; eq2], [x; y])")),
+            ("find", _) => {
+                return Err(usage(
+                    "find([eq1; eq2], [x; y]), or find(x, y) after 'given'",
+                ));
+            }
             ("odesolve", [f, t, y, y0, t0, t1, rest @ ..]) if rest.len() <= 1 => {
                 return self.ode(
                     false,
@@ -1124,17 +1188,63 @@ impl Env {
             .iter()
             .map(|x| var_name(x, "each unknown"))
             .collect::<Result<Vec<String>>>()?;
+        self.find_with(eqs, names, unknowns.span, span, frame, depth)
+    }
+
+    /// `find(x, y)` at the end of a `given` block.
+    #[inline(never)]
+    fn find_block(
+        &self,
+        names: &[Expr],
+        span: Span,
+        frame: &mut Frame,
+        depth: usize,
+    ) -> Result<Value> {
+        let Some(conditions) = &self.given else {
+            return Err(err(
+                "find(x, y) solves the equations of a 'given' block: write 'given' in a region above, then the equations (x + y == 3)",
+                span,
+            ));
+        };
+        if conditions.is_empty() {
+            return Err(err(
+                "the 'given' block above has no equations: write each in a region between 'given' and find, as x + y == 3",
+                span,
+            ));
+        }
+        let names: Vec<String> = names
+            .iter()
+            .map(|n| var_name(n, "each unknown"))
+            .collect::<Result<_>>()?;
+        self.find_with(conditions.clone(), names, span, span, frame, depth)
+    }
+
+    /// Solve `eqs` (equations, inequalities or expressions that should be 0)
+    /// for the unknowns `names`, from their values above.
+    #[inline(never)]
+    fn find_with(
+        &self,
+        eqs: Vec<Expr>,
+        names: Vec<String>,
+        names_span: Span,
+        span: Span,
+        frame: &mut Frame,
+        depth: usize,
+    ) -> Result<Value> {
+        let unknowns_span = names_span;
         if let Some(i) = (1..names.len()).find(|&i| names[..i].contains(&names[i])) {
             return Err(err(
                 format!("'{}' is listed twice", names[i]),
-                unknowns.span,
+                unknowns_span,
             ));
         }
-        if eqs.len() < names.len() {
+        // inequalities narrow the answer down; only equations pin it
+        let equations = eqs.iter().filter(|e| !is_inequality(e)).count();
+        if equations < names.len() {
             return Err(err(
                 format!(
                     "find needs as many equations as unknowns ({} equations, {} unknowns)",
-                    eqs.len(),
+                    equations,
                     names.len()
                 ),
                 span,
@@ -1149,7 +1259,7 @@ impl Env {
                     _ => {
                         return Err(err(
                             format!("the start value of '{n}' must be a real number"),
-                            unknowns.span,
+                            unknowns_span,
                         ));
                     }
                 },
@@ -1169,7 +1279,7 @@ impl Env {
             for e in &eqs {
                 let r = match &e.kind {
                     ExprKind::Binary {
-                        op: BinOp::Eq,
+                        op: op @ (BinOp::Eq | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge),
                         lhs,
                         rhs,
                     } => (|| {
@@ -1183,9 +1293,15 @@ impl Env {
                             "each side",
                             e.span,
                         )?;
-                        let d = a
+                        let mut d = a
                             .sub(b)
                             .map_err(|m| err(format!("{m} (in this equation)"), e.span))?;
+                        // an inequality that holds counts as 0; else by how much it fails
+                        d.re = match op {
+                            BinOp::Lt | BinOp::Le => d.re.max(0.0),
+                            BinOp::Gt | BinOp::Ge => d.re.min(0.0),
+                            _ => d.re,
+                        };
                         Ok((d, a.re.abs().max(b.re.abs())))
                     })(),
                     _ => real(
@@ -1231,8 +1347,58 @@ impl Env {
             }
             Ok(r.iter().zip(&scale).map(|((s, _), k)| s.re / k).collect())
         };
-        let x = numeric::solve_system(&mut residual, &x0, &typical).map_err(|m| err(m, span))?;
+        // start points: the values above; with inequalities, when that start
+        // leads to an answer they rule out, also mirrored and scaled copies
+        let mut starts = vec![x0.clone()];
+        if eqs.iter().any(is_inequality) {
+            let n = x0.len().min(4);
+            for factor in [1.0, 10.0, 0.1] {
+                for signs in 0..(1u32 << n) {
+                    let x: Vec<f64> = x0
+                        .iter()
+                        .enumerate()
+                        .map(|(j, v)| {
+                            let v = if *v == 0.0 { 1.0 } else { *v } * factor;
+                            if j < n && signs & (1 << j) != 0 {
+                                -v
+                            } else {
+                                v
+                            }
+                        })
+                        .collect();
+                    if !starts.contains(&x) {
+                        starts.push(x);
+                    }
+                }
+            }
+        }
+        // the first start that solves everything wins; else the first answer
+        let mut found = None;
+        let mut last_err = None;
+        for start in &starts {
+            match numeric::solve_system(&mut residual, start, &typical) {
+                Ok(x) => {
+                    let exact = residual(&x).is_ok_and(|r| r.iter().all(|v| v.abs() <= 1e-9));
+                    if exact {
+                        found = Some(x);
+                        break;
+                    }
+                    found.get_or_insert(x);
+                }
+                Err(m) => last_err = Some(m),
+            }
+        }
         drop(residual);
+        let x = match (found, last_err) {
+            (Some(x), _) => x,
+            (None, Some(m)) => return Err(err(m, span)),
+            (None, None) => {
+                return Err(err(
+                    "no solution found: try other start values (define the unknowns above find)",
+                    span,
+                ));
+            }
+        };
         let at = eval_eqs(&x, frame)?;
         let solved = at.iter().zip(&scale).all(|((s, t), k)| {
             let size = if *t > 0.0 { *t } else { *k };
@@ -1393,6 +1559,22 @@ fn check_finite(v: Value, span: Span) -> Result<Value> {
     } else {
         Err(err("result is too large (overflow)", span))
     }
+}
+
+/// `find(x, y)`: every argument a plain name (the end of a `given` block).
+fn is_block_find(args: &[Expr]) -> bool {
+    !args.is_empty() && args.iter().all(|a| matches!(a.kind, ExprKind::Var(_)))
+}
+
+/// `a < b`, `a >= b`…: a condition that narrows the answer, not an equation.
+fn is_inequality(e: &Expr) -> bool {
+    matches!(
+        &e.kind,
+        ExprKind::Binary {
+            op: BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge,
+            ..
+        }
+    )
 }
 
 #[cfg(test)]
@@ -1697,6 +1879,39 @@ mod tests {
         assert!(msg("x := 1; find([x^2 + 1 == 0], [x])").contains("no solution"));
         assert!(msg("find([x == 2 m], [x])").contains("start value with its unit"));
         assert!(msg("find([x == 1; y == 2], [x; x])").contains("twice"));
+    }
+
+    #[test]
+    fn given_find_blocks() {
+        // the block form of the circle and the line
+        assert_eq!(
+            show("x := 1; y := 2; given; x^2 + y^2 == 25; y == x + 1; find(x, y)"),
+            "[3; 4]"
+        );
+        // an inequality picks the other root from the same start
+        assert_eq!(
+            show("x := 1; y := 2; given; x^2 + y^2 == 25; y == x + 1; x < 0; find(x, y)"),
+            "[-4; -3]"
+        );
+        // Given (capital) and one unknown with a unit; the answer can be defined
+        assert_eq!(
+            show("L := 1 m; Given; L^2 == 4 m^2; Lsol := find(L); Lsol"),
+            "2 m"
+        );
+        // find ends the block: an equation after it is evaluated again
+        assert_eq!(show("x := 1; given; x == 3; s := find(x); x == 1"), "1");
+        // a second block starts fresh
+        assert_eq!(
+            show("x := 1; given; x == 3; a := find(x); given; x == 5; find(x)"),
+            "5"
+        );
+        let msg = |s: &str| run(s).unwrap_err().message;
+        // two names with no block open: the function form, as before
+        assert!(msg("E := 5; X := 2; find(E, X)").contains("no solution"));
+        assert!(msg("x := 1; find(x)").contains("'given'"));
+        assert!(msg("x := 1; given; find(x)").contains("no equations"));
+        assert!(msg("x := 1; y := 1; given; x + y == 2; find(x, y)").contains("as many equations"));
+        assert!(msg("x := 1; given; x == 3; x > 5; find(x)").contains("no solution"));
     }
 
     #[test]
