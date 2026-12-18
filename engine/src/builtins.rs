@@ -352,6 +352,57 @@ pub const BUILTINS: &[BuiltinInfo] = &[
         description: "average of the elements",
     },
     BuiltinInfo {
+        name: "median",
+        signature: "median(v)",
+        description: "middle value of the elements",
+    },
+    BuiltinInfo {
+        name: "stdev",
+        signature: "stdev(v)",
+        description: "sample standard deviation (n − 1)",
+    },
+    BuiltinInfo {
+        name: "var",
+        signature: "var(v)",
+        description: "sample variance (n − 1)",
+    },
+    BuiltinInfo {
+        name: "percentile",
+        signature: "percentile(v, p)",
+        description: "p-th percentile (p from 0 to 100), interpolated",
+    },
+    BuiltinInfo {
+        name: "count",
+        signature: "count(v)",
+        description: "number of elements that are numbers (NaN not counted)",
+    },
+    // tables
+    BuiltinInfo {
+        name: "linterp",
+        signature: "linterp(vx, vy, x)",
+        description: "straight-line interpolation in a table (vx ascending)",
+    },
+    BuiltinInfo {
+        name: "cspline",
+        signature: "cspline(vx, vy, x)",
+        description: "smooth (natural cubic spline) interpolation in a table",
+    },
+    BuiltinInfo {
+        name: "linterp2",
+        signature: "linterp2(vx, vy, M, x, y)",
+        description: "interpolation in a 2-D table: M[i, j] at (vx[i], vy[j])",
+    },
+    BuiltinInfo {
+        name: "lookup",
+        signature: "lookup(x, vx, vy)",
+        description: "vy of the last vx ≤ x (a band of a table)",
+    },
+    BuiltinInfo {
+        name: "vlookup",
+        signature: "vlookup(x, M, j)",
+        description: "column j of the last row whose first cell ≤ x",
+    },
+    BuiltinInfo {
         name: "sort",
         signature: "sort(v)",
         description: "elements in ascending order",
@@ -620,6 +671,12 @@ fn call_value_inner(name: &str, args: &[Value]) -> Result<Value, String> {
             return sum_of(&xs)?
                 .div(Scalar::number(xs.len() as f64))
                 .map(Value::Scalar);
+        }
+        ("median" | "stdev" | "var" | "percentile" | "count", _) => {
+            return crate::tables::statistic(name, args).unwrap_or_else(|| Err(usage()));
+        }
+        ("linterp" | "cspline" | "linterp2" | "lookup" | "vlookup", _) => {
+            return crate::tables::table_fn(name, args).unwrap_or_else(|| Err(usage()));
         }
         ("sort" | "reverse", [a]) => {
             let m = as_matrix(a);

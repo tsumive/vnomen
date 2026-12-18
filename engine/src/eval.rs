@@ -53,6 +53,11 @@ pub enum Outcome {
     Symbolic {
         expr: Expr,
     },
+    /// `unit tonf := 9.80665 kN`
+    UnitDefined {
+        name: String,
+        value: Value,
+    },
 }
 
 /// Variables and user functions visible to the worksheet, in definition order.
@@ -62,8 +67,12 @@ pub struct Env {
     funcs: HashMap<String, UserFn>,
     /// Names given a value or a function by the worksheet so far.
     defined: std::collections::HashSet<String>,
+    /// Units the worksheet defined (`unit tonf := 9.80665 kN`), by name.
+    units: HashMap<String, crate::units::Quantity>,
     /// Strict naming: defining a name already in use is an error, not a warning.
     pub strict_names: bool,
+    /// Folder of the worksheet file: `READCSV("data.csv")` reads from here.
+    pub base_dir: Option<std::path::PathBuf>,
 }
 
 /// Names that [`Env::new`] starts with.
@@ -86,6 +95,7 @@ fn lone_unit_error(name: &str, span: Span) -> MathError {
     let what = crate::units::unit_long_name(name)
         .map(|n| format!(" the {n}"))
         .unwrap_or_else(|| " a".to_string());
+
     err(
         format!(
             "'{name}' is not defined ({name} is{what} unit; since 0.2.0, write 1 {name} = to see it)"
@@ -209,7 +219,9 @@ impl Env {
             vars,
             funcs: HashMap::new(),
             defined: Default::default(),
+            units: HashMap::new(),
             strict_names: false,
+            base_dir: None,
         }
     }
 
@@ -243,9 +255,50 @@ impl Env {
         }
     }
 
+    /// What a unit definition of `name` would replace, if anything. A built-in
+    /// unit cannot be redefined (results everywhere would change meaning).
+    pub fn unit_name_in_use(&self, name: &str) -> std::result::Result<Option<String>, String> {
+        if lookup_unit(name).is_some() {
+            return Err(format!(
+                "'{name}' is a built-in unit; choose another name for your unit"
+            ));
+        }
+        if self.units.contains_key(name) {
+            return Ok(Some(format!(
+                "unit '{name}' is already defined above; this replaces it"
+            )));
+        }
+        Ok(None)
+    }
+
+    /// A unit by name: the worksheet's own units, then the built-in ones.
+    pub fn unit(&self, name: &str) -> Option<crate::units::Quantity> {
+        self.units.get(name).copied().or_else(|| lookup_unit(name))
+    }
+
+    /// True when `name` is a unit here (built-in or defined by the worksheet).
+    pub fn is_unit(&self, name: &str) -> bool {
+        self.unit(name).is_some()
+    }
+
+    /// The worksheet's own units in force, sorted by name.
+    pub fn user_units(&self) -> Vec<(String, crate::units::Quantity)> {
+        let mut v: Vec<_> = self.units.iter().map(|(n, q)| (n.clone(), *q)).collect();
+        v.sort_by(|a, b| a.0.cmp(&b.0));
+        v
+    }
+
+    /// Note that the worksheet defines unit `name`, without its size (see
+    /// [`crate::Worksheet::names_before`]).
+    pub fn declare_unit(&mut self, name: impl Into<String>) {
+        self.units
+            .insert(name.into(), crate::units::Quantity::number(f64::NAN));
+    }
+
     /// True when `name` means something here (variable, function, constant or unit).
     pub fn is_known(&self, name: &str) -> bool {
-        self.vars.contains_key(name)
+        self.units.contains_key(name)
+            || self.vars.contains_key(name)
             || self.funcs.contains_key(name)
             || self.defined.contains(name)
             || builtins::is_builtin(name)
@@ -343,13 +396,46 @@ impl Env {
             Stmt::Symbolic { expr } => Ok(Outcome::Symbolic {
                 expr: crate::symbolic::evaluate(self, expr)?,
             }),
+            Stmt::UnitDef { name, expr } => {
+                if let Err(m) = self.unit_name_in_use(name) {
+                    return Err(err(m, expr.span));
+                }
+                let value = self.eval(expr)?;
+                let q = match value.quantity() {
+                    Some(q) if q.value != 0.0 => q,
+                    Some(_) => return Err(err("a unit cannot be zero", expr.span)),
+                    None => {
+                        return Err(err(
+                            format!(
+                                "a unit must be a real number with a unit, like 9.80665 kN (got {})",
+                                value.describe()
+                            ),
+                            expr.span,
+                        ));
+                    }
+                };
+                self.units.insert(name.clone(), q);
+                Ok(Outcome::UnitDefined {
+                    name: name.clone(),
+                    value,
+                })
+            }
             Stmt::Eval { expr, unit, .. } => {
                 // "A =" asks for a variable: a unit on its own is not shown as one
                 if let ExprKind::Var(name) = &expr.kind
                     && !self.vars.contains_key(name)
-                    && lookup_unit(name).is_some()
                 {
-                    return Err(lone_unit_error(name, expr.span));
+                    if lookup_unit(name).is_some() {
+                        return Err(lone_unit_error(name, expr.span));
+                    }
+                    if self.units.contains_key(name) {
+                        return Err(err(
+                            format!(
+                                "'{name}' is not defined ({name} is a unit of this worksheet; write 1 {name} = to see it)"
+                            ),
+                            expr.span,
+                        ));
+                    }
                 }
                 let value = self.eval(expr)?;
                 let Some(unit) = unit else {
@@ -527,13 +613,13 @@ impl Env {
     }
 
     fn lookup(&self, name: &str, frame: &Frame, units_first: bool, span: Span) -> Result<Value> {
-        if units_first && let Some(u) = lookup_unit(name) {
+        if units_first && let Some(u) = self.unit(name) {
             return Ok(u.into());
         }
         if let Some(v) = self.current(name, frame) {
             return Ok(v);
         }
-        if let Some(u) = lookup_unit(name) {
+        if let Some(u) = self.unit(name) {
             return Ok(u.into());
         }
         if self.funcs.contains_key(name) || builtins::is_builtin(name) {
@@ -1229,6 +1315,23 @@ mod tests {
                 .message
                 .contains("has no value")
         );
+    }
+
+    #[test]
+    fn user_units() {
+        approx("unit tonf := 9.80665 kN; 2 tonf = kN", 19.6133);
+        approx("unit tonf := 9.80665 kN; F := 19.6133 kN; F = tonf", 2.0);
+        approx("unit kips := 1 kip; 3 kips*2 ft = kip*ft", 6.0);
+        // a variable of the same name: the unit after a number, the variable elsewhere
+        approx("unit u := 2 m; u := 5; 3 u = m", 6.0);
+        approx("unit u := 2 m; u := 5; u*2", 10.0);
+        approx("unit unit := 3 s; 2 unit = s", 6.0);
+        approx("unit := 4; unit*2", 8.0); // `unit` alone is still a variable name
+        let msg = |s: &str| run(s).unwrap_err().message;
+        assert!(msg("unit kN := 1000 N").contains("built-in unit"));
+        assert!(msg("unit z := 0 m").contains("cannot be zero"));
+        assert!(msg("unit z := [1; 2] m").contains("real number with a unit"));
+        assert!(msg("unit tonf := 9.80665 kN; tonf =").contains("unit of this worksheet"));
     }
 
     #[test]

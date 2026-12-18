@@ -410,6 +410,17 @@ pub fn parse_statement(src: &str) -> Result<Option<Stmt>> {
     if p.peek().tok == Tok::Eof {
         return Ok(None);
     }
+    // `unit tonf := 9.80665 kN`: before 0.3 this was a syntax error, so the
+    // keyword cannot change an older worksheet (a variable `unit` still works)
+    if matches!(&p.peek().tok, Tok::Ident(k) if k == "unit")
+        && let Some(Tok::Ident(name)) = p.toks.get(1).map(|t| t.tok.clone())
+        && p.toks.get(2).is_some_and(|t| t.tok == Tok::Assign)
+    {
+        p.pos = 3;
+        let rhs = p.parse_expr(0)?;
+        p.expect_end(true)?;
+        return Ok(Some(Stmt::UnitDef { name, expr: rhs }));
+    }
     let lhs = p.parse_expr(0)?;
     match p.peek().tok.clone() {
         Tok::Assign => {

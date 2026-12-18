@@ -481,6 +481,12 @@ impl<'a> MathLayout<'a> {
                 ])
             }
             Stmt::Symbolic { expr } => Self::row([self.expr(expr, s), self.op("→", s, 0.25)]),
+            Stmt::UnitDef { name, expr } => Self::row([
+                self.text("unit ", s, false),
+                self.text(name, s, false),
+                self.op(":=", s, 0.3),
+                self.expr(expr, s),
+            ]),
             Stmt::Eval { expr, .. } => {
                 let mut b = self.expr(expr, s);
                 b.append(self.op("=", s, 0.25), 0.0);

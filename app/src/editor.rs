@@ -615,6 +615,13 @@ impl Editor {
             ']' if !self.cursor.path.is_empty() => self.exit_right(),
             ',' if self.in_matrix_cell() => self.matrix_next(false),
             ';' if self.in_matrix_cell() => self.matrix_next(true),
+            // `unit tonf := 9.80665 kN`: the one place a region keeps a space
+            ' ' if self.cursor.path.is_empty()
+                && self.cursor.idx == 4
+                && self.word_before_cursor() == "unit" =>
+            {
+                self.insert_char(' ')
+            }
             ' ' => self.exit_right(),
             '(' => {
                 // Typing "sqrt(" or "abs(" becomes the 2-D structure directly.
@@ -1305,6 +1312,13 @@ pub fn from_text(source: &str) -> Row {
                 push_expr(&mut row, &expr);
                 row.push(Node::Char('→'));
             }
+            Stmt::UnitDef { name, expr } => {
+                push_str(&mut row, "unit");
+                row.push(Node::Char(' '));
+                push_str(&mut row, &name);
+                push_str(&mut row, ":=");
+                push_expr(&mut row, &expr);
+            }
         },
         Ok(None) => {}
         Err(_) => push_str(&mut row, &source.replace(' ', "")),
@@ -1636,6 +1650,7 @@ mod tests {
             )
             .replace(char::is_whitespace, ""),
             Stmt::Symbolic { expr } => format!("{expr}→"),
+            Stmt::UnitDef { name, expr } => format!("unit {name}:={expr}"),
         }
     }
 

@@ -162,6 +162,8 @@ pub enum Stmt {
     },
     /// `expr →`: simplify symbolically
     Symbolic { expr: Expr },
+    /// `unit tonf := 9.80665 kN`: a unit of the worksheet's own
+    UnitDef { name: String, expr: Expr },
 }
 
 /// `5 m`: a number with its unit.

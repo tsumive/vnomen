@@ -107,6 +107,14 @@ pub fn region(source: &str, result: Option<&RegionResult>, fsa: bool) -> RegionM
             m.push(expr(body));
             rows += height(body);
         }
+        Stmt::UnitDef { name, expr: e } => {
+            m.push(M::Text("unit".into()));
+            m.push(M::ThinSpace);
+            m.push(M::Upright(name.clone()));
+            m.push(M::op(":="));
+            m.push(expr(e));
+            rows += height(e);
+        }
         Stmt::Eval { expr: e, .. } | Stmt::Symbolic { expr: e } => {
             let arrow = matches!(stmt, Stmt::Symbolic { .. });
             m.push(expr(e));
@@ -201,9 +209,10 @@ fn fsa_lines(stmt: &Stmt, r: &RegionResult, subst: &str) -> RegionMath {
 
 fn region_plain(stmt: &Stmt) -> RegionMath {
     let m = match stmt {
-        Stmt::Assign { expr: e, .. } | Stmt::Eval { expr: e, .. } | Stmt::Symbolic { expr: e } => {
-            expr(e)
-        }
+        Stmt::Assign { expr: e, .. }
+        | Stmt::Eval { expr: e, .. }
+        | Stmt::Symbolic { expr: e }
+        | Stmt::UnitDef { expr: e, .. } => expr(e),
         Stmt::FnDef { body, .. } => expr(body),
     };
     RegionMath {

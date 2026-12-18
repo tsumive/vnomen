@@ -23,6 +23,7 @@ pub mod parser;
 pub mod plot;
 pub mod richtext;
 pub mod symbolic;
+pub mod tables;
 pub mod units;
 pub mod value;
 pub mod worksheet;

@@ -119,6 +119,25 @@ pub(crate) fn suggestions(
             found.push((pri(item.kind), r, item));
         }
     }
+    // the worksheet's own units (`unit tonf := 9.80665 kN`)
+    if let Some(env) = env {
+        for (name, _) in env.user_units() {
+            let Some(r) = rank(&name) else { continue };
+            let detail = results
+                .values()
+                .filter(|x| x.name.as_deref() == Some(name.as_str()))
+                .max_by_key(|x| x.id)
+                .and_then(|x| x.text.clone())
+                .unwrap_or_else(|| format!("unit {name} (this worksheet)"));
+            let item = Item {
+                label: name.clone(),
+                name,
+                kind: Kind::Unit,
+                detail,
+            };
+            found.push((pri(Kind::Unit), r, item));
+        }
+    }
     for b in engine::builtins::BUILTINS {
         let Some(r) = rank(b.name) else { continue };
         if found.iter().any(|f| f.2.name == b.name) {

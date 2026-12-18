@@ -37,6 +37,8 @@ impl VnomenApp {
         let mut open = true;
         // the definitions in calculation order: (region, y, name, value or parameters)
         let mut defs: Vec<(u64, f32, String, String, bool)> = Vec::new();
+        // the worksheet's own units: (name, size in SI)
+        let mut own_units: Vec<(String, String)> = Vec::new();
         for id in self.ws.evaluation_order() {
             let Some(r) = self.results.get(&id) else {
                 continue;
@@ -48,6 +50,16 @@ impl VnomenApp {
                 .find(|g| g.id == id)
                 .map_or(0.0, |g| g.y);
             match (r.kind, &r.name) {
+                (ResultKind::Define, Some(name))
+                    if r.text.as_deref().is_some_and(|t| t.starts_with("unit ")) =>
+                {
+                    let size = match (&r.display, &r.unit) {
+                        (Some(d), Some(u)) => format!("{d} {u}"),
+                        (Some(d), None) => d.clone(),
+                        _ => String::new(),
+                    };
+                    own_units.push((name.clone(), size));
+                }
                 // "x := …", and "σ := F/A = MPa" (defined and shown, in its unit)
                 (ResultKind::Define | ResultKind::Eval, Some(name)) => {
                     let value = match (&r.display, &r.unit) {
@@ -92,7 +104,7 @@ impl VnomenApp {
                 let w = &mut self.names;
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut w.page, Page::Variables, format!("Variables ({})", defs.len()));
-                    ui.selectable_value(&mut w.page, Page::Units, format!("Units ({})", engine::units::UNITS.len()));
+                    ui.selectable_value(&mut w.page, Page::Units, format!("Units ({})", engine::units::UNITS.len() + own_units.len()));
                     ui.add_space(12.0);
                     ui.add(egui::TextEdit::singleline(&mut w.filter).hint_text("Find").desired_width(160.0));
                 });
@@ -138,7 +150,7 @@ impl VnomenApp {
                     }
                     Page::Units => {
                         ui.label(
-                            RichText::new("Write a unit after a number (12 kN) or after '=' (M = kN*m). Prefixes k, M, G, m, µ, n work on the units marked SI. Click to insert.")
+                            RichText::new("Write a unit after a number (12 kN) or after '=' (M = kN*m). Prefixes k, M, G, m, µ, n work on the units marked SI. Define your own with unit tonf := 9.80665 kN. Click to insert.")
                                 .weak()
                                 .small(),
                         );
@@ -149,6 +161,19 @@ impl VnomenApp {
                                     ui.label(RichText::new(h).strong());
                                 }
                                 ui.end_row();
+                                for (name, size) in &own_units {
+                                    if !hit(name) && !hit(size) {
+                                        continue;
+                                    }
+                                    small_badge(ui, crate::complete::Kind::Unit);
+                                    if ui.link(RichText::new(name).color(crate::palette::unit())).on_hover_text("Insert this unit").clicked() {
+                                        action = Some(Action::InsertUnit(name.clone()));
+                                    }
+                                    ui.label(format!("= {size}"));
+                                    ui.label(RichText::new("this worksheet").weak());
+                                    ui.label("");
+                                    ui.end_row();
+                                }
                                 for info in engine::units::UNITS {
                                     let quantity = quantity(&info.dim);
                                     if !hit(info.symbol) && !hit(info.name) && !hit(&quantity) {

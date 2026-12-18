@@ -449,10 +449,10 @@ impl Worksheet {
             }
             // `x := 5 m = kN`: the definition is the part before the shown unit
             let def = split_define_show(source).map_or(source.as_str(), |(def, _, _)| def);
-            if let Ok(Some(Stmt::Assign { name, .. } | Stmt::FnDef { name, .. })) =
-                parse_statement(def)
-            {
-                env.declare(name);
+            match parse_statement(def) {
+                Ok(Some(Stmt::Assign { name, .. } | Stmt::FnDef { name, .. })) => env.declare(name),
+                Ok(Some(Stmt::UnitDef { name, .. })) => env.declare_unit(name),
+                _ => {}
             }
         }
         env
@@ -790,6 +790,20 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
         Stmt::FnDef { name, .. } => Some((name, true)),
         _ => None,
     };
+    if let Stmt::UnitDef { name, .. } = &stmt {
+        match env.unit_name_in_use(name) {
+            Ok(Some(msg)) if env.strict_names => {
+                r.kind = ResultKind::Error;
+                r.error = Some(MathError {
+                    message: format!("{msg} (strict names: choose another name)"),
+                    span: None,
+                });
+                return r;
+            }
+            Ok(Some(msg)) => r.warning = Some(msg),
+            _ => {}
+        }
+    }
     if let Some((name, function)) = defines
         && let Some(msg) = env.name_in_use(name, function)
     {
@@ -808,6 +822,12 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
             r.kind = ResultKind::Define;
             fill_value(&mut r, &value, 1.0, value.unit_text(), fmt);
             r.text = Some(format!("{name} := {}", value_text(&r)));
+            r.name = Some(name);
+        }
+        Ok(Outcome::UnitDefined { name, value }) => {
+            r.kind = ResultKind::Define;
+            fill_value(&mut r, &value, 1.0, value.unit_text(), fmt);
+            r.text = Some(format!("unit {name} := {}", value_text(&r)));
             r.name = Some(name);
         }
         Ok(Outcome::FunctionDefined { name, .. }) => {
@@ -855,7 +875,7 @@ fn lone_unit_fix(env: &Env, stmt: &Stmt, source: &str, e: &MathError) -> Option<
     let ExprKind::Var(name) = &expr.kind else {
         return None;
     };
-    if e.span != Some(expr.span) || env.is_defined(name) || !crate::units::is_unit(name) {
+    if e.span != Some(expr.span) || env.is_defined(name) || !env.is_unit(name) {
         return None;
     }
     // spans count characters, not bytes
