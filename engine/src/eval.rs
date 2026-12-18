@@ -717,10 +717,7 @@ impl Env {
         units_first: bool,
     ) -> Result<Value> {
         if crate::symbolic::SYMBOLIC_ONLY.contains(&name) && !self.funcs.contains_key(name) {
-            return Err(err(
-                format!("{name}(…) works symbolically: end the line with → (type ->) instead of ="),
-                span,
-            ));
+            return self.algebra_numeric(name, args, span, frame, depth, units_first);
         }
         // User functions win over built-ins, so users can redefine e.g. `log`.
         if let Some(f) = self.funcs.get(name) {
@@ -814,17 +811,7 @@ impl Env {
             }
             ("solve", _) => return Err(usage("solve(f, x) or solve(f, x, a, b)")),
             ("find", [eqs, xs]) => return self.find(eqs, xs, span, frame, depth),
-            ("READCSV", [file]) => {
-                let ExprKind::Text(path) = &file.kind else {
-                    return Err(err(
-                        "READCSV needs the file name in quotes: READCSV(\"data.csv\")",
-                        file.span,
-                    ));
-                };
-                return crate::csv::read(path, self.base_dir.as_deref())
-                    .map(Value::Matrix)
-                    .map_err(|m| err(m, file.span));
-            }
+            ("READCSV", [file]) => return self.read_csv(file),
             ("READCSV", _) => return Err(usage("READCSV(\"file.csv\")")),
             ("find", _) => return Err(usage("find([eq1; eq2], [x; y])")),
             ("integral", [f, x, a, b]) => {
@@ -924,8 +911,61 @@ impl Env {
         }
     }
 
+    /// With '=' the algebra functions give the value: expand((x + 1)^2) at
+    /// the x defined above; with symbols left over, the error points to '→'.
+    #[inline(never)]
+    fn algebra_numeric(
+        &self,
+        name: &str,
+        args: &[Expr],
+        span: Span,
+        frame: &mut Frame,
+        depth: usize,
+        units_first: bool,
+    ) -> Result<Value> {
+        let hint = |e: MathError| {
+            if e.message.contains("is not defined") {
+                err(
+                    format!(
+                        "{} — {name}(…) with symbols works with → (type ->) instead of =",
+                        e.message
+                    ),
+                    e.span.unwrap_or(span),
+                )
+            } else {
+                e
+            }
+        };
+        return match (name, args) {
+            ("expand" | "factor" | "simplify", [f]) => {
+                self.eval_in(f, frame, depth, units_first).map_err(hint)
+            }
+            ("substitute", [f, x, v]) => {
+                let var = var_name(x, "the second argument")?;
+                let v = self.eval_in(v, frame, depth, units_first)?;
+                self.with_var(f, &var, v, frame, depth).map_err(hint)
+            }
+            ("substitute", _) => Err(err("usage: substitute(f, x, value)", span)),
+            _ => Err(err(format!("usage: {name}(f)"), span)),
+        };
+    }
+
     /// `find([x^2 + y^2 == 25; y == x + 1], [x; y])`: a system of equations,
     /// solved from the values the unknowns have above (or 1).
+    #[inline(never)]
+    fn read_csv(&self, file: &Expr) -> Result<Value> {
+        let ExprKind::Text(path) = &file.kind else {
+            return Err(err(
+                "READCSV needs the file name in quotes: READCSV(\"data.csv\")",
+                file.span,
+            ));
+        };
+        crate::csv::read(path, self.base_dir.as_deref())
+            .map(Value::Matrix)
+            .map_err(|m| err(m, file.span))
+    }
+
+    #[inline(never)]
     fn find(
         &self,
         eqs: &Expr,
@@ -1076,6 +1116,7 @@ impl Env {
         })
     }
 
+    #[inline(never)]
     fn solve(
         &self,
         f: &Expr,
@@ -1517,6 +1558,17 @@ mod tests {
         assert!(msg("x := 1; find([x^2 + 1 == 0], [x])").contains("no solution"));
         assert!(msg("find([x == 2 m], [x])").contains("start value with its unit"));
         assert!(msg("find([x == 1; y == 2], [x; x])").contains("twice"));
+    }
+
+    #[test]
+    fn algebra_functions_with_equals() {
+        approx("x := 2; expand((x + 1)^2)", 9.0);
+        approx("simplify(2*3 + 1)", 7.0);
+        approx("substitute(t^2 + 1, t, 3)", 10.0);
+        assert_eq!(show("substitute(2*L, L, 3 m)"), "6 m");
+        let msg = |s: &str| run(s).unwrap_err().message;
+        assert!(msg("expand((y + 1)^2)").contains("works with →"));
+        assert!(msg("factor(1, 2)").contains("usage"));
     }
 
     #[test]

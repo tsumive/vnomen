@@ -207,8 +207,8 @@ pub const BUILTINS: &[BuiltinInfo] = &[
     // solvers (lazy)
     BuiltinInfo {
         name: "solve",
-        signature: "solve(f, x) / solve(f, x, a, b)",
-        description: "x where f = 0 (or lhs == rhs); all roots in [a, b]",
+        signature: "solve(f, x) / solve(f, x, a, b) / solve([eq1; eq2], [x; y]) →",
+        description: "x where f = 0 (or lhs == rhs); all roots in [a, b]; with →, exact roots up to degree 4 and linear systems",
     },
     BuiltinInfo {
         name: "find",
@@ -238,22 +238,22 @@ pub const BUILTINS: &[BuiltinInfo] = &[
     BuiltinInfo {
         name: "expand",
         signature: "expand(f) →",
-        description: "multiply out products and powers (symbolic)",
+        description: "multiply out products and powers (with →; with = the value)",
     },
     BuiltinInfo {
         name: "factor",
         signature: "factor(f) →",
-        description: "factor a polynomial (symbolic)",
+        description: "factor a polynomial (with →; with = the value)",
     },
     BuiltinInfo {
         name: "simplify",
         signature: "simplify(f) →",
-        description: "simplify an expression (symbolic)",
+        description: "simplify an expression (with →; with = the value)",
     },
     BuiltinInfo {
         name: "substitute",
         signature: "substitute(f, x, v) →",
-        description: "replace x by v in f (symbolic)",
+        description: "replace x by v in f (with →, or the value with =)",
     },
     BuiltinInfo {
         name: "polyroots",

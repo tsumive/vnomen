@@ -6,6 +6,8 @@
 //! for display. `expand`, `factor`, `diff`, `integral`, `solve` and
 //! `substitute` work on the symbolic form.
 
+pub mod exact;
+pub mod matrix;
 pub mod number;
 pub mod ops;
 pub mod sym;
@@ -29,7 +31,31 @@ const MAX_DEPTH: usize = 64;
 
 /// Evaluate `expr →`: the simplified symbolic result, ready to display.
 pub fn evaluate(env: &Env, expr: &Expr) -> Result<Expr> {
+    let conv = Converter { env };
+    if conv.has_matrix(expr) {
+        return match conv.value(expr, 0)? {
+            SV::S(s) => Ok(to_expr(&complex_arithmetic(&s), expr.span)),
+            SV::M(m) => Ok(Expr::new(
+                ExprKind::Matrix {
+                    rows: m.rows,
+                    cols: m.cols,
+                    items: m
+                        .data
+                        .iter()
+                        .map(|s| to_expr(&complex_arithmetic(s), expr.span))
+                        .collect(),
+                },
+                expr.span,
+            )),
+        };
+    }
     Ok(to_expr(&evaluate_sym(env, expr)?, expr.span))
+}
+
+/// A value under `→` with matrices: an expression or a matrix of them.
+enum SV {
+    S(Sym),
+    M(matrix::SymMatrix),
 }
 
 /// The symbolic result as a [`Sym`].
@@ -177,6 +203,178 @@ impl Converter<'_> {
         }
     }
 
+    /// Does `e` use a matrix (a literal, a matrix variable, an index)?
+    fn has_matrix(&self, e: &Expr) -> bool {
+        match &e.kind {
+            ExprKind::Matrix { .. } | ExprKind::Index { .. } => true,
+            ExprKind::Var(n) => matches!(self.env.var(n), Some(Value::Matrix(_))),
+            // `solve([…], [x; y])` is a linear system: its own path in `call`
+            ExprKind::Call { name, .. } if name == "solve" => false,
+            ExprKind::Call { args, .. } => args.iter().any(|a| self.has_matrix(a)),
+            ExprKind::Unary { expr, .. } => self.has_matrix(expr),
+            ExprKind::Binary { lhs, rhs, .. } => self.has_matrix(lhs) || self.has_matrix(rhs),
+            _ => false,
+        }
+    }
+
+    /// `→` with matrices: transpose, products, det, inverse, powers.
+    fn value(&self, e: &Expr, depth: usize) -> Result<SV> {
+        if depth > MAX_DEPTH {
+            return Err(err("the expression is nested too deeply", e.span));
+        }
+        if !self.has_matrix(e) {
+            return Ok(SV::S(self.convert(e, &HashMap::new(), depth)?));
+        }
+        let v = |x: &Expr| self.value(x, depth + 1);
+        let scalar = |x: SV, what: &str, span: Span| match x {
+            SV::S(s) => Ok(s),
+            SV::M(_) => Err(err(
+                format!("{what} must be a number or symbol, not a matrix"),
+                span,
+            )),
+        };
+        let mat = |x: SV, what: &str, span: Span| match x {
+            SV::M(m) => Ok(m),
+            SV::S(_) => Err(err(format!("{what} needs a matrix"), span)),
+        };
+        let fail = |m: String| err(m, e.span);
+        Ok(match &e.kind {
+            ExprKind::Matrix { rows, cols, items } => {
+                let data = items
+                    .iter()
+                    .map(|it| scalar(v(it)?, "a matrix element", it.span))
+                    .collect::<Result<Vec<_>>>()?;
+                SV::M(matrix::SymMatrix::new(*rows, *cols, data))
+            }
+            ExprKind::Var(n) => match self.env.var(n) {
+                Some(Value::Matrix(m)) => SV::M(matrix::SymMatrix::new(
+                    m.rows,
+                    m.cols,
+                    m.data.iter().map(scalar_sym).collect(),
+                )),
+                _ => SV::S(self.name(n, &HashMap::new(), e.span)?),
+            },
+            ExprKind::Index { target, indices } => {
+                let m = mat(v(target)?, "an index", target.span)?;
+                let idx = indices
+                    .iter()
+                    .map(|i| {
+                        let q = self.env.eval(i).ok().and_then(|x| x.quantity());
+                        match q {
+                            Some(q)
+                                if q.is_dimensionless()
+                                    && q.value >= 1.0
+                                    && q.value.fract() == 0.0 =>
+                            {
+                                Ok(q.value as usize)
+                            }
+                            _ => Err(err("an index must be a whole number from 1", i.span)),
+                        }
+                    })
+                    .collect::<Result<Vec<_>>>()?;
+                let (r, c) = match idx[..] {
+                    [i] if m.cols == 1 => (i, 1),
+                    [i] if m.rows == 1 => (1, i),
+                    [i, j] => (i, j),
+                    _ => return Err(fail("use A[row, column] for a matrix".into())),
+                };
+                if r > m.rows || c > m.cols {
+                    return Err(fail(format!(
+                        "index [{r}, {c}] is outside the {}×{} matrix",
+                        m.rows, m.cols
+                    )));
+                }
+                SV::S(m.get(r - 1, c - 1).clone())
+            }
+            ExprKind::Unary {
+                op: UnOp::Neg,
+                expr,
+            } => match v(expr)? {
+                SV::S(s) => SV::S(neg(s)),
+                SV::M(m) => SV::M(m.map(|x| neg(x.clone()))),
+            },
+            // A^T transposes (unless T is defined)
+            ExprKind::Binary {
+                op: BinOp::Pow,
+                lhs,
+                rhs,
+            } if matches!(&rhs.kind, ExprKind::Var(t) if t == "T")
+                && self.env.var("T").is_none() =>
+            {
+                SV::M(mat(v(lhs)?, "A^T", lhs.span)?.transpose())
+            }
+            ExprKind::Binary { op, lhs, rhs } => {
+                let (a, b) = (v(lhs)?, v(rhs)?);
+                match (op, a, b) {
+                    (BinOp::Add, SV::M(a), SV::M(b)) => {
+                        SV::M(a.zip(&b, "add", |x, y| add(vec![x, y])).map_err(fail)?)
+                    }
+                    (BinOp::Sub, SV::M(a), SV::M(b)) => {
+                        SV::M(a.zip(&b, "subtract", sub).map_err(fail)?)
+                    }
+                    (BinOp::Mul, SV::S(s), SV::M(m)) | (BinOp::Mul, SV::M(m), SV::S(s)) => {
+                        SV::M(m.map(|x| ops::expand(&mul(vec![s.clone(), x.clone()]))))
+                    }
+                    (BinOp::Mul, SV::M(a), SV::M(b)) => {
+                        // two columns of the same length: the scalar product, as with '='
+                        if a.cols == 1 && b.cols == 1 && a.rows == b.rows && a.rows > 1 {
+                            SV::S(a.transpose().matmul(&b).map_err(fail)?.data[0].clone())
+                        } else {
+                            SV::M(a.matmul(&b).map_err(fail)?)
+                        }
+                    }
+                    (BinOp::Div, SV::M(m), SV::S(s)) => SV::M(m.map(|x| div(x.clone(), s.clone()))),
+                    (BinOp::Pow, SV::M(m), SV::S(k)) => match k
+                        .num()
+                        .and_then(number::Number::as_integer)
+                    {
+                        Some(k) => SV::M(m.power(k).map_err(fail)?),
+                        None => return Err(fail("a matrix power must be a whole number".into())),
+                    },
+                    (BinOp::Add | BinOp::Sub, _, _) => {
+                        return Err(fail("cannot add a matrix and a number".into()));
+                    }
+                    (BinOp::Div, _, SV::M(_)) => {
+                        return Err(fail(
+                            "cannot divide by a matrix (use inverse(A) or A^-1)".into(),
+                        ));
+                    }
+                    _ => {
+                        return Err(fail(format!(
+                            "'{}' does not work on matrices with '→'",
+                            op.symbol().trim()
+                        )));
+                    }
+                }
+            }
+            ExprKind::Call { name, args } => {
+                let one = |what: &str| -> Result<matrix::SymMatrix> {
+                    match args.as_slice() {
+                        [a] => mat(v(a)?, what, a.span),
+                        _ => Err(fail(format!("use {what}(A)"))),
+                    }
+                };
+                match name.as_str() {
+                    "det" => SV::S(one("det")?.det().map_err(fail)?),
+                    "inverse" => SV::M(one("inverse")?.inverse().map_err(fail)?),
+                    "transpose" => SV::M(one("transpose")?.transpose()),
+                    "trace" => SV::S(one("trace")?.trace().map_err(fail)?),
+                    "rows" => SV::S(Sym::int(one("rows")?.rows as i128)),
+                    "cols" => SV::S(Sym::int(one("cols")?.cols as i128)),
+                    "expand" => SV::M(one("expand")?.map(ops::expand)),
+                    "simplify" => SV::M(one("simplify")?),
+                    "factor" => SV::M(one("factor")?.map(ops::factor)),
+                    _ => {
+                        return Err(fail(format!(
+                            "{name}(…) does not take a matrix with '→' — use '='"
+                        )));
+                    }
+                }
+            }
+            _ => SV::S(self.convert(e, &HashMap::new(), depth)?),
+        })
+    }
+
     /// The expression with `x` kept as a symbol (for diff, integral, solve).
     fn with_symbol(&self, e: &Expr, x: &str, locals: &Locals, depth: usize) -> Result<Sym> {
         let mut inner = locals.clone();
@@ -242,6 +440,40 @@ impl Converter<'_> {
                     ops::substitute(&big_f, &x, &b),
                     ops::substitute(&big_f, &x, &a),
                 ));
+            }
+            // solve([eq1; eq2], [x; y]): a linear system, solved exactly
+            "solve"
+                if args.len() == 2
+                    && matches!(args[0].kind, ExprKind::Matrix { .. })
+                    && matches!(args[1].kind, ExprKind::Matrix { .. }) =>
+            {
+                let (ExprKind::Matrix { items: eqs, .. }, ExprKind::Matrix { items: xs, .. }) =
+                    (&args[0].kind, &args[1].kind)
+                else {
+                    unreachable!("checked above")
+                };
+                let vars = xs
+                    .iter()
+                    .map(|x| var_of(x, "each unknown"))
+                    .collect::<Result<Vec<_>>>()?;
+                let mut inner = locals.clone();
+                for v in &vars {
+                    inner.insert(v.clone(), Sym::var(v));
+                }
+                let fs = eqs
+                    .iter()
+                    .map(|q| {
+                        let s = self.convert(q, &inner, depth)?;
+                        Ok(match s {
+                            Sym::Func(n, a) if n == "eq" && a.len() == 2 => {
+                                sub(a[0].clone(), a[1].clone())
+                            }
+                            s => s,
+                        })
+                    })
+                    .collect::<Result<Vec<_>>>()?;
+                let roots = matrix::solve_linear(&fs, &vars).map_err(fail)?;
+                return Ok(Sym::Func("list".into(), roots));
             }
             "solve" if args.len() == 2 => {
                 let x = var_of(&args[1], "the variable")?;
@@ -619,6 +851,53 @@ mod tests {
         assert_eq!(sym("", "solve(x^2 - 2, x)"), "[-sqrt(2); sqrt(2)]");
         assert_eq!(sym("", "solve(x^2 + 1, x)"), "[-i; i]");
         assert_eq!(sym("", "solve(x^3 - 6*x^2 + 11*x - 6, x)"), "[1; 2; 3]");
+    }
+
+    #[test]
+    fn matrices() {
+        assert_eq!(sym("", "[a, b; c, d]^T"), "[a, c; b, d]");
+        assert_eq!(sym("", "det([a, b; c, d])"), "a*d - b*c");
+        assert_eq!(sym("", "[a, 0; 0, b]*[x; y]"), "[a*x; b*y]");
+        assert_eq!(sym("", "inverse([a, 0; 0, b])"), "[1/a, 0; 0, 1/b]");
+        assert_eq!(sym("", "[k, -k; -k, k]*2"), "[2*k, -2*k; -2*k, 2*k]");
+        assert_eq!(sym("", "det([1, 2; 3, 4])"), "-2");
+        assert_eq!(sym("", "[1, 1; 0, 1]^3"), "[1, 3; 0, 1]");
+        assert_eq!(sym("A := [1, 2; 3, 4]", "A^T*A"), "[10, 14; 14, 20]");
+        assert_eq!(sym("", "trace([a, b; c, d])"), "a + d");
+        assert_eq!(sym("", "[x; y]*[x; y]"), "x^2 + y^2");
+        assert_eq!(sym("", "[a, b; c, d][2, 1]"), "c");
+        let inv = sym("", "inverse([a, b; c, d])");
+        assert!(inv.contains("d/(a*d - b*c)"), "{inv}");
+        assert!(sym("", "inverse([a, a; a, a])").contains("singular"));
+        assert!(sym("", "[a, b] + 1").contains("cannot add"));
+    }
+
+    #[test]
+    fn linear_systems() {
+        assert_eq!(sym("", "solve([x + y == 3; x - y == 1], [x; y])"), "[2; 1]");
+        assert_eq!(
+            sym("", "solve([a*x + y == 1; x - y == 0], [x; y])"),
+            "[1/(a + 1); 1/(a + 1)]"
+        );
+        assert!(sym("", "solve([x*y == 1; x == 2], [x; y])").contains("not linear"));
+        assert!(
+            sym("", "solve([x + y == 1; 2*x + 2*y == 2], [x; y])").contains("no single solution")
+        );
+    }
+
+    #[test]
+    fn exact_cubic_and_quartic() {
+        assert_eq!(sym("", "solve(x^3 - 2, x)").matches(';').count(), 2);
+        assert!(
+            sym("", "solve(x^3 - 2, x)").starts_with("[root(2, 3);"),
+            "{}",
+            sym("", "solve(x^3 - 2, x)")
+        );
+        let three = sym("", "solve(x^3 - 3*x + 1, x)");
+        assert!(three.contains("cos(") && !three.contains('i'), "{three}");
+        let four = sym("", "solve(x^4 - 5*x^2 + 1, x)");
+        assert_eq!(four.matches(';').count(), 3, "{four}");
+        assert!(!four.contains('.'), "exact, not decimals: {four}");
     }
 
     #[test]

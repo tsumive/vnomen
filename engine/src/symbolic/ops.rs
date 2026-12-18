@@ -261,7 +261,7 @@ fn divisors(n: i128) -> Vec<i128> {
 }
 
 /// Rational roots of an exact polynomial (with multiplicity), and what is left.
-fn rational_roots(mut c: Vec<Number>) -> (Vec<Number>, Vec<Number>) {
+pub(crate) fn rational_roots(mut c: Vec<Number>) -> (Vec<Number>, Vec<Number>) {
     let mut roots = Vec::new();
     'search: while c.len() > 1 {
         if c[0].is_zero() {
@@ -400,9 +400,15 @@ fn solve_poly(f: &Sym, x: &str) -> Result<Vec<Sym>, String> {
         roots.sort_by(|a, b| a.to_f64().total_cmp(&b.to_f64()));
         roots.dedup();
         let mut out: Vec<Sym> = roots.into_iter().map(Sym::Num).collect();
+        let exact_roots = match rest.len() {
+            4 => super::exact::cubic(&rest),
+            5 => super::exact::quartic(&rest),
+            _ => None,
+        };
         let rest: Vec<Sym> = rest.into_iter().map(Sym::Num).collect();
         match rest.len() {
             0 | 1 => {}
+            _ if exact_roots.is_some() => out.extend(exact_roots.unwrap_or_default()),
             2 => out.push(div(neg(rest[0].clone()), rest[1].clone())),
             3 => out.extend(
                 quadratic(rest[2].clone(), rest[1].clone(), rest[0].clone())
