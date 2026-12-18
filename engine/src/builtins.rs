@@ -216,6 +216,16 @@ pub const BUILTINS: &[BuiltinInfo] = &[
         description: "solve a system of equations; starts from the values x, y have above",
     },
     BuiltinInfo {
+        name: "odesolve",
+        signature: "odesolve(f, t, y, y0, t0, t1) / odesolve(f, t, y, y0, t0, t1, n)",
+        description: "solve y' = f(t, y) (y a number or a vector): a table of t and y at n + 1 times (adaptive)",
+    },
+    BuiltinInfo {
+        name: "rkfixed",
+        signature: "rkfixed(f, t, y, y0, t0, t1, n)",
+        description: "solve y' = f(t, y) with n fixed Runge–Kutta (RK4) steps: a table of t and y",
+    },
+    BuiltinInfo {
         name: "integral",
         signature: "integral(f, x, a, b)",
         description: "definite integral of f over x from a to b",

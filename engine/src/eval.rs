@@ -814,6 +814,25 @@ impl Env {
             ("READCSV", [file]) => return self.read_csv(file),
             ("READCSV", _) => return Err(usage("READCSV(\"file.csv\")")),
             ("find", _) => return Err(usage("find([eq1; eq2], [x; y])")),
+            ("odesolve", [f, t, y, y0, t0, t1, rest @ ..]) if rest.len() <= 1 => {
+                return self.ode(
+                    false,
+                    [f, t, y, y0, t0, t1],
+                    rest.first(),
+                    span,
+                    frame,
+                    depth,
+                );
+            }
+            ("odesolve", _) => {
+                return Err(usage(
+                    "odesolve(f, t, y, y0, t0, t1) or odesolve(f, t, y, y0, t0, t1, n)",
+                ));
+            }
+            ("rkfixed", [f, t, y, y0, t0, t1, n]) => {
+                return self.ode(true, [f, t, y, y0, t0, t1], Some(n), span, frame, depth);
+            }
+            ("rkfixed", _) => return Err(usage("rkfixed(f, t, y, y0, t0, t1, n)")),
             ("integral", [f, x, a, b]) => {
                 let var = var_name(x, "the integration variable")?;
                 let a = real(
@@ -936,7 +955,7 @@ impl Env {
                 e
             }
         };
-        return match (name, args) {
+        match (name, args) {
             ("expand" | "factor" | "simplify", [f]) => {
                 self.eval_in(f, frame, depth, units_first).map_err(hint)
             }
@@ -947,11 +966,131 @@ impl Env {
             }
             ("substitute", _) => Err(err("usage: substitute(f, x, value)", span)),
             _ => Err(err(format!("usage: {name}(f)"), span)),
-        };
+        }
     }
 
     /// `find([x^2 + y^2 == 25; y == x + 1], [x; y])`: a system of equations,
     /// solved from the values the unknowns have above (or 1).
+    /// `odesolve(f, t, y, y0, t0, t1, n)`: y' = f(t, y) from y(t0) = y0 to t1.
+    /// y is a number or a vector (a system); the result is a table with a row
+    /// per time: t, then y. `fixed`: classic RK4 with n steps (`rkfixed`);
+    /// otherwise adaptive Dormand–Prince, reported at n + 1 times (n = 100).
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    fn ode(
+        &self,
+        fixed: bool,
+        [f, t, y, y0, t0, t1]: [&Expr; 6],
+        n: Option<&Expr>,
+        span: Span,
+        frame: &mut Frame,
+        depth: usize,
+    ) -> Result<Value> {
+        let name = if fixed { "rkfixed" } else { "odesolve" };
+        let tvar = var_name(t, "the time variable")?;
+        let yvar = var_name(y, "the unknown")?;
+        if tvar == yvar {
+            return Err(err("t and y must be different names", y.span));
+        }
+        let (start, vector) = match self.eval_in(y0, frame, depth, false)? {
+            Value::Scalar(s) => (vec![s], false),
+            Value::Matrix(m) if m.cols == 1 || m.rows == 1 => (m.data.clone(), true),
+            Value::Matrix(_) => {
+                return Err(err("y0 must be a number or a vector", y0.span));
+            }
+        };
+        if start.iter().any(|s| !s.is_real()) {
+            return Err(err("y0 must hold real numbers", y0.span));
+        }
+        let ta = real(&self.eval_in(t0, frame, depth, false)?, "t0", t0.span)?;
+        let tb = real(&self.eval_in(t1, frame, depth, false)?, "t1", t1.span)?;
+        if ta.dim != tb.dim {
+            return Err(err("t0 and t1 need the same unit", t1.span));
+        }
+        if ta.re == tb.re {
+            return Err(err("t1 must differ from t0", t1.span));
+        }
+        let steps = match n {
+            Some(n) => match self.eval_in(n, frame, depth, false)?.quantity() {
+                Some(q)
+                    if q.is_dimensionless()
+                        && q.value >= 1.0
+                        && q.value.fract() == 0.0
+                        && q.value <= 100_000.0 =>
+                {
+                    q.value as usize
+                }
+                _ => return Err(err("n must be a whole number from 1 to 100000", n.span)),
+            },
+            None => 100,
+        };
+        let dims: Vec<Dim> = start.iter().map(|s| s.dim).collect();
+        let want: Vec<Dim> = dims.iter().map(|d| dim_div(*d, ta.dim)).collect();
+        let k = dims.len();
+        let mut rhs = |tv: f64, yv: &[f64]| -> std::result::Result<Vec<f64>, String> {
+            let yval = if vector {
+                Value::Matrix(Matrix::column(
+                    yv.iter()
+                        .zip(&dims)
+                        .map(|(v, d)| Scalar::new(*v, 0.0, *d))
+                        .collect(),
+                ))
+            } else {
+                Value::Scalar(Scalar::new(yv[0], 0.0, dims[0]))
+            };
+            let mark = frame.len();
+            frame.push((tvar.clone(), Value::Scalar(Scalar::new(tv, 0.0, ta.dim))));
+            frame.push((yvar.clone(), yval));
+            let out = self.eval_in(f, frame, depth, false);
+            frame.truncate(mark);
+            let out = match out.map_err(|e| e.message)? {
+                Value::Scalar(s) => vec![s],
+                Value::Matrix(m) if m.cols == 1 || m.rows == 1 => m.data,
+                Value::Matrix(_) => return Err("f must give a number or a vector".into()),
+            };
+            if out.len() != k {
+                return Err(format!("f gives {} values but y has {k}", out.len()));
+            }
+            for (j, s) in out.iter().enumerate() {
+                if !s.is_real() {
+                    return Err("f must give real numbers".into());
+                }
+                if s.dim != want[j] {
+                    return Err(format!(
+                        "units do not match: dy/dt{} should be in {} (y per t) but f gives {}",
+                        if vector {
+                            format!("[{}]", j + 1)
+                        } else {
+                            String::new()
+                        },
+                        unit_name(&want[j]),
+                        unit_name(&s.dim)
+                    ));
+                }
+            }
+            Ok(out.iter().map(|s| s.re).collect())
+        };
+        let y0v: Vec<f64> = start.iter().map(|s| s.re).collect();
+        let first = rhs(ta.re, &y0v).map_err(|m| err(format!("{name}: {m}"), f.span))?;
+        let points = if fixed {
+            numeric::rk4(&mut rhs, ta.re, &y0v, tb.re, steps)
+        } else {
+            let scale: Vec<f64> = y0v
+                .iter()
+                .zip(&first)
+                .map(|(y, d)| y.abs().max(d.abs() * (tb.re - ta.re).abs()).max(1e-300))
+                .collect();
+            numeric::dopri(&mut rhs, ta.re, &y0v, tb.re, steps, &scale)
+        }
+        .map_err(|m| err(format!("{name}: {m}"), span))?;
+        let mut data = Vec::with_capacity(points.len() * (k + 1));
+        for (tv, yv) in &points {
+            data.push(Scalar::new(*tv, 0.0, ta.dim));
+            data.extend(yv.iter().zip(&dims).map(|(v, d)| Scalar::new(*v, 0.0, *d)));
+        }
+        Ok(Value::Matrix(Matrix::new(points.len(), k + 1, data)))
+    }
+
     #[inline(never)]
     fn read_csv(&self, file: &Expr) -> Result<Value> {
         let ExprKind::Text(path) = &file.kind else {
@@ -1569,6 +1708,49 @@ mod tests {
         let msg = |s: &str| run(s).unwrap_err().message;
         assert!(msg("expand((y + 1)^2)").contains("works with →"));
         assert!(msg("factor(1, 2)").contains("usage"));
+    }
+
+    #[test]
+    fn differential_equations() {
+        // y' = −y, y(0) = 1: y(1) = 1/e
+        let last = |src: &str, col: usize| -> f64 {
+            match outcome(src).unwrap_or_else(|e| panic!("{src}: {e}")) {
+                Outcome::Value {
+                    value: Value::Matrix(m),
+                    ..
+                }
+                | Outcome::Defined {
+                    value: Value::Matrix(m),
+                    ..
+                } => m.get(m.rows - 1, col).re,
+                o => panic!("{src}: {o:?}"),
+            }
+        };
+        let e1 = (-1f64).exp();
+        assert!((last("odesolve(-y, t, y, 1, 0, 1)", 1) - e1).abs() < 1e-8);
+        assert!((last("rkfixed(-y, t, y, 1, 0, 1, 100)", 1) - e1).abs() < 1e-8);
+        assert_eq!(last("odesolve(-y, t, y, 1, 0, 1, 10)", 0), 1.0);
+        // a system: x'' = −x as [x; v]; after a full period it is back at the start
+        let p = "odesolve([v; -x], t, u, [1; 0], 0, 2*π)";
+        let p = p.replace("[v; -x]", "[u[2]; -u[1]]");
+        assert!((last(&p, 1) - 1.0).abs() < 1e-7);
+        assert!(last(&p, 2).abs() < 1e-7);
+        // units: v' = g − c·v (m/s per s); v(10 s) close to the terminal speed g/c
+        let src = "g := 9.81 m/s^2; c := 0.5/s; odesolve(g - c*v, t, v, 0 m/s, 0 s, 10 s)";
+        let v = last(src, 1);
+        let exact = 9.81 / 0.5 * (1.0 - (-5f64).exp());
+        assert!((v - exact).abs() < 1e-6, "{v} vs {exact}");
+        assert_eq!(
+            show(
+                "g := 9.81 m/s^2; c := 0.5/s; S := odesolve(g - c*v, t, v, 0 m/s, 0 s, 10 s); S[1, 1]"
+            ),
+            "0 s"
+        );
+        let msg = |s: &str| run(s).unwrap_err().message;
+        assert!(msg("odesolve(-y, t, y, 1 m, 0 s, 1 s)").contains("units do not match"));
+        assert!(msg("odesolve([1; 2], t, y, 1, 0, 1)").contains("gives 2 values"));
+        assert!(msg("odesolve(-y, t, y, 1, 0, 0)").contains("t1 must differ"));
+        assert!(msg("rkfixed(-y, t, y, 1, 0, 1, 0)").contains("whole number"));
     }
 
     #[test]

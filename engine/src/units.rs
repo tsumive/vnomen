@@ -306,6 +306,9 @@ pub fn dim_pow(a: Dim, p: f64) -> Option<Dim> {
     Some(out)
 }
 
+/// A unit's name and its size in SI.
+type NamedUnit = (&'static str, f64);
+
 /// The units results are shown in when no unit is typed after `=`. Saved
 /// with the worksheet (in its number format); only the display changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -348,7 +351,7 @@ impl UnitSystem {
     }
 
     /// Force and length units: (name, size in SI).
-    fn base(self) -> Option<((&'static str, f64), (&'static str, f64))> {
+    fn base(self) -> Option<(NamedUnit, NamedUnit)> {
         let kip = 4_448.221_615_260_5;
         Some(match self {
             UnitSystem::Si => return None,
