@@ -290,6 +290,274 @@ pub fn polyroots(coeffs: &[Scalar]) -> Result<Vec<Scalar>, String> {
     Ok(out)
 }
 
+/// A vector function that may fail.
+pub type VecFn<'a> = dyn FnMut(&[f64]) -> Result<Vec<f64>, String> + 'a;
+
+/// Solve n ≥ m equations r(x) = 0 in m unknowns by Levenberg–Marquardt with a
+/// forward-difference Jacobian. `typical[j]` is the size of unknown j (sets the
+/// difference step). Residuals should be scaled to about 1 by the caller.
+/// Returns the best point found; the caller checks that it is a solution.
+pub fn solve_system(r: &mut VecFn, x0: &[f64], typical: &[f64]) -> Result<Vec<f64>, String> {
+    let m = x0.len();
+    let mut x = x0.to_vec();
+    let mut fx = r(&x)?;
+    let n = fx.len();
+    let cost = |f: &[f64]| f.iter().map(|v| v * v).sum::<f64>();
+    let mut c = cost(&fx);
+    let mut lambda = 1e-3;
+    for _ in 0..500 {
+        if c <= 1e-30 {
+            break;
+        }
+        // Jacobian, column by column
+        let mut jac = vec![0.0; n * m];
+        for j in 0..m {
+            let h = 1e-7 * x[j].abs().max(typical[j]).max(1e-300);
+            let mut xh = x.clone();
+            xh[j] += h;
+            let fh = r(&xh)?;
+            for i in 0..n {
+                jac[i * m + j] = (fh[i] - fx[i]) / h;
+            }
+        }
+        // normal equations: (JᵀJ + λ·diag(JᵀJ)) δ = −Jᵀr
+        let mut a = vec![0.0; m * m];
+        let mut g = vec![0.0; m];
+        for p in 0..m {
+            for q in 0..m {
+                a[p * m + q] = (0..n).map(|i| jac[i * m + p] * jac[i * m + q]).sum();
+            }
+            g[p] = -(0..n).map(|i| jac[i * m + p] * fx[i]).sum::<f64>();
+        }
+        if g.iter().all(|v| v.abs() < 1e-300) {
+            break; // a stationary point: no direction improves
+        }
+        let mut improved = false;
+        for _ in 0..30 {
+            let mut aa = a.clone();
+            for p in 0..m {
+                let d = a[p * m + p];
+                aa[p * m + p] = d + lambda * d.max(1e-12 * (1.0 + d));
+            }
+            let Some(delta) = gauss(&mut aa, &mut g.clone(), m) else {
+                lambda *= 10.0;
+                continue;
+            };
+            let xn: Vec<f64> = x.iter().zip(&delta).map(|(a, b)| a + b).collect();
+            match r(&xn) {
+                Ok(fnew) if fnew.iter().all(|v| v.is_finite()) && cost(&fnew) < c => {
+                    let small = delta
+                        .iter()
+                        .zip(&x)
+                        .zip(typical)
+                        .all(|((d, x), t)| d.abs() <= 1e-15 * x.abs().max(*t));
+                    x = xn;
+                    fx = fnew;
+                    c = cost(&fx);
+                    lambda = (lambda * 0.3).max(1e-12);
+                    improved = !small;
+                    break;
+                }
+                _ => lambda *= 10.0,
+            }
+            if lambda > 1e16 {
+                break;
+            }
+        }
+        if !improved {
+            break;
+        }
+    }
+    Ok(x)
+}
+
+/// Solve the m×m system a·x = b in place (partial pivoting); `None` if singular.
+fn gauss(a: &mut [f64], b: &mut [f64], m: usize) -> Option<Vec<f64>> {
+    for k in 0..m {
+        let p = (k..m).max_by(|&i, &j| a[i * m + k].abs().total_cmp(&a[j * m + k].abs()))?;
+        if a[p * m + k].abs() < 1e-300 || !a[p * m + k].is_finite() {
+            return None;
+        }
+        if p != k {
+            for c in 0..m {
+                a.swap(k * m + c, p * m + c);
+            }
+            b.swap(k, p);
+        }
+        for i in k + 1..m {
+            let f = a[i * m + k] / a[k * m + k];
+            for c in k..m {
+                a[i * m + c] -= f * a[k * m + c];
+            }
+            b[i] -= f * b[k];
+        }
+    }
+    let mut x = vec![0.0; m];
+    for k in (0..m).rev() {
+        let s: f64 = (k + 1..m).map(|c| a[k * m + c] * x[c]).sum();
+        x[k] = (b[k] - s) / a[k * m + k];
+    }
+    x.iter().all(|v| v.is_finite()).then_some(x)
+}
+
+/// The right-hand side of y' = f(t, y).
+pub type OdeFn<'a> = dyn FnMut(f64, &[f64]) -> Result<Vec<f64>, String> + 'a;
+
+/// Classic fixed-step Runge–Kutta (RK4) from t0 to t1 in `steps` steps.
+/// Returns the points (t, y) including the start.
+pub fn rk4(
+    f: &mut OdeFn,
+    t0: f64,
+    y0: &[f64],
+    t1: f64,
+    steps: usize,
+) -> Result<Vec<(f64, Vec<f64>)>, String> {
+    let h = (t1 - t0) / steps as f64;
+    let mut out = Vec::with_capacity(steps + 1);
+    let mut y = y0.to_vec();
+    out.push((t0, y.clone()));
+    let axpy = |y: &[f64], k: &[f64], s: f64| -> Vec<f64> {
+        y.iter().zip(k).map(|(a, b)| a + s * b).collect()
+    };
+    for i in 0..steps {
+        let t = t0 + h * i as f64;
+        let k1 = f(t, &y)?;
+        let k2 = f(t + h / 2.0, &axpy(&y, &k1, h / 2.0))?;
+        let k3 = f(t + h / 2.0, &axpy(&y, &k2, h / 2.0))?;
+        let k4 = f(t + h, &axpy(&y, &k3, h))?;
+        for j in 0..y.len() {
+            y[j] += h / 6.0 * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j]);
+        }
+        if y.iter().any(|v| !v.is_finite()) {
+            return Err(format!(
+                "the solution grows without bound near t = {}",
+                t + h
+            ));
+        }
+        out.push((t0 + h * (i + 1) as f64, y.clone()));
+    }
+    Ok(out)
+}
+
+/// Adaptive Dormand–Prince 5(4) from t0 to t1, reporting the solution at
+/// `points` + 1 equally spaced times. `scale[j]` is the size of y[j] used for
+/// the error test (relative tolerance 1e-8).
+pub fn dopri(
+    f: &mut OdeFn,
+    t0: f64,
+    y0: &[f64],
+    t1: f64,
+    points: usize,
+    scale: &[f64],
+) -> Result<Vec<(f64, Vec<f64>)>, String> {
+    const C: [f64; 7] = [0.0, 0.2, 0.3, 0.8, 8.0 / 9.0, 1.0, 1.0];
+    const A: [[f64; 6]; 7] = [
+        [0.0; 6],
+        [0.2, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [3.0 / 40.0, 9.0 / 40.0, 0.0, 0.0, 0.0, 0.0],
+        [44.0 / 45.0, -56.0 / 15.0, 32.0 / 9.0, 0.0, 0.0, 0.0],
+        [
+            19372.0 / 6561.0,
+            -25360.0 / 2187.0,
+            64448.0 / 6561.0,
+            -212.0 / 729.0,
+            0.0,
+            0.0,
+        ],
+        [
+            9017.0 / 3168.0,
+            -355.0 / 33.0,
+            46732.0 / 5247.0,
+            49.0 / 176.0,
+            -5103.0 / 18656.0,
+            0.0,
+        ],
+        [
+            35.0 / 384.0,
+            0.0,
+            500.0 / 1113.0,
+            125.0 / 192.0,
+            -2187.0 / 6784.0,
+            11.0 / 84.0,
+        ],
+    ];
+    const B: [f64; 7] = [
+        35.0 / 384.0,
+        0.0,
+        500.0 / 1113.0,
+        125.0 / 192.0,
+        -2187.0 / 6784.0,
+        11.0 / 84.0,
+        0.0,
+    ];
+    const E: [f64; 7] = [
+        71.0 / 57600.0,
+        0.0,
+        -71.0 / 16695.0,
+        71.0 / 1920.0,
+        -17253.0 / 339200.0,
+        22.0 / 525.0,
+        -1.0 / 40.0,
+    ];
+    const RTOL: f64 = 1e-8;
+    let n = y0.len();
+    let span = t1 - t0;
+    let mut out = Vec::with_capacity(points + 1);
+    let mut y = y0.to_vec();
+    let mut t = t0;
+    out.push((t, y.clone()));
+    let mut h = span / points as f64 / 4.0;
+    let mut evals = 0usize;
+    for p in 1..=points {
+        let target = t0 + span * p as f64 / points as f64;
+        while (target - t) * span.signum() > 1e-14 * span.abs() {
+            if (t + h - target) * span.signum() > 0.0 {
+                h = target - t;
+            }
+            let mut k: Vec<Vec<f64>> = Vec::with_capacity(7);
+            for s in 0..7 {
+                let ys: Vec<f64> = (0..n)
+                    .map(|j| y[j] + h * (0..s).map(|q| A[s][q] * k[q][j]).sum::<f64>())
+                    .collect();
+                k.push(f(t + C[s] * h, &ys)?);
+            }
+            evals += 7;
+            if evals > 2_000_000 {
+                return Err("the equation needs too many steps (is it stiff?)".into());
+            }
+            let ynew: Vec<f64> = (0..n)
+                .map(|j| y[j] + h * (0..7).map(|s| B[s] * k[s][j]).sum::<f64>())
+                .collect();
+            let err = ((0..n)
+                .map(|j| {
+                    let e = h * (0..7).map(|s| E[s] * k[s][j]).sum::<f64>();
+                    let sc = RTOL * y[j].abs().max(ynew[j].abs()).max(scale[j]);
+                    (e / sc).powi(2)
+                })
+                .sum::<f64>()
+                / n as f64)
+                .sqrt();
+            if !err.is_finite() || ynew.iter().any(|v| !v.is_finite()) {
+                h *= 0.25;
+            } else if err <= 1.0 {
+                t += h;
+                y = ynew;
+                h *= (0.9 * err.max(1e-10).powf(-0.2)).min(5.0);
+            } else {
+                h *= (0.9 * err.powf(-0.2)).max(0.2);
+            }
+            if h.abs() < 1e-14 * span.abs() {
+                return Err(format!(
+                    "the step became too small near t = {t} (the solution may blow up there)"
+                ));
+            }
+        }
+        t = target;
+        out.push((t, y.clone()));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

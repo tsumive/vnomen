@@ -211,6 +211,11 @@ pub const BUILTINS: &[BuiltinInfo] = &[
         description: "x where f = 0 (or lhs == rhs); all roots in [a, b]",
     },
     BuiltinInfo {
+        name: "find",
+        signature: "find([eq1; eq2], [x; y])",
+        description: "solve a system of equations; starts from the values x, y have above",
+    },
+    BuiltinInfo {
         name: "integral",
         signature: "integral(f, x, a, b)",
         description: "definite integral of f over x from a to b",
@@ -737,7 +742,7 @@ fn call_value_inner(name: &str, args: &[Value]) -> Result<Value, String> {
     }
     if matches!(
         name,
-        "line" | "for" | "while" | "solve" | "integral" | "diff"
+        "line" | "for" | "while" | "solve" | "find" | "integral" | "diff" | "odesolve" | "rkfixed"
     ) {
         return Err(usage());
     }

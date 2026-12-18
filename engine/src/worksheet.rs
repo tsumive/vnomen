@@ -576,8 +576,9 @@ fn plot_result(env: &Env, id: u64, spec: &PlotSpec) -> RegionResult {
 
 /// Functions whose arguments name their own variables (`sum(k, 1..n, k^2)`):
 /// nothing inside them is substituted.
-const BINDERS: [&str; 10] = [
-    "sum", "product", "for", "while", "line", "integral", "diff", "solve", "root", "deriv",
+const BINDERS: [&str; 13] = [
+    "sum", "product", "for", "while", "line", "integral", "diff", "solve", "root", "deriv", "find",
+    "odesolve", "rkfixed",
 ];
 
 /// Formula – Substitution – Answer: the expression of `source` (a definition

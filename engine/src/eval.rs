@@ -807,6 +807,8 @@ impl Env {
                 return self.solve(f, x, rest, span, frame, depth);
             }
             ("solve", _) => return Err(usage("solve(f, x) or solve(f, x, a, b)")),
+            ("find", [eqs, xs]) => return self.find(eqs, xs, span, frame, depth),
+            ("find", _) => return Err(usage("find([eq1; eq2], [x; y])")),
             ("integral", [f, x, a, b]) => {
                 let var = var_name(x, "the integration variable")?;
                 let a = real(
@@ -902,6 +904,158 @@ impl Env {
             }
             None => Err(err(format!("function '{name}' is not defined"), span)),
         }
+    }
+
+    /// `find([x^2 + y^2 == 25; y == x + 1], [x; y])`: a system of equations,
+    /// solved from the values the unknowns have above (or 1).
+    fn find(
+        &self,
+        eqs: &Expr,
+        unknowns: &Expr,
+        span: Span,
+        frame: &mut Frame,
+        depth: usize,
+    ) -> Result<Value> {
+        let list = |e: &Expr| -> Vec<Expr> {
+            match &e.kind {
+                ExprKind::Matrix { items, .. } => items.clone(),
+                _ => vec![e.clone()],
+            }
+        };
+        let eqs = list(eqs);
+        let names = list(unknowns)
+            .iter()
+            .map(|x| var_name(x, "each unknown"))
+            .collect::<Result<Vec<String>>>()?;
+        if let Some(i) = (1..names.len()).find(|&i| names[..i].contains(&names[i])) {
+            return Err(err(
+                format!("'{}' is listed twice", names[i]),
+                unknowns.span,
+            ));
+        }
+        if eqs.len() < names.len() {
+            return Err(err(
+                format!(
+                    "find needs as many equations as unknowns ({} equations, {} unknowns)",
+                    eqs.len(),
+                    names.len()
+                ),
+                span,
+            ));
+        }
+        // start values: what the unknowns hold above, with their units
+        let mut start = Vec::with_capacity(names.len());
+        for n in &names {
+            let q = match self.current(n, frame) {
+                Some(v) => match v.scalar() {
+                    Some(s) if s.is_real() => s,
+                    _ => {
+                        return Err(err(
+                            format!("the start value of '{n}' must be a real number"),
+                            unknowns.span,
+                        ));
+                    }
+                },
+                None => Scalar::number(1.0),
+            };
+            start.push(q);
+        }
+        let dims: Vec<Dim> = start.iter().map(|s| s.dim).collect();
+        // residual i: lhs − rhs (with the size of the terms), or the expression itself
+        let eval_eqs = |x: &[f64], frame: &mut Frame| -> Result<Vec<(Scalar, f64)>> {
+            let mark = frame.len();
+            for (j, n) in names.iter().enumerate() {
+                frame.push((n.clone(), Value::Scalar(Scalar::new(x[j], 0.0, dims[j]))));
+            }
+            let mut out = Vec::with_capacity(eqs.len());
+            let mut res = Ok(());
+            for e in &eqs {
+                let r = match &e.kind {
+                    ExprKind::Binary {
+                        op: BinOp::Eq,
+                        lhs,
+                        rhs,
+                    } => (|| {
+                        let a = real(
+                            &self.eval_in(lhs, frame, depth, false)?,
+                            "each side",
+                            e.span,
+                        )?;
+                        let b = real(
+                            &self.eval_in(rhs, frame, depth, false)?,
+                            "each side",
+                            e.span,
+                        )?;
+                        let d = a
+                            .sub(b)
+                            .map_err(|m| err(format!("{m} (in this equation)"), e.span))?;
+                        Ok((d, a.re.abs().max(b.re.abs())))
+                    })(),
+                    _ => real(
+                        &self.eval_in(e, frame, depth, false)?,
+                        "each equation",
+                        e.span,
+                    )
+                    .map(|s| (s, 0.0)),
+                };
+                match r {
+                    Ok(r) => out.push(r),
+                    Err(e) => {
+                        res = Err(e);
+                        break;
+                    }
+                }
+            }
+            frame.truncate(mark);
+            res.map(|_| out)
+        };
+        let x0: Vec<f64> = start.iter().map(|s| s.re).collect();
+        let first = eval_eqs(&x0, frame).map_err(|mut e| {
+            if e.message.contains("units do not match") && start.iter().any(|s| s.dim == [0; 7]) {
+                e.message.push_str(
+                    " — give each unknown a start value with its unit above, e.g. x := 1 m",
+                );
+            }
+            e
+        })?;
+        let res_dims: Vec<Dim> = first.iter().map(|(s, _)| s.dim).collect();
+        let scale: Vec<f64> = first
+            .iter()
+            .map(|(s, t)| {
+                let v = s.re.abs().max(*t);
+                if v > 0.0 && v.is_finite() { v } else { 1.0 }
+            })
+            .collect();
+        let typical: Vec<f64> = x0.iter().map(|x| x.abs().max(1e-6)).collect();
+        let mut residual = |x: &[f64]| -> std::result::Result<Vec<f64>, String> {
+            let r = eval_eqs(x, frame).map_err(|e| e.message)?;
+            if r.iter().zip(&res_dims).any(|((s, _), d)| s.dim != *d) {
+                return Err("an equation's unit changes".into());
+            }
+            Ok(r.iter().zip(&scale).map(|((s, _), k)| s.re / k).collect())
+        };
+        let x = numeric::solve_system(&mut residual, &x0, &typical).map_err(|m| err(m, span))?;
+        drop(residual);
+        let at = eval_eqs(&x, frame)?;
+        let solved = at.iter().zip(&scale).all(|((s, t), k)| {
+            let size = if *t > 0.0 { *t } else { *k };
+            s.re.abs() <= 1e-9 * size.max(1e-300) || s.re == 0.0
+        });
+        if !solved {
+            return Err(err(
+                "no solution found: try other start values (define the unknowns above find)",
+                span,
+            ));
+        }
+        let vals: Vec<Scalar> = x
+            .iter()
+            .zip(&dims)
+            .map(|(v, d)| Scalar::new(*v, 0.0, *d).cleaned())
+            .collect();
+        Ok(match vals.as_slice() {
+            [one] => Value::Scalar(*one),
+            _ => Value::Matrix(Matrix::column(vals)),
+        })
     }
 
     fn solve(
@@ -1315,6 +1469,36 @@ mod tests {
                 .message
                 .contains("has no value")
         );
+    }
+
+    #[test]
+    fn systems_of_equations() {
+        assert_eq!(
+            show("x := 1; y := 1; find([x + y == 3; x - y == 1], [x; y])"),
+            "[2; 1]"
+        );
+        // a circle and a line, from a start near the positive root
+        assert_eq!(
+            show("x := 1; y := 2; find([x^2 + y^2 == 25; y == x + 1], [x; y])"),
+            "[3; 4]"
+        );
+        assert_eq!(
+            show("x := -4; y := -3; find([x^2 + y^2 == 25; y == x + 1], [x; y])"),
+            "[-4; -3]"
+        );
+        // units kept: two forces and a length
+        assert_eq!(
+            show("a := 1 m; F := 1 kN; find([F*a == 12 kN*m; F + 2 kN/m*a == 10 kN], [F; a])"),
+            "[6000 N; 2 m]"
+        );
+        // one unknown, a plain expression = 0
+        approx("t := 1; find(cos(t) - t, t)", 0.739_085_133_215_160_6);
+        approx("find(exp(z) == 3, z)", 3f64.ln());
+        let msg = |s: &str| run(s).unwrap_err().message;
+        assert!(msg("find([x + y == 1], [x; y])").contains("as many equations"));
+        assert!(msg("x := 1; find([x^2 + 1 == 0], [x])").contains("no solution"));
+        assert!(msg("find([x == 2 m], [x])").contains("start value with its unit"));
+        assert!(msg("find([x == 1; y == 2], [x; x])").contains("twice"));
     }
 
     #[test]
