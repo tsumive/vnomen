@@ -333,6 +333,9 @@ pub struct MathLayout<'a> {
     /// Unit names that a variable hides in the region being laid out (`m := 4`
     /// above it): those are plain names there, not units.
     hidden_units: std::cell::RefCell<std::collections::HashSet<String>>,
+    /// Units the worksheet defined above the region being laid out
+    /// (`unit tonf := 9.80665 kN`).
+    user_units: std::cell::RefCell<std::collections::HashSet<String>>,
 }
 
 impl<'a> MathLayout<'a> {
@@ -343,7 +346,13 @@ impl<'a> MathLayout<'a> {
             unit_only: std::cell::Cell::new(false),
             denominator_of_unit: std::cell::Cell::new(false),
             hidden_units: Default::default(),
+            user_units: Default::default(),
         }
+    }
+
+    /// Units defined by the worksheet above the next region laid out.
+    pub fn set_user_units(&self, names: &std::collections::HashSet<String>) {
+        self.user_units.replace(names.clone());
     }
 
     /// Unit names hidden by variables defined above the next region laid out.
@@ -1388,7 +1397,11 @@ impl<'a> MathLayout<'a> {
         let after_show = prev(k) == Some('=')
             && k >= 1
             && !matches!(prev(k - 1), Some(':' | '<' | '>' | '!' | '='));
-        engine::is_unit(&word)
+        // the name a unit definition defines: `unit tonf := …`
+        if a == 5 && unit_definition(row) {
+            return true;
+        }
+        (engine::is_unit(&word) || self.user_units.borrow().contains(&word))
             && !after_define
             && (after_number
                 || after_show
@@ -1406,6 +1419,20 @@ impl<'a> MathLayout<'a> {
     fn in_variable_name(&self, row: &Row, i: usize) -> bool {
         let (a, z, _) = Self::name_at(row, i);
         let starts_latin = matches!(row.get(a), Some(Node::Char(c)) if c.is_ascii_alphabetic());
+        // the keyword of `unit tonf := …` is upright
+        if a == 0 && unit_definition(row) {
+            return false;
+        }
+        // a file name in quotes ("data.csv") is text, not names
+        if row[..a]
+            .iter()
+            .filter(|n| matches!(n, Node::Char('"')))
+            .count()
+            % 2
+            == 1
+        {
+            return false;
+        }
         // Units are upright: a unit name right after a number, '=', '*' or '/'.
         if self.in_unit(row, i) {
             return false;
@@ -1415,6 +1442,15 @@ impl<'a> MathLayout<'a> {
         let follows_sub = a > 0 && matches!(row.get(a - 1), Some(Node::Char('_')));
         starts_latin && !is_call && !follows_sub
     }
+}
+
+/// Does the row start with `unit ` (a unit definition)?
+fn unit_definition(row: &Row) -> bool {
+    row.len() > 5
+        && "unit "
+            .chars()
+            .zip(row)
+            .all(|(c, n)| matches!(n, Node::Char(x) if *x == c))
 }
 
 /// Index of the `=` that ends the expression (not part of `:=`, `<=`, `==`, …).

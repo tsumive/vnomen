@@ -346,6 +346,8 @@ impl VnomenApp {
 
         // unit names hidden by variables defined so far (they are no longer units)
         let mut hidden_units: std::collections::HashSet<String> = Default::default();
+        // units the worksheet defined so far (`unit tonf := 9.80665 kN`)
+        let mut user_units: std::collections::HashSet<String> = Default::default();
         let index: HashMap<u64, usize> = self
             .ws
             .regions
@@ -366,6 +368,13 @@ impl VnomenApp {
         let overlapping_before = self.overlapping.clone();
         for id in self.ws.evaluation_order() {
             layout.set_hidden_units(&hidden_units);
+            layout.set_user_units(&user_units);
+            if let Some(r) = self.results.get(&id)
+                && let Some(name) = &r.name
+                && r.text.as_deref().is_some_and(|t| t.starts_with("unit "))
+            {
+                user_units.insert(name.clone());
+            }
             if let Some(name) = self
                 .results
                 .get(&id)
