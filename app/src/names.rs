@@ -119,7 +119,8 @@ impl VnomenApp {
                                 .small(),
                         );
                         ui.add_space(4.0);
-                        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                        // both ways: a wide row scrolls instead of fixing the window's smallest width
+                        egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
                             egui::Grid::new("names-vars").striped(true).spacing([16.0, 4.0]).show(ui, |ui| {
                                 ui.label("");
                                 ui.label(RichText::new("Name").strong());
@@ -136,7 +137,13 @@ impl VnomenApp {
                                     if ui.link(label).on_hover_text("Go to this definition").clicked() {
                                         goto = Some((*id, *y));
                                     }
-                                    ui.label(if *function { RichText::new(value).italics() } else { RichText::new(value) });
+                                    // a long value (a big matrix) is cut short; all of it on hover
+                                    let short = shorten(value, 80);
+                                    let text = if *function { RichText::new(&short).italics() } else { RichText::new(&short) };
+                                    let shown = ui.label(text);
+                                    if short != *value {
+                                        shown.on_hover_text(value);
+                                    }
                                     ui.end_row();
                                 }
                                 if !any {
@@ -155,7 +162,8 @@ impl VnomenApp {
                                 .small(),
                         );
                         ui.add_space(4.0);
-                        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                        // both ways: a wide row scrolls instead of fixing the window's smallest width
+                        egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
                             egui::Grid::new("names-units").striped(true).spacing([16.0, 4.0]).show(ui, |ui| {
                                 for h in ["", "Unit", "Name", "Quantity", "Prefixes"] {
                                     ui.label(RichText::new(h).strong());
@@ -198,6 +206,17 @@ impl VnomenApp {
             self.show_region(id, y);
         }
         action
+    }
+}
+
+/// `text` cut to `max` characters, with "…" when it was longer.
+fn shorten(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        text.to_string()
+    } else {
+        let mut s: String = text.chars().take(max).collect();
+        s.push('…');
+        s
     }
 }
 

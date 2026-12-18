@@ -160,7 +160,8 @@ fn big_button(
     } else {
         v.strong_text_color()
     };
-    egui::Image::new(icon).tint(tint).paint_at(ui, icon_rect);
+    // as in the ribbon: some icons (Open) are drawn as a coloured layer on top
+    icons::paint(ui, icon, icon_rect, tint, true);
     let p = ui.painter();
     p.text(
         rect.center_top() + vec2(0.0, 88.0),
