@@ -1022,6 +1022,13 @@ celsius(212) =",
         assert_eq!(shown(3), "15000 N*m", "a typed unit wins");
         assert_eq!(shown(4), "3 kg", "mass stays SI");
         assert_eq!(shown(5), "1200 kPa");
+        // a matrix whose cells have different units: each cell in the system
+        let mut mixed = Worksheet::from_script("v := [12 kN; 3 m] =");
+        mixed.format.units = crate::units::UnitSystem::KnM;
+        assert_eq!(
+            mixed.recalculate()[0].display.as_deref(),
+            Some("[12 kN; 3 m]")
+        );
         ws.format.units = crate::units::UnitSystem::NMm;
         let r = ws.recalculate();
         assert_eq!(r[5].display.as_deref(), Some("1.2"));

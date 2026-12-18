@@ -21,12 +21,17 @@ matrices, symbolic algebra and plotting are all part of this project.
   just as on paper.
 - **Units that check your work.** Every quantity carries its dimension: `5 kN / 2 m^2` gives
   `2.5 kPa`, adding metres to seconds is an error, and you choose the unit a result is shown in
-  (`M = kN*m`). SI and US customary units, prefixes, and a conversion table are built in.
+  (`M = kN*m`). SI and US customary units, prefixes, and a conversion table are built in; define
+  your own (`unit tonf := 9.80665 kN`), and show every result in kN·m, N·mm, kip·ft or kip·in.
 - **Formula – Substitution – Answer.** One click shows a calculation the way a checker wants it:
   `M := F·L/4 = 12 kN·5 m/4 = 15 kN·m`, with the `=` signs lined up.
 - **Matrices, complex numbers, functions.** `A := [1, 2; 3, 4]`, `A^-1`, `det(A)`, user functions
   (`f(x) := x^2 + 1`), recursion, `if`, ranges, sums, numeric solvers and integrals.
-- **Symbolic math.** `diff(x^3, x) →` gives `3·x^2`; also simplify, expand and solve.
+- **Engineering tools.** Systems of nonlinear equations (`find`), interpolation in code tables
+  (`linterp`, `cspline`, `lookup`, two-way tables), statistics, differential equations
+  (`odesolve`), and data from CSV files (`READCSV`), all with units.
+- **Symbolic math.** `diff(x^3, x) →` gives `3·x^2`; also simplify, expand, exact roots up to degree 4,
+  linear systems, and matrices of symbols (`det([a, b; c, d]) →`).
 - **Plots** of one or more functions, with zoom and pan.
 - **Text and pictures** between the math, with fonts, bold/italic, sub/superscript and alignment.
 - **Sections** that fold away or are left out of the calculation, page view with paper size and

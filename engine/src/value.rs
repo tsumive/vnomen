@@ -499,13 +499,18 @@ impl Matrix {
 }
 
 /// One matrix cell as text: `3`, `1 + 2i`, `5 m` (with its unit when asked).
+/// A cell with its own unit is shown in the worksheet's unit system.
 pub fn cell_text(x: &Scalar, factor: f64, with_unit: bool, opts: &FormatOptions) -> String {
-    let n = x.format_number(factor, opts);
     if with_unit && !x.is_dimensionless() {
+        let (size, unit) = opts
+            .units
+            .display(&x.dim)
+            .map_or((1.0, dim_text(&x.dim)), |(t, f)| (f, t));
+        let n = x.format_number(factor * size, opts);
         let n = if x.is_real() { n } else { format!("({n})") };
-        format!("{n} {}", dim_text(&x.dim))
+        format!("{n} {unit}")
     } else {
-        n
+        x.format_number(factor, opts)
     }
 }
 

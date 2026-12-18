@@ -22,8 +22,24 @@ M = kN*m          →  M = 15 kN·m
 σ = MPa           →  σ = 40 MPa
 ```
 
-Without a unit, vNomen picks the SI unit, which might be `15000 N·m`. The unit you typed stays editable: click
-it and change it.
+Without a unit, vNomen picks the SI unit, which might be `15000 N·m`, or the unit of the worksheet's
+unit system (below). The unit you typed stays editable: click it and change it.
+
+## Units of results for the whole worksheet
+
+File → Settings → **Units of results** sets the units results are shown in when no unit is typed after `=`:
+
+| Setting | Force | Length | Moment | Line load | Stress, pressure |
+|---|---|---|---|---|---|
+| SI (the default) | N | m | N·m | N/m | Pa |
+| kN, m | kN | m | kN·m | kN/m | kPa |
+| N, mm | N | mm | N·mm | N/mm | MPa |
+| kip, ft | kip | ft | kip·ft | klf | ksf |
+| kip, in | kip | in | kip·in | kip/in | ksi |
+
+Areas, section moduli and moments of inertia follow the length unit (`mm^2`, `mm^4`). Quantities that are not
+built from force and length (mass, time, speed, temperature, current) stay in SI. A unit typed after `=` always
+wins. The setting is saved with the worksheet; only how results are shown changes, never their values.
 
 ## Checks for free
 
@@ -55,5 +71,26 @@ I := 2 A               after a number, A is the ampere
   as in `sqrt(f_c/MPa)`.
 
 Units → **Variables & units** (F3) lists the variables defined so far and every unit vNomen knows.
+
+## Your own units
+
+Define a unit with the word `unit` in front of the definition:
+
+```
+unit tonf := 9.80665 kN
+P := 12 tonf          →  P = 117.6798 kN
+P = tonf              →  P = 12 tonf
+unit kips := 1 kip
+```
+
+- The size is any quantity with a unit (`9.80665 kN`, `0.3048 m`, `1/60 s`), or a plain number for a unit
+  without dimension. It cannot be zero.
+- The new unit works everywhere a built-in one does: after a number, after the `=` of a result, in a
+  compound unit (`tonf/m^2`). It is offered while you type, coloured as a unit, and listed in
+  Variables & units under "this worksheet".
+- It is saved with the worksheet as an ordinary region, and works from that region down.
+- A built-in unit cannot be redefined (`unit kN := …` is an error), and SI prefixes do not apply to your
+  units (`ktonf` is not a unit).
+- `unit` on its own is still an ordinary name: `unit := 4` defines a variable.
 
 Next: [Functions, matrices and solving](functions-matrices.md).

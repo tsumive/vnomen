@@ -3,6 +3,45 @@
 All notable changes to vNomen. Downloads for each version are on the
 [Releases page](https://github.com/tsumive/vnomen/releases).
 
+## 0.3.0
+
+More engine: your own units, results in kN·m or kip·ft, code tables, statistics, systems of
+equations, differential equations, data from CSV files, and more exact algebra. Older worksheets
+calculate as before.
+
+### New
+- **Your own units.** `unit tonf := 9.80665 kN` defines a unit for the worksheet: `P := 12 tonf`,
+  `P = tonf`. It is offered while typing, drawn as a unit, and listed in Variables & units.
+- **Units of results** (File → Settings → Results): show results without a typed unit in kN and m
+  (`15 kN·m`, `kPa`), N and mm (`N·mm`, `MPa`), kip and ft (`kip·ft`, `ksf`) or kip and in
+  (`kip·in`, `ksi`) instead of base SI. Saved with the worksheet. `vnomen-cli --units` does the
+  same on the command line.
+- **Code tables:** `linterp` (straight lines), `cspline` (smooth), `linterp2` (two-way tables),
+  `lookup` (the band a value falls in) and `vlookup`, with units. A value outside a table is an
+  error, never a silent extrapolation.
+- **Statistics:** `median`, `stdev`, `var`, `percentile`, `count` (next to `mean`).
+- **Systems of equations:** `find([eq1; eq2], [x; y])` solves several equations, linear or not,
+  from the start values defined above, with units.
+- **Differential equations:** `odesolve(f, t, y, y0, t0, t1)` solves y′ = f(t, y) (also systems,
+  with a vector y) and gives a table of t and y; `rkfixed` uses fixed Runge–Kutta steps.
+- **CSV files:** `READCSV("loads.csv")` reads a table next to the worksheet into a matrix. Heading
+  rows are skipped, semicolon files with decimal commas work, and cells may carry units. The file is
+  read again at every recalculation.
+- **Exact algebra (→):**
+  - cubics and quartics are solved exactly (`solve(x^3 - 2, x) →`);
+  - linear systems too: `solve([x + y == 3; x - y == 1], [x; y]) →`;
+  - matrices of symbols: `[a, b; c, d]^T`, products, powers, `det`, `inverse` and `trace`.
+
+### Changed
+- `expand`, `factor`, `simplify` and `substitute` with `=` now give the value (using the variables
+  defined above) instead of asking for `→`.
+- A matrix whose elements have different units shows each element in the worksheet's units of
+  results.
+
+### Behind the scenes
+- New engine modules for tables, CSV files, symbolic matrices and exact roots; the numeric solvers
+  gain Levenberg–Marquardt, RK4 and Dormand–Prince. Engine tests 79 → 98.
+
 ## 0.2.1
 
 A patch release: nothing new to learn, a few rough edges fixed, and more checks behind each release.

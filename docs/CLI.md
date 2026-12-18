@@ -21,7 +21,12 @@ cargo run -p cli -- eval "F := 12 kN; L := 5 m; M := F*L/4; M = kN*m"
 | `vnomen-cli plot "<traces>" [options]` | Plot functions of `x`; save an SVG or print the points |
 | `vnomen-cli functions` | List built-in functions |
 
-Flags: `--json` (machine-readable output), `--all` (also print definitions), `--decimals N`.
+Flags: `--json` (machine-readable output), `--all` (also print definitions), `--decimals N`,
+`--units SYSTEM` (results without a typed unit in `si`, `kn_m`, `n_mm`, `kip_ft` or `kip_in`; the
+default is the worksheet's own setting).
+
+`READCSV("file.csv")` reads relative to the worksheet's folder; for `eval` and stdin input, relative to
+the current folder.
 
 ## Syntax
 
@@ -52,6 +57,11 @@ F/A =                  no unit given: SI units (Pa, N, N*m, kg/m^3, …)
 - Your own variables hide unit names (`m := 4` then `m*2` is 8), except right after a
   number (`3 m`) and in the display unit after `=`.
 - `sin(30 deg)`: trig takes plain numbers or angles; `sqrt(9 m^2)` gives `3 m`.
+- `unit tonf := 9.80665 kN` defines a unit of the worksheet: `12 tonf`, `F = tonf`. Built-in units
+  cannot be redefined; prefixes do not apply to your own units.
+- A worksheet's unit system (`format.units`, or `--units`) shows results without a typed unit in
+  kN·m (`kn_m`), N·mm (`n_mm`), kip·ft (`kip_ft`) or kip·in (`kip_in`); mass, time and other
+  quantities not built from force and length stay in SI.
 
 ### Complex numbers
 
@@ -78,6 +88,23 @@ Matrix functions: det inverse transpose lsolve identity matrix rows cols length 
 augment stack trace norm cross sum product mean sort reverse min max. One-argument functions
 apply to each element: `sin([0; π/2])`.
 
+```
+READCSV("data.csv") =  a matrix from a CSV file (heading rows skipped, cells may have units)
+```
+
+### Tables and statistics
+
+```
+linterp(vx, vy, x) =           straight-line interpolation (vx ascending; x may be a vector)
+cspline(vx, vy, x) =           natural cubic spline through the points
+linterp2(vx, vy, M, x, y) =    two-way table, M[i, j] at (vx[i], vy[j])
+lookup(x, vx, vy) =            vy of the last vx <= x (a band)
+vlookup(x, M, j) =             column j of the last row whose first cell <= x
+median(v)  stdev(v)  var(v)  percentile(v, p)  count(v)  mean(v)
+```
+
+Interpolation is an error outside the table; `stdev` and `var` are sample values (n − 1).
+
 ### Programming
 
 ```
@@ -103,6 +130,18 @@ polyroots([2; -3; 1]) =        roots of 2 - 3x + x² → [1; 2]
 
 Units flow through: `solve(5 kN - 2 kN/m*x, x, 0 m, 10 m)` gives `2.5 m`.
 
+```
+x := 1; y := 2                                         start values (with units if any)
+find([x^2 + y^2 == 25; y == x + 1], [x; y]) =          [3; 4]  (Levenberg–Marquardt)
+odesolve(-y, t, y, 1, 0, 1) =                          101×2 table of t and y (adaptive RK45)
+odesolve(f, t, y, y0, t0, t1, n)                       n steps in the table
+rkfixed(f, t, y, y0, t0, t1, n) =                      fixed-step RK4
+```
+
+`odesolve`/`rkfixed` take a vector y for a system; f must be in y's unit per t's unit.
+`expand`, `factor`, `simplify` with `=` give the value of their argument; `substitute(f, x, v) =`
+evaluates f with x = v.
+
 ### Symbolic algebra (`→`)
 
 End a statement with `→` (or type `->`) instead of `=` to get an exact, symbolic result.
@@ -125,13 +164,17 @@ substitute(x^2 + y, x, 3) ->           y + 9
 (2 + 3i)*(1 - i) ->                    5 + i
 ```
 
-- `solve(f, x) →` is exact for polynomials (after clearing denominators) up to degree 2,
-  and for any degree with rational roots; other roots are given as decimals. For
+- `solve(f, x) →` is exact for polynomials (after clearing denominators) up to degree 4
+  (cubics by Cardano's formula, or `2·cos(…)` when all three roots are real; quartics as a
+  quadratic in x² or by Ferrari's method) and for any degree with rational roots. Quartic roots
+  longer than about 600 characters, and higher degrees, are given as decimals. For
   non-polynomial equations use the numeric `solve(f, x, a, b) =`.
+- `solve([eq1; eq2], [x; y]) →` solves a linear system exactly (Cramer's rule), with symbols too.
+- Matrices work with `→`: `[a, b; c, d]^T`, `A*B`, `A^n`, `det`, `inverse`, `trace`
+  (determinants up to 6×6, inverses up to 5×5).
 - `integral(f, x) →` handles polynomials, powers, `1/x`, `e^(ax+b)`, `sin`/`cos`/`sinh`/`cosh`
   of a linear argument, and sums of these.
-- `expand`, `factor`, `simplify`, `substitute` and the 2-argument `integral` only work with `→`.
-- A variable that holds a matrix cannot be used with `→` yet.
+- The 2-argument `integral` only works with `→`.
 
 ## Plots
 
@@ -216,12 +259,13 @@ scripts. Regions are evaluated top-to-bottom, then left-to-right, by their `y`/`
                                               "y_min": -1.5, "y_max": 1.5, "width": 360.0, "height": 240.0,
                                               "grid": true, "legend": true } }
   ],
-  "format": { "decimals": 6, "sci_above": 1e12, "sci_below": 1e-4 }
+  "format": { "decimals": 6, "sci_above": 1e12, "sci_below": 1e-4, "units": "kn_m" }
 }
 ```
 
 `format` and every plot field except `traces`, `x_min`, `x_max` may be left out (no `y_min`/`y_max`
-means the y range fits the curves).
+means the y range fits the curves). `format.units` is left out for SI; older versions of vNomen ignore
+it and show results in SI.
 
 Optional `"sections"` split the page with lines at page heights `y` (sorted; the first is at 0):
 `[{"y": 0, "title": "Input"}, {"y": 580, "title": "Design", "excluded": true}, {"y": 3850, "collapsed": true}]`.
@@ -299,7 +343,7 @@ statement as text: `"15 kN*m"`, `"3*x^2"`, `"[1, 2; 3, 4]"`.
 | `load` | `path` or `text` | Open a `.vnomen` file or script, or parse `text` (script or `.vnomen` JSON) |
 | `save` | `path?` | Write `.vnomen` (default: the file last loaded or saved) |
 | `export` | `path` | Write `.html` (2-D math and plots), `.docx` (Word, editable equations) or `.vnomen` |
-| `set_format` | `decimals?`, `sci_above?`, `sci_below?` | Number format of results |
+| `set_format` | `decimals?`, `sci_above?`, `sci_below?`, `units?` | Number format of results; `units` is `si`, `kn_m`, `n_mm`, `kip_ft` or `kip_in` |
 | `reset` | — | Start an empty worksheet |
 | `commands` | — | This list |
 | `quit` | — | Answer `{"ok":true}` and exit (end of input also exits) |

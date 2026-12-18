@@ -12,6 +12,9 @@ Open the **File** tab and choose **Settings**.
 
 - **Decimal places**: 0 to 15. Saved with the worksheet, and used for new worksheets. Trailing zeros
   are left out, so `0.850` shows as `0.85`.
+- **Units of results**: SI, kN and m, N and mm, kip and ft, or kip and in. Results shown without a
+  typed unit use these units (`15 kN·m` instead of `15000 N·m`). Saved with the worksheet, and used for
+  new worksheets. See [Units](units.md#units-of-results-for-the-whole-worksheet).
 
 ## Copying
 

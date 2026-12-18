@@ -58,34 +58,55 @@ Also in 0.2.1 (found while testing):
       ribbon or the status bar.
 - [x] The page scrolls under the empty corner beside the suggestion list.
 
-## v0.3.0: engine power
+## v0.3.0: engine power — built on branch `v0.3`, 2026-12-18
 
 Removes the known limitations in SRS 6.2 and adds the functions design calculations reach for most.
 
 Symbolic algebra
-- [ ] **→ with matrix variables** (M, L): symbolic transpose, products, determinant and inverse of
+- [x] **→ with matrix variables** (M, L): symbolic transpose, products, determinant and inverse of
       matrices that hold symbols. (Known limitation 1.)
-- [ ] **expand, factor, simplify, substitute without →** (L, M): numeric-mode versions, or a clear
+      *Shipped: `A^T`, `A*B`, `A^n`, `det`, `inverse`, `trace` under →; det up to 6×6, inverse up to
+      5×5 (`symbolic/matrix.rs`).*
+- [x] **expand, factor, simplify, substitute without →** (L, M): numeric-mode versions, or a clear
       message pointing to →. (Known limitation 2.)
-- [ ] **Exact solve for cubics and quartics** and for systems of linear equations (L, M).
+      *Shipped: with `=` they give the value; with symbols left over the error points to →.*
+- [x] **Exact solve for cubics and quartics** and for systems of linear equations (L, M).
       (Known limitation 3.)
+      *Shipped: Cardano / trigonometric form for cubics, biquadratic and Ferrari for quartics
+      (`symbolic/exact.rs`; decimals when the exact quartic is longer than 600 characters);
+      `solve([eqs], [vars]) →` by Cramer's rule.*
 
 Numerics
-- [ ] **Systems of nonlinear equations** (H, L): a solve block (`given … find`) with several unknowns,
+- [x] **Systems of nonlinear equations** (H, L): a solve block (`given … find`) with several unknowns,
       units kept.
-- [ ] **Interpolation and lookup** (H, M): `linterp`, `cspline`, `lookup` on tables, for code
+      *Shipped as the function `find([eq1; eq2], [x; y])` (Levenberg–Marquardt, start values from the
+      definitions above). The multi-region `given … find` block is not built: see 0.3.x below.*
+- [x] **Interpolation and lookup** (H, M): `linterp`, `cspline`, `lookup` on tables, for code
       tables and charts.
-- [ ] **Statistics** (M, S): `mean`, `median`, `stdev`, `var`, `percentile`, `count`.
-- [ ] **Ordinary differential equations** (L, L): `odesolve` with a fixed-step RK4 and an adaptive solver.
+      *Shipped with `linterp2` (two-way tables) and `vlookup`; no extrapolation (`tables.rs`).*
+- [x] **Statistics** (M, S): `mean`, `median`, `stdev`, `var`, `percentile`, `count`.
+- [x] **Ordinary differential equations** (L, L): `odesolve` with a fixed-step RK4 and an adaptive solver.
+      *Shipped as `odesolve` (Dormand–Prince 5(4)) and `rkfixed` (RK4); they return a table of t and y.*
 
 Units
-- [ ] **User-defined units** (H, M): e.g. `tonf := 9.80665 kN` usable as a unit, saved with the worksheet.
-- [ ] **Default unit system per worksheet** (M, M): show results without a typed unit in SI, kN-m,
+- [x] **User-defined units** (H, M): e.g. `tonf := 9.80665 kN` usable as a unit, saved with the worksheet.
+      *Shipped with the keyword: `unit tonf := 9.80665 kN` (before 0.3 that line was a syntax error, so
+      no older worksheet changes meaning).*
+- [x] **Default unit system per worksheet** (M, M): show results without a typed unit in SI, kN-m,
       or US (kip-ft) instead of base SI.
+      *Shipped with N-mm and kip-in too; stored as `format.units`, so `file_version` stays 1 (older
+      versions ignore it and show SI).*
 
 Data
-- [ ] **Read CSV into a matrix** (M, M): `READCSV("file.csv")`, path relative to the worksheet,
+- [x] **Read CSV into a matrix** (M, M): `READCSV("file.csv")`, path relative to the worksheet,
       re-read on recalculation.
+      *Adds text literals (`"…"`) to the language, used only for file names.*
+
+### Left for 0.3.x
+
+- [ ] **`given … find` solve block** spanning several regions (the function form `find` covers the maths).
+- [ ] **File names with spaces typed in the app**: a space inside `"…"` is kept, but check typing,
+      selection and copy with such names.
 
 ## v0.4.0: reports
 
