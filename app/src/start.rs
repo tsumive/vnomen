@@ -28,6 +28,7 @@ impl VnomenApp {
     pub(crate) fn start_ui(&mut self, ui: &mut Ui) -> Option<Action> {
         let mut action = None;
         egui::CentralPanel::default().show(ui, |ui| {
+            backdrop(ui, ui.max_rect());
             // side by side when there is room: the trivia on the right
             let wide = ui.available_width() >= 980.0;
             let left = 520.0f32.min(ui.available_width() - 32.0);
@@ -40,7 +41,8 @@ impl VnomenApp {
                         let top = ((ui.available_height() - tall) * 0.35).max(16.0);
                         ui.add_space(top);
                         egui::Frame::group(ui.style())
-                            .fill(ui.visuals().window_fill)
+                            // a little of the backdrop shows through
+                            .fill(ui.visuals().window_fill.gamma_multiply(0.9))
                             .corner_radius(10)
                             .inner_margin(28)
                             .shadow(ui.visuals().window_shadow)
@@ -160,8 +162,8 @@ fn big_button(
     } else {
         v.strong_text_color()
     };
-    // as in the ribbon: some icons (Open) are drawn as a coloured layer on top
-    icons::paint(ui, icon, icon_rect, tint, true);
+    // one colour: the coloured layer of an icon (Open's folder) in the same tint
+    icons::paint(ui, icon, icon_rect, tint, false);
     let p = ui.painter();
     p.text(
         rect.center_top() + vec2(0.0, 88.0),
@@ -323,4 +325,94 @@ pub(crate) fn trivia(ui: &mut Ui, width: f32) {
         plain,
     );
     ui.label(job);
+}
+
+/// Seconds between frames of the moving backdrop (about 30 frames a second).
+const BACKDROP_FRAME: f32 = 1.0 / 30.0;
+
+/// The moving backdrop: a few soft colour blobs that circle slowly near the
+/// bottom of the window. They fade out well below the text, and are faint, so
+/// the page stays easy to read.
+fn backdrop(ui: &Ui, rect: Rect) {
+    use crate::palette::{Hue, tone};
+    use std::f32::consts::TAU;
+    let t = ui.input(|i| i.time) as f32;
+    let dark = crate::palette::dark();
+    // the strongest a blob gets, at the very bottom
+    let strength = if dark { 0.26 } else { 0.20 };
+    let h = rect.height();
+    // transparent above 45 % of the height, full strength at the bottom
+    let fade_from = rect.top() + 0.45 * h;
+    let fade_to = rect.bottom();
+    let mask = |y: f32| {
+        let x = ((y - fade_from) / (fade_to - fade_from)).clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
+    let scale = (rect.width().min(1600.0) / 780.0).max(0.6);
+    // the whole group sways a little up and down
+    let anchor = egui::pos2(
+        rect.center().x,
+        rect.top() + 0.82 * h + 0.03 * h * (t * TAU / 10.0).sin(),
+    );
+    // (colour, orbit radius, seconds per turn, direction, phase)
+    let blobs = [
+        (tone(Hue::Azure, 400, 600), 230.0, 32.0, 1.0, 0.0),
+        (tone(Hue::Turquoise, 400, 600), 170.0, 44.0, -1.0, 2.0),
+        (tone(Hue::Fuchsia, 400, 600), 300.0, 60.0, 1.0, 4.0),
+        (tone(Hue::Azure, 300, 700), 110.0, 24.0, -1.0, 5.0),
+    ];
+    let painter = ui.painter();
+    for (k, (color, orbit, period, dir, phase)) in blobs.into_iter().enumerate() {
+        let angle = phase + dir * t * TAU / period;
+        let center = anchor + vec2(angle.cos(), 0.55 * angle.sin()) * orbit * scale;
+        // each blob breathes, out of step with the others
+        let breathe = 0.9 + 0.2 * (t * TAU / 14.0 + k as f32 * 1.7).sin();
+        let radius = 240.0 * scale * breathe;
+        soft_disc(painter, center, radius, color, strength, &mask);
+    }
+    ui.ctx()
+        .request_repaint_after(std::time::Duration::from_secs_f32(BACKDROP_FRAME));
+}
+
+/// A disc of `color` that fades from `strength` in the middle to nothing at
+/// its edge (a blurred blob), times `mask` of each point's height.
+fn soft_disc(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    radius: f32,
+    color: Color32,
+    strength: f32,
+    mask: &dyn Fn(f32) -> f32,
+) {
+    const RINGS: u32 = 10;
+    const SEGMENTS: u32 = 64;
+    let shade = |p: egui::Pos2, falloff: f32| {
+        let a = (255.0 * strength * falloff * mask(p.y)).round() as u8;
+        Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), a)
+    };
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(center, shade(center, 1.0));
+    for ring in 1..=RINGS {
+        let f = ring as f32 / RINGS as f32;
+        // a soft bell: flat in the middle, no edge at the rim
+        let falloff = (1.0 - f * f).powi(2);
+        for s in 0..SEGMENTS {
+            let a = s as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
+            let p = center + vec2(a.cos(), a.sin()) * radius * f;
+            mesh.colored_vertex(p, shade(p, falloff));
+        }
+    }
+    let at = |ring: u32, s: u32| 1 + (ring - 1) * SEGMENTS + s % SEGMENTS;
+    for s in 0..SEGMENTS {
+        mesh.add_triangle(0, at(1, s), at(1, s + 1));
+    }
+    for ring in 1..RINGS {
+        for s in 0..SEGMENTS {
+            let (a, b) = (at(ring, s), at(ring, s + 1));
+            let (c, d) = (at(ring + 1, s), at(ring + 1, s + 1));
+            mesh.add_triangle(a, c, d);
+            mesh.add_triangle(a, d, b);
+        }
+    }
+    painter.add(mesh);
 }
