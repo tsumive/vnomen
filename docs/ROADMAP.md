@@ -58,7 +58,7 @@ Also in 0.2.1 (found while testing):
       ribbon or the status bar.
 - [x] The page scrolls under the empty corner beside the suggestion list.
 
-## v0.3.0: engine power — built on branch `v0.3`, 2026-12-18
+## v0.3.0: engine power — shipped 2026-12-18
 
 Removes the known limitations in SRS 6.2 and adds the functions design calculations reach for most.
 
