@@ -94,6 +94,7 @@ pub enum Action {
     Text(crate::rich_text::TextCommand),
     /// Digits after the decimal point in results.
     Decimals(usize),
+    UnitSystem(engine::units::UnitSystem),
     Undo,
     Redo,
     Delete,

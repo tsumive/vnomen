@@ -821,7 +821,7 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
     match env.exec(&stmt) {
         Ok(Outcome::Defined { name, value }) => {
             r.kind = ResultKind::Define;
-            fill_value(&mut r, &value, 1.0, value.unit_text(), fmt);
+            fill_auto(&mut r, &value, fmt);
             r.text = Some(format!("{name} := {}", value_text(&r)));
             r.name = Some(name);
         }
@@ -840,7 +840,7 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
             r.kind = ResultKind::Eval;
             match unit {
                 Some(u) => fill_value(&mut r, &value, u.factor, Some(u.text), fmt),
-                None => fill_value(&mut r, &value, 1.0, value.unit_text(), fmt),
+                None => fill_auto(&mut r, &value, fmt),
             }
             let lhs = match &stmt {
                 Stmt::Eval { expr, .. } => expr.to_string(),
@@ -904,6 +904,14 @@ fn value_text(r: &RegionResult) -> String {
         Some(u) if r.imag.is_some() => format!("({num}) {u}"),
         Some(u) => format!("{num} {u}"),
         None => num,
+    }
+}
+
+/// Fill the value fields of `r` in the worksheet's unit system (SI by default).
+fn fill_auto(r: &mut RegionResult, value: &Value, fmt: &FormatOptions) {
+    match value.dim().and_then(|d| fmt.units.display(&d)) {
+        Some((text, factor)) => fill_value(r, value, factor, Some(text), fmt),
+        None => fill_value(r, value, 1.0, value.unit_text(), fmt),
     }
 }
 
@@ -983,6 +991,41 @@ celsius(212) =",
         assert_eq!(r[3].display.as_deref(), Some("21.890854"));
         assert_eq!(r[4].display.as_deref(), Some("68"));
         assert_eq!(r[5].display.as_deref(), Some("100"));
+    }
+
+    #[test]
+    fn unit_system_of_the_worksheet() {
+        let mut ws = Worksheet::from_script(
+            "F := 12 kN\nM := F*5 m/4\nM =\nM = N*m\nm := 3 kg\nσ := F/(100 mm)^2 =",
+        );
+        ws.format.units = crate::units::UnitSystem::KnM;
+        let r = ws.recalculate();
+        let shown = |i: usize| {
+            format!(
+                "{} {}",
+                r[i].display.clone().unwrap(),
+                r[i].unit.clone().unwrap_or_default()
+            )
+        };
+        assert_eq!(shown(0), "12 kN");
+        assert_eq!(shown(2), "15 kN*m");
+        assert_eq!(shown(3), "15000 N*m", "a typed unit wins");
+        assert_eq!(shown(4), "3 kg", "mass stays SI");
+        assert_eq!(shown(5), "1200 kPa");
+        ws.format.units = crate::units::UnitSystem::NMm;
+        let r = ws.recalculate();
+        assert_eq!(r[5].display.as_deref(), Some("1.2"));
+        assert_eq!(r[5].unit.as_deref(), Some("MPa"));
+        // saved with the worksheet, and absent when SI
+        let json = serde_json::to_string(&ws).unwrap();
+        assert!(json.contains("\"units\":\"n_mm\""), "{json}");
+        let back: Worksheet = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.format.units, crate::units::UnitSystem::NMm);
+        assert!(
+            !serde_json::to_string(&Worksheet::new())
+                .unwrap()
+                .contains("units")
+        );
     }
 
     #[test]

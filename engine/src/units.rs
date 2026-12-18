@@ -306,6 +306,116 @@ pub fn dim_pow(a: Dim, p: f64) -> Option<Dim> {
     Some(out)
 }
 
+/// The units results are shown in when no unit is typed after `=`. Saved
+/// with the worksheet (in its number format); only the display changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnitSystem {
+    /// Base SI units: N, Pa, N*m, m.
+    #[default]
+    Si,
+    /// kN, m: kN*m, kN/m, kPa.
+    KnM,
+    /// N, mm: N*mm, N/mm, MPa.
+    NMm,
+    /// kip, ft: kip*ft, klf, ksf.
+    KipFt,
+    /// kip, in: kip*in, kip/in, ksi.
+    KipIn,
+}
+
+impl UnitSystem {
+    pub const ALL: [UnitSystem; 5] = [
+        UnitSystem::Si,
+        UnitSystem::KnM,
+        UnitSystem::NMm,
+        UnitSystem::KipFt,
+        UnitSystem::KipIn,
+    ];
+
+    pub fn is_si(&self) -> bool {
+        *self == UnitSystem::Si
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            UnitSystem::Si => "SI (N, m, Pa)",
+            UnitSystem::KnM => "kN, m (kN*m, kPa)",
+            UnitSystem::NMm => "N, mm (N*mm, MPa)",
+            UnitSystem::KipFt => "kip, ft (kip*ft, ksf)",
+            UnitSystem::KipIn => "kip, in (kip*in, ksi)",
+        }
+    }
+
+    /// Force and length units: (name, size in SI).
+    fn base(self) -> Option<((&'static str, f64), (&'static str, f64))> {
+        let kip = 4_448.221_615_260_5;
+        Some(match self {
+            UnitSystem::Si => return None,
+            UnitSystem::KnM => (("kN", 1e3), ("m", 1.0)),
+            UnitSystem::NMm => (("N", 1.0), ("mm", 1e-3)),
+            UnitSystem::KipFt => (("kip", kip), ("ft", 0.3048)),
+            UnitSystem::KipIn => (("kip", kip), ("in", 0.0254)),
+        })
+    }
+
+    /// The display unit for results of dimension `d`: (unit text, size in SI).
+    /// `None` keeps SI: plain numbers, and quantities that are not built from
+    /// force and length (mass, time, velocity, current, …).
+    pub fn display(self, d: &Dim) -> Option<(String, f64)> {
+        let ((fu, fs), (lu, ls)) = self.base()?;
+        if d[3..].iter().any(|e| *e != 0) {
+            return None;
+        }
+        // force^a · length^b has mass a, time −2a and length a + b
+        let a = d[1];
+        if d[2] != -2 * a {
+            return None;
+        }
+        let b = d[0] - a;
+        if a == 0 && b == 0 {
+            return None;
+        }
+        let size = fs.powi(a as i32) * ls.powi(b as i32);
+        let named = match (self, a, b) {
+            (UnitSystem::KnM, 1, -2) => Some("kPa"),
+            (UnitSystem::NMm, 1, -2) => Some("MPa"),
+            (UnitSystem::KipFt, 1, -2) => Some("ksf"),
+            (UnitSystem::KipFt, 1, -1) => Some("klf"),
+            (UnitSystem::KipFt, 1, -3) => Some("kcf"),
+            (UnitSystem::KipIn, 1, -2) => Some("ksi"),
+            _ => None,
+        };
+        if let Some(n) = named {
+            return Some((n.to_string(), size));
+        }
+        let part = |u: &str, e: i8| match e.abs() {
+            1 => u.to_string(),
+            k => format!("{u}^{k}"),
+        };
+        let mut num = Vec::new();
+        let mut den = Vec::new();
+        for (u, e) in [(fu, a), (lu, b)] {
+            match e.cmp(&0) {
+                std::cmp::Ordering::Greater => num.push(part(u, e)),
+                std::cmp::Ordering::Less => den.push(part(u, e)),
+                std::cmp::Ordering::Equal => {}
+            }
+        }
+        let num = if num.is_empty() {
+            "1".to_string()
+        } else {
+            num.join("*")
+        };
+        let text = match den.len() {
+            0 => num,
+            1 => format!("{num}/{}", den[0]),
+            _ => format!("{num}/({})", den.join("*")),
+        };
+        Some((text, size))
+    }
+}
+
 /// Named units used for automatic result display, most preferred first.
 const DISPLAY_UNITS: &[(&str, Dim)] = &[
     ("N", FORCE),
@@ -365,6 +475,62 @@ pub fn dim_text(d: &Dim) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unit_systems() {
+        let force = dim(1, 1, -2, 0, 0, 0, 0);
+        let moment = dim(2, 1, -2, 0, 0, 0, 0);
+        let show = |s: UnitSystem, d: Dim| s.display(&d).map(|(t, f)| (t, (f * 1e6).round() / 1e6));
+        assert_eq!(show(UnitSystem::Si, force), None);
+        assert_eq!(show(UnitSystem::KnM, force), Some(("kN".into(), 1000.0)));
+        assert_eq!(show(UnitSystem::KnM, moment), Some(("kN*m".into(), 1000.0)));
+        assert_eq!(
+            show(UnitSystem::KnM, PRESSURE),
+            Some(("kPa".into(), 1000.0))
+        );
+        assert_eq!(show(UnitSystem::NMm, PRESSURE), Some(("MPa".into(), 1e6)));
+        assert_eq!(show(UnitSystem::NMm, moment), Some(("N*mm".into(), 0.001)));
+        assert_eq!(
+            show(UnitSystem::NMm, dim(4, 0, 0, 0, 0, 0, 0)).unwrap().0,
+            "mm^4"
+        );
+        assert_eq!(
+            show(UnitSystem::KipFt, dim(0, 1, -2, 0, 0, 0, 0))
+                .unwrap()
+                .0,
+            "klf"
+        );
+        assert_eq!(show(UnitSystem::KipIn, PRESSURE).unwrap().0, "ksi");
+        assert_eq!(
+            show(UnitSystem::KnM, dim(-2, 1, -2, 0, 0, 0, 0)).unwrap().0,
+            "kN/m^3"
+        );
+        // not force and length: stays SI
+        assert_eq!(show(UnitSystem::KnM, MASS), None);
+        assert_eq!(show(UnitSystem::KnM, dim(1, 0, -1, 0, 0, 0, 0)), None);
+        assert_eq!(show(UnitSystem::KnM, DIMENSIONLESS), None);
+        // every text reads back as the same unit
+        for s in UnitSystem::ALL {
+            for d in [
+                force,
+                moment,
+                PRESSURE,
+                LENGTH,
+                dim(2, 0, 0, 0, 0, 0, 0),
+                dim(-2, 1, -2, 0, 0, 0, 0),
+            ] {
+                if let Some((t, f)) = s.display(&d) {
+                    let e = crate::parser::parse_expression(&format!("1 ({t})"))
+                        .or_else(|_| crate::parser::parse_expression(&format!("1 {t}")))
+                        .unwrap();
+                    let v = crate::eval::Env::new().eval(&e).unwrap();
+                    let q = v.quantity().unwrap();
+                    assert_eq!(q.dim, d, "{t}");
+                    assert!((q.value - f).abs() <= 1e-9 * f, "{t}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn lookup_with_prefixes() {

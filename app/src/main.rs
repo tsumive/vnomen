@@ -713,6 +713,12 @@ impl VnomenApp {
                 self.prefs.save();
                 self.dirty = true;
             }
+            Action::UnitSystem(u) => {
+                self.ws.format.units = u;
+                self.prefs.format.units = u;
+                self.prefs.save();
+                self.dirty = true;
+            }
             Action::Undo => {
                 self.stop_editing();
                 self.undo();

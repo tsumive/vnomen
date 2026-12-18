@@ -183,6 +183,24 @@ impl VnomenApp {
                     }
                 },
             );
+            setting(
+                ui,
+                "Units of results",
+                "For results shown without a unit after '='. Saved with the worksheet, and used for new ones. Quantities that are not built from force and length (mass, time, speed…) stay in SI.",
+                |ui| {
+                    let mut units = self.ws.format.units;
+                    egui::ComboBox::from_id_salt("unit-system")
+                        .selected_text(units.label())
+                        .show_ui(ui, |ui| {
+                            for s in engine::units::UnitSystem::ALL {
+                                ui.selectable_value(&mut units, s, s.label());
+                            }
+                        });
+                    if units != self.ws.format.units {
+                        action = Some(Action::UnitSystem(units));
+                    }
+                },
+            );
         });
 
         card(ui, "Copying", |ui| {

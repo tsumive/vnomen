@@ -11,6 +11,9 @@ pub struct FormatOptions {
     pub sci_above: f64,
     /// Use scientific notation below this magnitude (except zero).
     pub sci_below: f64,
+    /// Units for results shown without a typed unit (SI by default).
+    #[serde(skip_serializing_if = "crate::units::UnitSystem::is_si")]
+    pub units: crate::units::UnitSystem,
 }
 
 impl Default for FormatOptions {
@@ -19,6 +22,7 @@ impl Default for FormatOptions {
             decimals: 6,
             sci_above: 1e12,
             sci_below: 1e-4,
+            units: crate::units::UnitSystem::Si,
         }
     }
 }
