@@ -82,7 +82,18 @@ pub fn parse(text: &str) -> Result<Worksheet, String> {
 pub fn load(path: &Path) -> Result<Worksheet, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-    parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+    let mut ws = parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    ws.base_dir = Some(folder_of(path));
+    Ok(ws)
+}
+
+/// The folder a worksheet file is in (`.` for a bare file name): where
+/// `READCSV` looks for its files.
+pub fn folder_of(path: &Path) -> std::path::PathBuf {
+    match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+        _ => std::path::PathBuf::from("."),
+    }
 }
 
 /// Write `content` to `path` through a temporary file, so a failed write never

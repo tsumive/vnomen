@@ -180,6 +180,7 @@ impl Parser {
         match t.tok {
             Tok::Num(v) => self.with_unit(Expr::new(ExprKind::Num(v), t.span)),
             Tok::Imag(v) => Ok(Expr::new(ExprKind::Imag(v), t.span)),
+            Tok::Str(text) => Ok(Expr::new(ExprKind::Text(text), t.span)),
             Tok::LBracket => {
                 let m = self.parse_matrix(t.span)?;
                 self.with_unit(m)

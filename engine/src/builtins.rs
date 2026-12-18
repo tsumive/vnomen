@@ -262,6 +262,11 @@ pub const BUILTINS: &[BuiltinInfo] = &[
     },
     // matrices
     BuiltinInfo {
+        name: "READCSV",
+        signature: "READCSV(\"file.csv\")",
+        description: "a matrix from a CSV file (next to the worksheet); header rows are skipped",
+    },
+    BuiltinInfo {
         name: "range",
         signature: "range(a, b) / range(a, b, step)",
         description: "column vector a, a+step, …, b (also a..b)",
@@ -742,7 +747,16 @@ fn call_value_inner(name: &str, args: &[Value]) -> Result<Value, String> {
     }
     if matches!(
         name,
-        "line" | "for" | "while" | "solve" | "find" | "integral" | "diff" | "odesolve" | "rkfixed"
+        "line"
+            | "for"
+            | "while"
+            | "solve"
+            | "find"
+            | "integral"
+            | "diff"
+            | "odesolve"
+            | "rkfixed"
+            | "READCSV"
     ) {
         return Err(usage());
     }

@@ -65,6 +65,8 @@ pub enum ExprKind {
     /// `4i`
     Imag(f64),
     Var(String),
+    /// `"data.csv"`: text (a file name for `READCSV`)
+    Text(String),
     /// `[1, 2; 3, 4]`, row-major
     Matrix {
         rows: usize,
@@ -110,7 +112,7 @@ impl Expr {
     /// True if any variable/unit name occurs in the expression.
     pub fn has_names(&self) -> bool {
         match &self.kind {
-            ExprKind::Num(_) | ExprKind::Imag(_) => false,
+            ExprKind::Num(_) | ExprKind::Imag(_) | ExprKind::Text(_) => false,
             ExprKind::Var(_) => true,
             ExprKind::Matrix { items, .. } => items.iter().any(Expr::has_names),
             ExprKind::Index { .. } | ExprKind::Assign { .. } => true,
@@ -124,6 +126,7 @@ impl Expr {
         match &self.kind {
             ExprKind::Num(_)
             | ExprKind::Imag(_)
+            | ExprKind::Text(_)
             | ExprKind::Var(_)
             | ExprKind::Call { .. }
             | ExprKind::Matrix { .. }
@@ -186,6 +189,7 @@ impl fmt::Display for Expr {
         match &self.kind {
             ExprKind::Num(v) => write!(f, "{v}"),
             ExprKind::Imag(v) => write!(f, "{v}i"),
+            ExprKind::Text(t) => write!(f, "\"{t}\""),
             ExprKind::Matrix { rows, cols, items } => {
                 write!(f, "[")?;
                 for r in 0..*rows {

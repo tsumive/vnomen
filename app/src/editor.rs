@@ -616,9 +616,10 @@ impl Editor {
             ',' if self.in_matrix_cell() => self.matrix_next(false),
             ';' if self.in_matrix_cell() => self.matrix_next(true),
             // `unit tonf := 9.80665 kN`: the one place a region keeps a space
-            ' ' if self.cursor.path.is_empty()
+            ' ' if (self.cursor.path.is_empty()
                 && self.cursor.idx == 4
-                && self.word_before_cursor() == "unit" =>
+                && self.word_before_cursor() == "unit")
+                || self.inside_text() =>
             {
                 self.insert_char(' ')
             }
@@ -970,6 +971,17 @@ impl Editor {
             }
         }
         depth > 0
+    }
+
+    /// True inside `"…"` (a file name), where a space is kept.
+    fn inside_text(&self) -> bool {
+        let row = self.current();
+        row[..self.cursor.idx]
+            .iter()
+            .filter(|n| matches!(n, Node::Char('"')))
+            .count()
+            % 2
+            == 1
     }
 
     fn word_before_cursor(&self) -> String {
@@ -1333,6 +1345,7 @@ fn push_str(row: &mut Row, s: &str) {
 fn prec(e: &Expr) -> u8 {
     match &e.kind {
         ExprKind::Num(_)
+        | ExprKind::Text(_)
         | ExprKind::Imag(_)
         | ExprKind::Var(_)
         | ExprKind::Call { .. }
@@ -1373,6 +1386,7 @@ fn push_expr(row: &mut Row, e: &Expr) {
     match &e.kind {
         ExprKind::Num(v) => push_str(row, &format!("{v}")),
         ExprKind::Imag(v) => push_str(row, &format!("{v}i")),
+        ExprKind::Text(t) => push_str(row, &format!("\"{t}\"")),
         ExprKind::Var(name) => push_str(row, name),
         ExprKind::Matrix { rows, cols, items } => {
             row.push(Node::Matrix {

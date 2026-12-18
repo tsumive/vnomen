@@ -272,6 +272,7 @@ fn prec(e: &Expr) -> u8 {
     match &e.kind {
         ExprKind::Num(_)
         | ExprKind::Imag(_)
+        | ExprKind::Text(_)
         | ExprKind::Var(_)
         | ExprKind::Call { .. }
         | ExprKind::Matrix { .. }
@@ -519,6 +520,7 @@ impl<'a> MathLayout<'a> {
         match &e.kind {
             ExprKind::Num(v) => self.text(&format!("{v}"), size, false),
             ExprKind::Imag(v) => self.text(&format!("{v}i"), size, false),
+            ExprKind::Text(t) => self.text(&format!("“{t}”"), size, false),
             ExprKind::Var(name) => self.name(name, size),
             ExprKind::Matrix { rows, cols, items } => {
                 let cells = items.iter().map(|it| self.expr(it, size)).collect();

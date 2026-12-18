@@ -9,6 +9,8 @@ pub enum Tok {
     /// `4i`: imaginary number literal
     Imag(f64),
     Ident(String),
+    /// `"data.csv"`: text, only for file names
+    Str(String),
     Plus,
     Minus,
     Star,
@@ -48,6 +50,7 @@ impl Tok {
             Tok::Num(v) => format!("number {v}"),
             Tok::Imag(v) => format!("number {v}i"),
             Tok::Ident(s) => format!("name '{s}'"),
+            Tok::Str(s) => format!("text \"{s}\""),
             Tok::Eof => "end of input".to_string(),
             other => format!("'{}'", other.symbol()),
         }
@@ -78,7 +81,7 @@ impl Tok {
             Tok::Ge => ">=",
             Tok::Question => "?",
             Tok::Arrow => "→",
-            Tok::Num(_) | Tok::Imag(_) | Tok::Ident(_) | Tok::Eof => "",
+            Tok::Num(_) | Tok::Imag(_) | Tok::Ident(_) | Tok::Str(_) | Tok::Eof => "",
         }
     }
 }
@@ -168,6 +171,27 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>> {
             let name: String = chars[start..i].iter().collect();
             out.push(Token {
                 tok: Tok::Ident(name),
+                span: Span::new(start, i),
+            });
+            continue;
+        }
+
+        // Text: "data.csv" (a file name for READCSV)
+        if c == '"' || c == '“' || c == '”' {
+            i += 1;
+            while i < n && !matches!(chars[i], '"' | '“' | '”') {
+                i += 1;
+            }
+            if i == n {
+                return Err(MathError::new(
+                    "the text has no closing \"",
+                    Span::new(start, n),
+                ));
+            }
+            let text: String = chars[start + 1..i].iter().collect();
+            i += 1;
+            out.push(Token {
+                tok: Tok::Str(text),
                 span: Span::new(start, i),
             });
             continue;

@@ -417,6 +417,7 @@ pub fn expr(e: &Expr) -> M {
     match &e.kind {
         ExprKind::Num(v) => plain_number(&format!("{v}")),
         ExprKind::Imag(v) => M::Seq(vec![M::Num(format!("{v}")), M::Upright("i".into())]),
+        ExprKind::Text(t) => M::Text(format!("“{t}”")),
         ExprKind::Var(n) if n == "pi" => M::Ident("π".into()),
         ExprKind::Var(n) => name_m(n),
         ExprKind::Matrix { rows, cols, items } => {

@@ -264,6 +264,7 @@ impl VnomenApp {
         self.stop_editing();
         self.saved = Saved::of(&ws);
         self.ws = ws;
+        self.ws.base_dir = file.as_deref().map(engine::document::folder_of);
         self.last_error_at = None;
         self.enter_ready = None;
         self.file = file;
@@ -338,6 +339,8 @@ impl VnomenApp {
                 self.status = format!("Saved {}", display_name(Some(&path)));
                 self.prefs.add_recent(&path);
                 self.prefs.save();
+                self.ws.base_dir = Some(engine::document::folder_of(&path));
+                self.dirty = true; // READCSV paths now resolve from the new folder
                 self.file = Some(path);
                 true
             }

@@ -188,6 +188,9 @@ pub struct Worksheet {
     /// Strict naming (a program setting, not saved): redefining a name is an error.
     #[serde(skip)]
     pub strict_names: bool,
+    /// Folder of the worksheet file (not saved): `READCSV` reads relative to it.
+    #[serde(skip)]
+    pub base_dir: Option<std::path::PathBuf>,
 }
 
 /// Vertical spacing used when building a worksheet from plain text lines.
@@ -409,6 +412,7 @@ impl Worksheet {
     pub fn env_before(&self, id: u64) -> Env {
         let mut env = Env::new();
         env.strict_names = self.strict_names;
+        env.base_dir = self.base_dir.clone();
         for rid in self.evaluation_order() {
             if rid == id {
                 break;
@@ -432,6 +436,7 @@ impl Worksheet {
     pub fn names_before(&self, id: u64) -> Env {
         let mut env = Env::new();
         env.strict_names = self.strict_names;
+        env.base_dir = self.base_dir.clone();
         for rid in self.evaluation_order() {
             if rid == id {
                 break;
@@ -463,6 +468,7 @@ impl Worksheet {
     pub fn run(&self) -> (Vec<RegionResult>, Env) {
         let mut env = Env::new();
         env.strict_names = self.strict_names;
+        env.base_dir = self.base_dir.clone();
         let mut out = Vec::new();
         // each variable's value as it is written for substitution (FSA regions)
         let mut shown: HashMap<String, String> = HashMap::new();
@@ -602,9 +608,10 @@ pub fn substitute(source: &str, shown: &HashMap<String, String>) -> Option<Strin
                 None => e.kind.clone(),
             },
             ExprKind::Assign { .. } => return None,
-            ExprKind::Num(_) | ExprKind::Imag(_) | ExprKind::Unary { op: UnOp::Unit, .. } => {
-                e.kind.clone()
-            }
+            ExprKind::Num(_)
+            | ExprKind::Imag(_)
+            | ExprKind::Text(_)
+            | ExprKind::Unary { op: UnOp::Unit, .. } => e.kind.clone(),
             ExprKind::Call { name, .. } if BINDERS.contains(&name.as_str()) => e.kind.clone(),
             ExprKind::Call { name, args } => ExprKind::Call {
                 name: name.clone(),
@@ -670,7 +677,10 @@ fn remember_value(shown: &mut HashMap<String, String>, source: &str, r: &RegionR
 fn has_variables(e: &Expr) -> bool {
     match &e.kind {
         ExprKind::Var(_) | ExprKind::Index { .. } | ExprKind::Assign { .. } => true,
-        ExprKind::Num(_) | ExprKind::Imag(_) | ExprKind::Unary { op: UnOp::Unit, .. } => false,
+        ExprKind::Num(_)
+        | ExprKind::Imag(_)
+        | ExprKind::Text(_)
+        | ExprKind::Unary { op: UnOp::Unit, .. } => false,
         ExprKind::Unary { expr, .. } => has_variables(expr),
         ExprKind::Binary { lhs, rhs, .. } => has_variables(lhs) || has_variables(rhs),
         ExprKind::Matrix { items, .. } => items.iter().any(has_variables),

@@ -503,6 +503,12 @@ impl Env {
             ExprKind::Num(v) => Value::number(*v),
             ExprKind::Imag(v) => Value::Scalar(Scalar::complex(0.0, *v)),
             ExprKind::Var(name) => self.lookup(name, frame, units_first, e.span)?,
+            ExprKind::Text(_) => {
+                return Err(err(
+                    "text is only used for a file name, as in READCSV(\"data.csv\")",
+                    e.span,
+                ));
+            }
             ExprKind::Matrix { rows, cols, items } => {
                 let mut data = Vec::with_capacity(items.len());
                 for it in items {
@@ -808,6 +814,18 @@ impl Env {
             }
             ("solve", _) => return Err(usage("solve(f, x) or solve(f, x, a, b)")),
             ("find", [eqs, xs]) => return self.find(eqs, xs, span, frame, depth),
+            ("READCSV", [file]) => {
+                let ExprKind::Text(path) = &file.kind else {
+                    return Err(err(
+                        "READCSV needs the file name in quotes: READCSV(\"data.csv\")",
+                        file.span,
+                    ));
+                };
+                return crate::csv::read(path, self.base_dir.as_deref())
+                    .map(Value::Matrix)
+                    .map_err(|m| err(m, file.span));
+            }
+            ("READCSV", _) => return Err(usage("READCSV(\"file.csv\")")),
             ("find", _) => return Err(usage("find([eq1; eq2], [x; y])")),
             ("integral", [f, x, a, b]) => {
                 let var = var_name(x, "the integration variable")?;

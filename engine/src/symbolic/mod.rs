@@ -107,6 +107,9 @@ impl Converter<'_> {
             ExprKind::Num(v) => Sym::Num(Number::from_f64(*v)),
             ExprKind::Imag(v) => mul(vec![Sym::Num(Number::from_f64(*v)), Sym::var("i")]),
             ExprKind::Var(name) => self.name(name, locals, e.span)?,
+            ExprKind::Text(_) => {
+                return Err(err("text has no value to simplify", e.span));
+            }
             ExprKind::Unary {
                 op: UnOp::Neg,
                 expr,

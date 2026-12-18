@@ -54,7 +54,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "export",
         "path — write an .html page (2-D math and plots), a .docx Word document (equations) or an .vnomen file",
     ),
-    ("set_format", "decimals?, sci_above?, sci_below?"),
+    ("set_format", "decimals?, sci_above?, sci_below?, units?"),
     ("reset", "(none) — start an empty worksheet"),
     ("commands", "(none) — this list"),
     ("quit", "(none) — end the session"),
@@ -409,6 +409,11 @@ impl Session {
                 }
                 if let Some(v) = req.get("sci_below").and_then(Json::as_f64) {
                     f.sci_below = v;
+                }
+                if let Some(u) = req.get("units") {
+                    f.units = serde_json::from_value(u.clone()).map_err(|_| {
+                        "units must be si, kn_m, n_mm, kip_ft or kip_in".to_string()
+                    })?;
                 }
                 Ok(obj(
                     json!({ "format": self.ws.format, "results": self.results() }),

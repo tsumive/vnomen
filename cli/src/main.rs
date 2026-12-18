@@ -14,7 +14,7 @@ const HELP: &str = "\
 vnomen-cli — vNomen calculator CLI
 
 USAGE:
-    vnomen-cli eval <STATEMENTS> [--json] [--all] [--decimals N]
+    vnomen-cli eval <STATEMENTS> [--json] [--all] [--decimals N] [--units SYSTEM]
     vnomen-cli eval -            read statements from stdin
     vnomen-cli run <FILE>        evaluate a worksheet: a .vnomen file or a text script
                             (one statement per line)
@@ -48,6 +48,9 @@ OUTPUT:
     text (default): one line per evaluated expression, e.g. 'f(x) = 26'
     --all:  also print definitions
     --json: JSON array of results: {id, input, kind, name?, value?, display?, error?}
+    --units SYSTEM: results without a typed unit in si, kn_m (kN, m, kPa),
+            n_mm (N, mm, MPa), kip_ft (kip, ft, ksf) or kip_in (kip, in, ksi);
+            default: the worksheet's own setting
             kind is one of define | function | eval | symbolic | plot | empty | error
 EXIT CODE: 0 = all ok, 1 = some statement had an error, 2 = usage error
 ";
@@ -56,6 +59,8 @@ struct Opts {
     json: bool,
     all: bool,
     format: FormatOptions,
+    /// `--units`: results in this unit system instead of the worksheet's.
+    units: Option<engine::units::UnitSystem>,
 }
 
 fn main() -> ExitCode {
@@ -85,6 +90,7 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
         json: false,
         all: false,
         format: FormatOptions::default(),
+        units: None,
     };
     let mut positional = Vec::new();
     let mut it = args.into_iter();
@@ -97,6 +103,17 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                 opts.format.decimals = n
                     .parse()
                     .map_err(|_| format!("bad --decimals value '{n}'"))?;
+            }
+            "--units" => {
+                let u = it
+                    .next()
+                    .ok_or("--units needs si, kn_m, n_mm, kip_ft or kip_in")?;
+                let sys =
+                    serde_json::from_value(serde_json::Value::String(u.clone())).map_err(|_| {
+                        format!("bad --units value '{u}' (si, kn_m, n_mm, kip_ft or kip_in)")
+                    })?;
+                opts.units = Some(sys);
+                opts.format.units = sys;
             }
             "-h" | "--help" => positional.insert(0, "help".to_string()),
             _ => positional.push(a),
@@ -155,7 +172,9 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                 Some("-") => read_stdin()?,
                 Some(_) => positional[1..].join(" "),
             };
-            Ok(report(&Worksheet::from_script(&src), &opts))
+            let mut ws = Worksheet::from_script(&src);
+            ws.base_dir = std::env::current_dir().ok();
+            Ok(report(&ws, &opts))
         }
         "run" => {
             let path = positional.get(1).ok_or("run needs a file path")?;
@@ -171,7 +190,12 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
             } else {
                 load(input)?
             };
+            let units = opts.units.unwrap_or(ws.format.units);
             ws.format = opts.format;
+            ws.format.units = units;
+            if input == "-" {
+                ws.base_dir = std::env::current_dir().ok();
+            }
             export(&ws, input, output)
         }
         "plot" => plot_command(&positional[1..], &opts),
@@ -360,7 +384,9 @@ fn read_stdin() -> Result<String, String> {
 
 fn report(ws: &Worksheet, opts: &Opts) -> ExitCode {
     let mut ws = ws.clone();
+    let units = opts.units.unwrap_or(ws.format.units);
     ws.format = opts.format;
+    ws.format.units = units;
     let results = ws.recalculate();
     // a plot with a failing trace counts as an error too
     let failed = results

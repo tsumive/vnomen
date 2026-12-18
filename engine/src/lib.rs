@@ -9,6 +9,7 @@
 pub mod ast;
 pub mod base64;
 pub mod builtins;
+pub mod csv;
 pub mod document;
 pub mod docx;
 pub mod error;
