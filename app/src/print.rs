@@ -1430,7 +1430,9 @@ fn settings_ui(
                     ui.checkbox(&mut s.label_name, "File name");
                     ui.checkbox(&mut s.label_date, "Date");
                 });
-                ui.weak("For a header and footer on the pages themselves, use Page setup.");
+                ui.weak(
+                    "For a header and footer on the pages themselves, use the Header & Footer tab.",
+                );
                 ui.weak("Pages are sized as on the Size tab.");
             }
         }

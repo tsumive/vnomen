@@ -72,6 +72,7 @@ impl ShotRequest {
                 "matrix" => Some(Tab::Matrix),
                 "solve" => Some(Tab::Solve),
                 "plot" => Some(Tab::Plot),
+                "header" => Some(Tab::Header),
                 "view" => Some(Tab::View),
                 "help" => Some(Tab::Help),
                 _ => None,

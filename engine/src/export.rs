@@ -87,7 +87,11 @@ pub fn to_html(ws: &Worksheet, results: &[RegionResult], title: &str) -> String 
     let height = (bottom + 2.0 * MARGIN).max(400.0);
     // a web page is one long page: header at the top, footer at the end, and
     // the places that hold a page number left out
-    for (class, line) in [("top", &ws.report.header), ("end", &ws.report.footer)] {
+    for (class, line) in [
+        ("top", ws.report.shown_header()),
+        ("end", ws.report.shown_footer()),
+    ] {
+        let Some(line) = line else { continue };
         let parts: Vec<String> = line
             .iter()
             .map(|t| {

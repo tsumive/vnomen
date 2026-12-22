@@ -6,6 +6,8 @@ use eframe::egui::{self, Color32, ImageSource, include_image};
 
 pub const CLI: ImageSource<'static> = include_image!("../assets/icons/cli.svg");
 pub const TABLE: ImageSource<'static> = include_image!("../assets/icons/table.svg");
+pub const HEADER: ImageSource<'static> = include_image!("../assets/icons/header.svg");
+pub const FOOTER: ImageSource<'static> = include_image!("../assets/icons/footer.svg");
 pub const COPY: ImageSource<'static> = include_image!("../assets/icons/copy.svg");
 pub const FIND: ImageSource<'static> = include_image!("../assets/icons/find.svg");
 pub const DELETE: ImageSource<'static> = include_image!("../assets/icons/delete.svg");

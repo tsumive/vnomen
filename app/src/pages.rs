@@ -4,7 +4,7 @@
 //! to the left edge below its row; everything below makes room).
 
 use eframe::egui::{self, Color32, Painter, Pos2, Rect, Stroke, Ui, pos2, vec2};
-use engine::{Margins, PageSetup, Paper, RegionKind, Report, page::PX_PER_MM, report};
+use engine::{Margins, PageSetup, Paper, RegionKind, Report, page::PX_PER_MM};
 
 use crate::VnomenApp;
 use crate::canvas::{CONTENT_WIDTH, PAGE_MARGIN, PAGE_WIDTH};
@@ -216,13 +216,15 @@ impl VnomenApp {
         let width = g.content_w * z;
         let bottom_margin = g.pitch - g.margin_top - g.content_h;
         let lines = [
-            (&r.header, sheet.min.y + g.margin_top * z / 2.0, 1.0),
-            (&r.footer, sheet.max.y - bottom_margin * z / 2.0, -1.0),
+            (r.shown_header(), sheet.min.y + g.margin_top * z / 2.0, 1.0),
+            (
+                r.shown_footer(),
+                sheet.max.y - bottom_margin * z / 2.0,
+                -1.0,
+            ),
         ];
         for (line, y, towards_text) in lines {
-            if line.iter().all(|s| s.trim().is_empty()) {
-                continue;
-            }
+            let Some(line) = line else { continue };
             // three parts share the line; one alone may use all of it
             let parts = line.iter().filter(|s| !s.trim().is_empty()).count();
             let room = if parts == 1 {
@@ -430,7 +432,6 @@ impl VnomenApp {
         let mut open = true;
         let before = self.ws.page;
         let mut setup = self.ws.page;
-        let mut lines = self.ws.report.clone();
         egui::Window::new("Page setup")
             .open(&mut open)
             .default_width(500.0)
@@ -438,13 +439,6 @@ impl VnomenApp {
             .collapsible(false)
             .show(ctx, |ui| {
                 page_setup_ui(ui, &mut setup);
-                ui.add_space(8.0);
-                ui.separator();
-                if report_ui(ui, &mut lines, &mut setup) && !self.prefs.page_view {
-                    // headers show on sheets of paper
-                    self.prefs.page_view = true;
-                    self.prefs.save();
-                }
                 ui.add_space(8.0);
                 ui.separator();
                 ui.horizontal(|ui| {
@@ -457,118 +451,57 @@ impl VnomenApp {
                     }
                 });
             });
-        if setup != before || lines != self.ws.report {
-            let now = ctx.input(|i| i.time);
-            let last = self.page_setup.changed_at.replace(now);
-            if last.is_none_or(|t| now - t > UNDO_PAUSE) {
-                self.push_undo(self.ws.clone());
-            }
-            self.dirty |= setup != before;
+        if setup != before {
+            self.page_undo(ctx);
+            self.dirty = true;
             self.ws.page = setup;
-            self.ws.report = lines;
         }
         self.page_setup.open = open;
         if !open {
             self.page_setup.changed_at = None;
         }
     }
-}
 
-/// Project details, header and footer. True when the standard layout was asked for.
-fn report_ui(ui: &mut Ui, r: &mut Report, setup: &mut PageSetup) -> bool {
-    let mut standard = false;
-    ui.strong("Header and footer");
-    ui.add_space(4.0);
-    let text = |ui: &mut Ui, v: &mut String, w: f32, hint: &str| {
-        ui.add(
-            egui::TextEdit::singleline(v)
-                .desired_width(w)
-                .hint_text(hint),
-        );
-    };
-    egui::Grid::new("vnomen-report")
-        .num_columns(2)
-        .spacing([12.0, 6.0])
-        .show(ui, |ui| {
-            ui.label("Project");
-            text(ui, &mut r.project, 380.0, "");
-            ui.end_row();
-            ui.label("Title");
-            text(ui, &mut r.title, 380.0, "the file name");
-            ui.end_row();
-            ui.label("Author");
-            text(ui, &mut r.author, 380.0, "");
-            ui.end_row();
-            ui.label("Date");
-            ui.horizontal(|ui| {
-                let mut today = r.date.is_none();
-                if ui
-                    .checkbox(&mut today, "Today")
-                    .on_hover_text("The day the page is shown, printed or exported")
-                    .changed()
-                {
-                    r.date = (!today).then(engine::date::today);
-                }
-                match &mut r.date {
-                    Some(d) => text(ui, d, 140.0, ""),
-                    None => {
-                        ui.weak(engine::date::today());
-                    }
-                }
-            });
-            ui.end_row();
-            for (name, line) in [("Header", &mut r.header), ("Footer", &mut r.footer)] {
-                ui.label(name);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    for (part, hint) in line.iter_mut().zip(["left", "centre", "right"]) {
-                        text(ui, part, 122.0, hint);
-                    }
-                });
-                ui.end_row();
-            }
-        });
-    ui.horizontal(|ui| {
-        if ui
-            .button("Standard layout")
-            .on_hover_text("Project, title and date above; author, file and page number below")
-            .clicked()
-        {
-            r.standard_layout();
-            standard = true;
+    /// Before the page or its header changes: an undo step, one for changes in
+    /// quick succession.
+    fn page_undo(&mut self, ctx: &egui::Context) {
+        let now = ctx.input(|i| i.time);
+        let last = self.page_setup.changed_at.replace(now);
+        if last.is_none_or(|t| now - t > UNDO_PAUSE) {
+            self.push_undo(self.ws.clone());
         }
-        if ui
-            .add_enabled(
-                r.has_header() || r.has_footer(),
-                egui::Button::new("No header or footer"),
-            )
-            .clicked()
-        {
-            r.header = Default::default();
-            r.footer = Default::default();
-        }
-        ui.weak("Fields: ?").on_hover_ui(|ui| {
-            for (field, what) in report::FIELDS {
-                ui.label(format!("{field}  {what}"));
-            }
-        });
-    });
-    let m = &mut setup.margins;
-    let tight =
-        (r.has_header() && m.top < ROOM_FOR_LINE) || (r.has_footer() && m.bottom < ROOM_FOR_LINE);
-    if tight {
-        ui.horizontal(|ui| {
-            ui.colored_label(
-                ui.visuals().warn_fg_color,
-                "The margins are tight for a header or footer.",
-            );
-            if ui.button("Use 20 mm").clicked() {
-                m.top = m.top.max(20.0);
-                m.bottom = m.bottom.max(20.0);
-            }
-        });
     }
-    standard
+
+    /// Changes made on the Header & Footer tab.
+    pub(crate) fn set_report(&mut self, ctx: &egui::Context, report: Report) {
+        if report == self.ws.report {
+            return;
+        }
+        self.page_undo(ctx);
+        let had = self.ws.report.has_header() || self.ws.report.has_footer();
+        self.ws.report = report;
+        let has = self.ws.report.has_header() || self.ws.report.has_footer();
+        if has && !had && !self.prefs.page_view {
+            // they show on sheets of paper
+            self.prefs.page_view = true;
+            self.prefs.save();
+        }
+    }
+
+    /// Are the margins too small for the header or footer shown?
+    pub(crate) fn header_is_tight(&self) -> bool {
+        let (r, m) = (&self.ws.report, &self.ws.page.margins);
+        (r.has_header() && m.top < ROOM_FOR_LINE) || (r.has_footer() && m.bottom < ROOM_FOR_LINE)
+    }
+
+    /// Top and bottom margins of at least 20 mm.
+    pub(crate) fn make_room_for_header(&mut self, ctx: &egui::Context) {
+        self.page_undo(ctx);
+        let m = &mut self.ws.page.margins;
+        m.top = m.top.max(20.0);
+        m.bottom = m.bottom.max(20.0);
+        self.dirty = true;
+    }
 }
 
 /// Paper, orientation and margins (also used by the Print dialog).

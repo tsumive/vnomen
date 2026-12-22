@@ -21,12 +21,13 @@ pub enum Tab {
     Matrix,
     Solve,
     Plot,
+    Header,
     View,
     Help,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 9] = [
+    pub const ALL: [Tab; 10] = [
         Tab::Home,
         Tab::Insert,
         Tab::Math,
@@ -34,6 +35,7 @@ impl Tab {
         Tab::Matrix,
         Tab::Solve,
         Tab::Plot,
+        Tab::Header,
         Tab::View,
         Tab::Help,
     ];
@@ -47,6 +49,7 @@ impl Tab {
             Tab::Matrix => "Matrix",
             Tab::Solve => "Solve",
             Tab::Plot => "Plot",
+            Tab::Header => "Header & Footer",
             Tab::View => "View",
             Tab::Help => "Help",
         }
@@ -80,6 +83,10 @@ pub enum Action {
     /// (or for none, when all have it).
     ToggleFsaAll,
     PageSetup,
+    /// Header & Footer: new texts, project details or on/off.
+    SetReport(Box<engine::Report>),
+    /// Larger top and bottom margins, so that the header and footer fit.
+    HeaderMargins,
     /// The Print dialog (saves a PDF).
     Print,
     /// Dot grid on the page on/off.
@@ -187,6 +194,9 @@ pub struct RibbonContext {
     pub grid: bool,
     pub natural: bool,
     pub page_view: bool,
+    pub report: engine::Report,
+    /// The margins are too small for the header or footer shown.
+    pub header_tight: bool,
     pub show_sections: bool,
     /// Calculations shown as Formula – Substitution – Answer, of all calculations.
     pub fsa: (usize, usize),
@@ -281,6 +291,7 @@ impl Ribbon {
                 Tab::Matrix => matrix_tab(ui),
                 Tab::Solve => solve_tab(ui),
                 Tab::Plot => plot_tab(ui, c),
+                Tab::Header => header_tab(ui, c),
                 Tab::View => view_tab(ui, c),
                 Tab::Help => help_tab(ui, c),
             };
@@ -1368,6 +1379,199 @@ fn math_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     a
 }
 
+/// The six texts of the header and footer, the details they show, and on/off.
+fn header_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
+    let mut a = None;
+    let mut r = c.report.clone();
+    let field = |ui: &mut Ui, v: &mut String, id: egui::Id, w: f32, hint: &str| {
+        let edit = egui::TextEdit::singleline(v)
+            .id(id)
+            .desired_width(w)
+            .margin(egui::Margin::symmetric(4, 1))
+            .hint_text(hint);
+        ui.add_sized([w, SMALL_H - 2.0], edit)
+    };
+    let row_label = |ui: &mut Ui, w: f32, text: &str| {
+        let (rect, _) = ui.allocate_exact_size(vec2(w, SMALL_H - 2.0), Sense::hover());
+        ui.painter().text(
+            rect.left_center(),
+            Align2::LEFT_CENTER,
+            text,
+            FontId::proportional(12.5),
+            ui.visuals().text_color(),
+        );
+    };
+    group(ui, "Show", |ui| {
+        let (header, footer) = (r.has_header(), r.has_footer());
+        if toggle_button(
+            ui,
+            icons::HEADER,
+            "Header",
+            header,
+            "Show the header on every page, in page view, PDF, Word and HTML. Switched off, its texts are kept",
+        ) {
+            r.show_header(!header);
+        }
+        if toggle_button(
+            ui,
+            icons::FOOTER,
+            "Footer",
+            footer,
+            "Show the footer on every page. Switched off, its texts are kept",
+        ) {
+            r.show_footer(!footer);
+        }
+    });
+    let texts = |k: usize| egui::Id::unique(("vnomen-header-text", k));
+    let last = egui::Id::unique("vnomen-header-last");
+    group(ui, "Texts", |ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = vec2(4.0, 2.0);
+            ui.horizontal(|ui| {
+                row_label(ui, 44.0, "");
+                for name in ["Left", "Centre", "Right"] {
+                    row_label(ui, 112.0, name);
+                }
+            });
+            let (header, footer) = (r.has_header(), r.has_footer());
+            let lines = [
+                ("Header", &mut r.header, header, 0),
+                ("Footer", &mut r.footer, footer, 3),
+            ];
+            for (name, line, shown, first) in lines {
+                ui.horizontal(|ui| {
+                    row_label(ui, 44.0, name);
+                    // greyed while switched off, but an empty line can be typed in
+                    let blank = line.iter().all(|t| t.trim().is_empty());
+                    ui.add_enabled_ui(shown || blank, |ui| {
+                        for (k, text) in line.iter_mut().enumerate() {
+                            let resp = field(ui, text, texts(first + k), 112.0, "");
+                            if resp.has_focus() {
+                                ui.data_mut(|d| d.insert_temp(last, first + k));
+                            }
+                        }
+                    });
+                });
+            }
+            // typing in an empty line that was switched off shows it
+            if r.header != c.report.header && !header {
+                r.header_off = false;
+            }
+            if r.footer != c.report.footer && !footer {
+                r.footer_off = false;
+            }
+        });
+        ui.vertical(|ui| {
+            ui.menu_button("Insert field", |ui| {
+                for (name, what) in engine::report::FIELDS {
+                    if ui
+                        .button(format!("{name}  {what}"))
+                        .on_hover_text("Goes into the text you typed in last")
+                        .clicked()
+                    {
+                        let k = ui.data(|d| d.get_temp::<usize>(last)).unwrap_or(1);
+                        let line = if k < 3 { &mut r.header } else { &mut r.footer };
+                        insert_at_caret(ui.ctx(), texts(k), &mut line[k % 3], name);
+                        if k < 3 {
+                            r.header_off = false;
+                        } else {
+                            r.footer_off = false;
+                        }
+                        ui.close();
+                    }
+                }
+            });
+            if ui
+                .button("Standard layout")
+                .on_hover_text("Project, title and date above; author, file and page number below")
+                .clicked()
+            {
+                r.standard_layout();
+            }
+        });
+    });
+    group(ui, "Project details", |ui| {
+        let id = |k: usize| egui::Id::unique(("vnomen-header-detail", k));
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = vec2(4.0, 2.0);
+            for (k, name, hint, text) in [
+                (0, "Project", "", &mut r.project),
+                (1, "Title", "the file name", &mut r.title),
+                (2, "Author", "", &mut r.author),
+            ] {
+                ui.horizontal(|ui| {
+                    row_label(ui, 44.0, name);
+                    field(ui, text, id(k), 140.0, hint);
+                });
+            }
+        });
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            row_label(ui, 90.0, "Date");
+            let mut today = r.date.is_none();
+            if ui
+                .checkbox(&mut today, "Today")
+                .on_hover_text("The day the page is shown, printed or exported")
+                .changed()
+            {
+                r.date = (!today).then(engine::date::today);
+            }
+            match &mut r.date {
+                Some(d) => {
+                    field(ui, d, id(3), 90.0, "");
+                }
+                None => {
+                    ui.weak(engine::date::today());
+                }
+            }
+        });
+    });
+    group(ui, "Page", |ui| {
+        ui.vertical(|ui| {
+            let mut paged = c.page_view;
+            if ui
+                .checkbox(&mut paged, "Page view")
+                .on_hover_text("Show the worksheet as sheets of paper, with the header and footer on each")
+                .changed()
+            {
+                a = Some(Action::TogglePageView);
+            }
+            if small_button(
+                ui,
+                icons::PAGE_SETUP,
+                "Page setup",
+                true,
+                "Paper size, orientation and margins",
+            ) {
+                a = Some(Action::PageSetup);
+            }
+            let warn = RichText::new("Use 20 mm").color(ui.visuals().warn_fg_color);
+            if c.header_tight
+                && ui
+                    .button(warn)
+                    .on_hover_text("The margins are tight for a header or footer: make the top and bottom ones 20 mm")
+                    .clicked()
+            {
+                a = Some(Action::HeaderMargins);
+            }
+        });
+    });
+    if r != c.report {
+        a = Some(Action::SetReport(Box::new(r)));
+    }
+    a
+}
+
+/// Put `piece` where the caret of text field `id` was last, or at the end.
+fn insert_at_caret(ctx: &egui::Context, id: egui::Id, text: &mut String, piece: &str) {
+    let length = text.chars().count();
+    let at = egui::TextEdit::load_state(ctx, id)
+        .and_then(|s| s.cursor.char_range())
+        .map_or(length, |r| r.primary.index.0.min(length));
+    let byte = text.char_indices().nth(at).map_or(text.len(), |(b, _)| b);
+    text.insert_str(byte, piece);
+}
+
 fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     let mut a = None;
     group(ui, "Page zoom", |ui| {
@@ -1465,7 +1669,7 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             icons::PAGE_SETUP,
             "Page setup",
             true,
-            "Paper size, orientation, margins, header and footer",
+            "Paper size, orientation and margins",
         ) {
             a = Some(Action::PageSetup);
         }

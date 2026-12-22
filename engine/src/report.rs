@@ -18,6 +18,9 @@ pub const FIELDS: [(&str, &str); 7] = [
     ("{pages}", "the number of pages"),
 ];
 
+const HEADER: [&str; 3] = ["{project}", "{title}", "{date}"];
+const FOOTER: [&str; 3] = ["{author}", "{file}", "page {page} of {pages}"];
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Report {
@@ -35,6 +38,11 @@ pub struct Report {
     pub header: [String; 3],
     #[serde(skip_serializing_if = "is_blank")]
     pub footer: [String; 3],
+    /// Switched off: the texts are kept but not shown.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub header_off: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub footer_off: bool,
 }
 
 fn is_blank(line: &[String; 3]) -> bool {
@@ -55,18 +63,44 @@ impl Report {
     }
 
     pub fn has_header(&self) -> bool {
-        !is_blank(&self.header)
+        !self.header_off && !is_blank(&self.header)
     }
 
     pub fn has_footer(&self) -> bool {
-        !is_blank(&self.footer)
+        !self.footer_off && !is_blank(&self.footer)
+    }
+
+    /// The header line, if pages show one.
+    pub fn shown_header(&self) -> Option<&[String; 3]> {
+        self.has_header().then_some(&self.header)
+    }
+
+    pub fn shown_footer(&self) -> Option<&[String; 3]> {
+        self.has_footer().then_some(&self.footer)
+    }
+
+    /// Switch the header on or off. An empty one gets the usual texts.
+    pub fn show_header(&mut self, on: bool) {
+        self.header_off = !on;
+        if on && is_blank(&self.header) {
+            self.header = HEADER.map(String::from);
+        }
+    }
+
+    pub fn show_footer(&mut self, on: bool) {
+        self.footer_off = !on;
+        if on && is_blank(&self.footer) {
+            self.footer = FOOTER.map(String::from);
+        }
     }
 
     /// The usual layout: project, title and date above; author, file and
     /// "page n of m" below.
     pub fn standard_layout(&mut self) {
-        self.header = ["{project}", "{title}", "{date}"].map(String::from);
-        self.footer = ["{author}", "{file}", "page {page} of {pages}"].map(String::from);
+        self.header = HEADER.map(String::from);
+        self.footer = FOOTER.map(String::from);
+        self.header_off = false;
+        self.footer_off = false;
     }
 
     /// `template` with its fields filled in; `file` is the worksheet's name.
@@ -161,6 +195,20 @@ mod tests {
         assert_eq!(r.fill("{x} {project} {", "f", 7, 9), "{x} {page} {");
         r.date = None;
         assert_eq!(r.fill("{date}", "f", 1, 1), crate::date::today());
+    }
+
+    #[test]
+    fn switched_off_lines_keep_their_text() {
+        let mut r = Report::default();
+        r.show_header(true);
+        assert!(r.has_header() && !r.has_footer());
+        r.header[0] = "Mine".into();
+        r.show_header(false);
+        assert!(!r.has_header() && r.shown_header().is_none());
+        let mut back: Report = serde_json::from_str(&serde_json::to_string(&r).unwrap()).unwrap();
+        assert_eq!(back, r);
+        back.show_header(true);
+        assert_eq!(back.shown_header().unwrap()[0], "Mine");
     }
 
     #[test]

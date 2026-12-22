@@ -57,7 +57,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("set_format", "decimals?, sci_above?, sci_below?, units?"),
     (
         "set_report",
-        "project?, title?, author?, date? (null: today), header? and footer? ([left, centre, right], with fields {project} {title} {author} {date} {file} {page} {pages}), standard? (true: the usual layout)",
+        "project?, title?, author?, date? (null: today), header? and footer? ([left, centre, right], with fields {project} {title} {author} {date} {file} {page} {pages}), standard? (true: the usual layout), header_off?, footer_off? (true: keep the texts but do not show them)",
     ),
     ("reset", "(none) — start an empty worksheet"),
     ("commands", "(none) — this list"),
@@ -452,7 +452,16 @@ impl Session {
             "set_report" => {
                 // only the given fields change
                 let mut now = serde_json::to_value(&self.ws.report).map_err(|e| e.to_string())?;
-                for key in ["project", "title", "author", "date", "header", "footer"] {
+                for key in [
+                    "project",
+                    "title",
+                    "author",
+                    "date",
+                    "header",
+                    "footer",
+                    "header_off",
+                    "footer_off",
+                ] {
                     if let Some(v) = req.get(key) {
                         now[key] = v.clone();
                     }

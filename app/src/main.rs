@@ -730,7 +730,7 @@ impl VnomenApp {
                 self.prefs.page_view = !self.prefs.page_view;
                 self.prefs.save();
                 self.status = if self.prefs.page_view {
-                    "Page view: regions are kept inside the margins of each sheet (View → Page setup for paper, margins, header and footer)".into()
+                    "Page view: regions are kept inside the margins of each sheet (View → Page setup for paper and margins)".into()
                 } else {
                     "Endless page".into()
                 };
@@ -759,6 +759,8 @@ impl VnomenApp {
                         .all(|r| r.fsa);
                 self.set_fsa(&calc, !all);
             }
+            Action::SetReport(r) => self.set_report(ctx, *r),
+            Action::HeaderMargins => self.make_room_for_header(ctx),
             Action::PageSetup => self.page_setup.open = !self.page_setup.open,
             Action::Print => {
                 self.backstage_open = false;
@@ -1154,6 +1156,8 @@ impl VnomenApp {
                     grid: self.prefs.grid,
                     natural: self.prefs.natural,
                     page_view: self.prefs.page_view,
+                    report: self.ws.report.clone(),
+                    header_tight: self.header_is_tight(),
                     show_sections: self.prefs.show_sections,
                     fsa: {
                         let calc = self.calculation_regions();
