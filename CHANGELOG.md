@@ -3,6 +3,47 @@
 All notable changes to vNomen. Downloads for each version are on the
 [Releases page](https://github.com/tsumive/vnomen/releases).
 
+## 0.4.0
+
+Reports: what a checker sees at a glance. Checks that say OK or NOT OK, tables, headers and footers,
+better plots, shared worksheets and templates.
+
+### New
+- **Checks.** A comparison shown as a result (`M_u <= φM_n =`) reads **OK** in green or **NOT OK** in
+  red, on the page and in every export. The status bar counts the failed ones and steps through them.
+  `vnomen-cli run --checks` exits with 1 when a check fails.
+- **Tables.** Insert → Table, or paste rows from Excel. Cells hold text or formulas (`=M_u = kN*m`,
+  `=M_u <= M_n`). Word gets a real table with a repeating heading.
+- **Header & Footer tab.** Project, title, author, date, file and page numbers at the top and bottom of
+  every page, in page view, PDF, Word and the web page. Each can be switched off without losing its texts.
+- **Plots for reports.** Axis titles and units, logarithmic axes, a second y-axis, names beside points,
+  and Copy as picture.
+- **Shared worksheets.** `include "materials.vnomen"` brings in the variables, functions and units of
+  another worksheet. When that file is saved, the open worksheet recalculates by itself. Double-click
+  the region to open the file.
+- **Templates.** File → New from template, with the two concrete examples and your own (File → Save as
+  template).
+- **Linux:** copied regions reach other programs as equations and plain text, as on Windows.
+- `vnomen-cli serve`: `set_report` and tables; the MCP server has `add_table`.
+
+### Changed
+- A comparison alone in a region shows OK or NOT OK instead of 1 or 0. In formulas and in JSON its value
+  is still 1 or 0.
+- `a < b < c` now means `a < b` and `b < c`. Before, it compared the result of `a < b` with `c`, which
+  could pass a check that fails.
+- PDF pages: a region that would be cut by the end of a page moves to the next one, as in page view.
+- A worksheet with a table, or a plot with axis units or a second y-axis, does not open in 0.3 or older.
+- The concrete examples have checks, a summary table, and a header and footer.
+
+### Fixed
+- A changed paper size or margin counts as an unsaved change.
+- Dates in print labels and file names use local time, not UTC.
+- Names such as `h_b` or `A_top` after a number are no longer coloured as units.
+- A file name with `_` or `/` in quotes is typed and drawn as it is.
+- `vnomen-cli export` keeps the worksheet's decimal places and other number settings instead of
+  resetting them to 6 decimals.
+- Long text with a width stays inside the page in the web page export.
+
 ## 0.3.0
 
 More engine: your own units, results in kN·m or kip·ft, code tables, statistics, systems of

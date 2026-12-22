@@ -2,20 +2,21 @@
 
 ## The window
 
-- **Start window:** opens when vNomen starts. It has **New**, **Open…** and the worksheets you used recently.
+- **Start window:** opens when vNomen starts. It has **New**, **Open…**, **New from template…** and the worksheets you used recently.
 - **Ribbon:** the tabs across the top.
   - **Home:** files, undo, recalculate, text formatting.
-  - **Insert:** math, text, plot, matrix, picture.
+  - **Insert:** math, text, plot, table, include, matrix, picture.
   - **Math:** operators, Greek letters, functions, the math font, Formula – Substitution – Answer.
   - **Units:** units by quantity, conversion.
   - **Matrix:** matrix and vector tools.
   - **Solve:** symbolic math, solvers, calculus, programming.
   - **Plot:** zoom, grid and legend of the selected plot.
+  - **Header & Footer:** what every page shows at its top and bottom.
   - **View:** page zoom, interface size, grid, page view, sections, theme.
   - **Help:** this guide, the syntax reference, and **About** (what vNomen is, and the licences).
 
   Double-click a tab to fold the ribbon away, and again to bring it back.
-- **File (blue tab):** New, Open, Save, Save as. It also has three pages: **Recent**, **Export** (PDF, Word, web page) and **Settings**.
+- **File (blue tab):** New, Open, Save, Save as, Save as template. It also has four pages: **Recent**, **New from template**, **Export** (PDF, Word, web page) and **Settings**.
 - **The page:** a sheet with a dot grid, where your regions sit.
 - **Status bar:** messages, the number of regions, errors and overlaps (click them to jump there), calculation time and page zoom.
 
@@ -46,6 +47,16 @@ Now change `F` to `20 kN`: `M` follows at once. **F9** recalculates by hand when
 - **Save:** Ctrl+S saves to a `.vnomen` file, and Ctrl+Shift+S saves under a new name.
 - **What's in the file:** the regions, their positions and the page settings. It's plain JSON, which is easy to keep in version control.
 - **Auto-save:** with auto-save on (File → Settings), your work is saved every few minutes. An untitled worksheet is kept as a copy listed under File → Recent.
+
+## Templates
+
+File → **New from template** starts a new, untitled worksheet from a finished one. Two are built in: a
+concrete beam of a special moment frame and a concrete column. Your own are listed below them.
+
+To make one, open a worksheet and choose File → **Save as template…**. Templates are ordinary
+`.vnomen` files in one folder (`%APPDATA%\vNomen\templates` on Windows): delete or rename them there.
+A template that reads other files (`include`, `READCSV`) needs their full path, or the new worksheet
+saved next to them.
 
 ## If something goes wrong
 

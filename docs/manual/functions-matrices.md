@@ -81,6 +81,25 @@ T := READCSV("pile-tests.csv")
 - Heading rows at the top are skipped, an empty cell is NaN, and a cell may carry a unit (`12 kN`).
 - The file is read again at every recalculation, so a changed file shows at once (press F9).
 
+## Definitions from another worksheet
+
+Keep what several calculations share, such as material properties, in one worksheet and bring it in:
+
+```
+include "materials.vnomen"
+```
+
+Insert → **Include** picks the file for you. The variables, functions and units of that worksheet can
+then be used below, under their own names. The region shows how many it brought in, and they are listed
+in Variables & units (F3).
+
+- The path is relative to the worksheet's folder, so save the worksheet first.
+- **Double-click** the region to open the shared worksheet in a new window. When you save a change there,
+  this worksheet recalculates by itself.
+- A name that replaces one of yours gives a warning, or an error with **Strict names** on.
+- An error in the shared worksheet shows here too, with its file name. So does a check there that fails.
+- Worksheets may include others, but not each other in a circle.
+
 ## Solving and calculus (numbers)
 
 | Write | Gives |

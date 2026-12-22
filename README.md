@@ -25,20 +25,28 @@ matrices, symbolic algebra and plotting are all part of this project.
   your own (`unit tonf := 9.80665 kN`), and show every result in kN·m, N·mm, kip·ft or kip·in.
 - **Formula – Substitution – Answer.** One click shows a calculation the way a checker wants it:
   `M := F·L/4 = 12 kN·5 m/4 = 15 kN·m`, with the `=` signs lined up.
+- **Checks.** `M_u <= φM_n =` reads **OK** in green or **NOT OK** in red, and the status bar counts the
+  ones that fail.
 - **Matrices, complex numbers, functions.** `A := [1, 2; 3, 4]`, `A^-1`, `det(A)`, user functions
   (`f(x) := x^2 + 1`), recursion, `if`, ranges, sums, numeric solvers and integrals.
 - **Engineering tools.** Systems of nonlinear equations (`find`), interpolation in code tables
   (`linterp`, `cspline`, `lookup`, two-way tables), statistics, differential equations
   (`odesolve`), and data from CSV files (`READCSV`), all with units.
+- **Shared worksheets.** `include "materials.vnomen"` brings in the definitions of another worksheet,
+  and follows it when it changes.
 - **Symbolic math.** `diff(x^3, x) →` gives `3·x^2`; also simplify, expand, exact roots up to degree 4,
   linear systems, and matrices of symbols (`det([a, b; c, d]) →`).
-- **Plots** of one or more functions, with zoom and pan.
+- **Plots** of functions and points, with zoom and pan, axis titles and units, log axes and a second
+  y-axis.
+- **Tables** of text, results and checks; rows copied in Excel paste as a table.
 - **Text and pictures** between the math, with fonts, bold/italic, sub/superscript and alignment.
 - **Sections** that fold away or are left out of the calculation, page view with paper size and
   margins, and Ctrl+F search.
 - **Ready for reports:**
+  - **Headers and footers** with project, title, date and page numbers, and **templates** to start from.
   - **PDF**: pages as they print, with searchable text.
-  - **Word (.docx)**: every formula becomes a real, editable Word equation, and plots become images.
+  - **Word (.docx)**: every formula becomes a real, editable Word equation, tables become Word tables, and
+    plots become images.
   - **Copy and paste into Word**: copied regions arrive as Word equations, not pictures.
   - **Web page**: one HTML file with 2-D math and plots.
 - **A command line and an AI tool.** `vnomen-cli` runs the same engine without a window: evaluate

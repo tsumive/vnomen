@@ -9,10 +9,10 @@ recalculated. The page you work on is the report you hand in.
 ## Contents
 
 1. [Getting started](getting-started.md): the window, your first calculation, saving.
-2. [Writing math](writing-math.md): how typing turns into fractions, powers and roots; Greek letters; definitions and results.
+2. [Writing math](writing-math.md): how typing turns into fractions, powers and roots; Greek letters; definitions, results and checks.
 3. [Units](units.md): quantities with units, showing a result in the unit you want, units of results, your own units.
-4. [Functions, matrices and solving](functions-matrices.md): your own functions, matrices, tables, statistics, CSV files, solvers, differential equations, symbolic math.
-5. [Text, pictures, sections and pages](text-and-layout.md): writing the report around the math.
+4. [Functions, matrices and solving](functions-matrices.md): your own functions, matrices, tables, statistics, CSV files, definitions from another worksheet, solvers, differential equations, symbolic math.
+5. [Text, tables, sections and pages](text-and-layout.md): writing the report around the math, with headers and footers.
 6. [Plots](plots.md): graphs of functions and of point lists.
 7. [Printing and export](export.md): PDF, Word with editable equations, web page, copying into Word.
 8. [Keyboard shortcuts](shortcuts.md): every key in one table.

@@ -72,6 +72,17 @@ While you type in a math region you can select a piece of it:
 - The grey result after `=` and the Substitution and Answer lines are not part of what you typed,
   so they cannot be selected.
 
+## Checks: OK or NOT OK
+
+A comparison shown as a result is a **check**. Type `M_u <= φM_n =` and vNomen writes
+`M_u ≤ φM_n = OK` in green, or **NOT OK** in red.
+
+- Use `<`, `<=`, `>`, `>=`, `==` (equal) or `!=` (not equal). A chain such as `0.01 <= ρ <= 0.08 =`
+  checks both sides.
+- The status bar counts the checks that fail. Click the count to go through them.
+- In a formula a comparison is still 1 (true) or 0 (false), as in `if(x > 0, 1, 2)`.
+- Checks print and export with the page, and work in [tables](text-and-layout.md#tables).
+
 ## Natural view
 
 View → **Natural view** shows definitions the way they read in a report: `:=` is drawn as `=`, and

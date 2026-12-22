@@ -108,23 +108,23 @@ Data
       (equations and inequalities), then `find(x, y)`. Inequalities choose between solutions.
 - [x] **File names with spaces typed in the app**: quoted text keeps spaces and is drawn as typed.
 
-## v0.4.0: reports
+## v0.4.0: reports (ready, not released yet)
 
 What a checker sees: page furniture, tables and pass/fail at a glance.
 
-- [ ] **Headers, footers and page numbers** (H, M) on page view, PDF and Word export, with fields for
+- [x] **Headers, footers and page numbers** (H, M) on page view, PDF and Word export, with fields for
       project, title, author, date and "page n of m".
-- [ ] **Table region** (H, L): rows and columns of text, numbers and results, exported to Word as a
+- [x] **Table region** (H, L): rows and columns of text, numbers and results, exported to Word as a
       real table.
-- [ ] **Check display** (M, M): a comparison such as `η ≤ 1` shown as OK / NOT OK in colour, and listed in
+- [x] **Check display** (M, M): a comparison such as `η ≤ 1` shown as OK / NOT OK in colour, and listed in
       a summary of failed checks in the status bar.
-- [ ] **Plots for reports** (M, M): axis titles with units, log axes, a second y-axis, text labels on
+- [x] **Plots for reports** (M, M): axis titles with units, log axes, a second y-axis, text labels on
       points, and Copy plot as picture.
-- [ ] **Rich clipboard on Linux** (M, M): equations for LibreOffice/Word on the Linux clipboard
-      (`text/html` with MathML). (Known limitation 4.)
-- [ ] **Worksheet references** (M, L): include the definitions of another `.vnomen` file (e.g. a
+- [x] **Rich clipboard on Linux** (M, M): equations for LibreOffice/Word on the Linux clipboard
+      (`text/html` with MathML). (Known limitation 4.) Not yet tried with LibreOffice on a real desktop.
+- [x] **Worksheet references** (M, L): include the definitions of another `.vnomen` file (e.g. a
       shared materials sheet), recalculated when it changes.
-- [ ] **Templates** (L, S): File → New from template, with the bundled RC examples as the first ones.
+- [x] **Templates** (L, S): File → New from template, with the bundled RC examples as the first ones.
 
 ## v0.5.0: distribution
 

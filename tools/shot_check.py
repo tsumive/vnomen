@@ -43,6 +43,12 @@ CASES = {
     "lone_unit": {"VNOMEN_OPEN": "tests/shots/lone_unit.vnomen"},
     # headings, answers with units and checks in a table; one check fails
     "table": {"VNOMEN_OPEN": "tests/shots/table.vnomen"},
+    # checks (OK, NOT OK, a chain), header and footer in page view, axes with units
+    "report": {"VNOMEN_OPEN": "tests/shots/report.vnomen", "VNOMEN_PAGES": "1"},
+    # a log-log plot with a second y-axis and named points
+    "log_plot": {"VNOMEN_OPEN": "tests/shots/log_plot.vnomen"},
+    # definitions of another worksheet: a function, a variable and a unit
+    "include": {"VNOMEN_OPEN": "tests/shots/include.vnomen"},
     # the status bar's "Fix 2 units shown alone", clicked
     "lone_unit_fixed": {"VNOMEN_OPEN": "tests/shots/lone_unit.vnomen", "VNOMEN_KEYS": "{!fixunits}"},
 }

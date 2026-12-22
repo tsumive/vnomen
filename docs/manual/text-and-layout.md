@@ -1,4 +1,4 @@
-# Text, pictures, sections and pages
+# Text, tables, sections and pages
 
 ## Text regions
 
@@ -17,6 +17,27 @@ Text is not calculated. Home → **Text** formats it:
 - line spacing.
 
 The text font, Plus Jakarta Sans, is built into vNomen, so a worksheet looks the same on every computer.
+
+## Tables
+
+Insert → **Table** adds a table of 3 × 3 cells. You can also copy rows in Excel and paste them on the page.
+
+A cell holds text, or a formula that begins with `=` and uses the names defined above the table:
+
+| You type | The cell shows |
+|---|---|
+| `LC1: dead + live` | the text |
+| `=M_u = kN*m` | the value of `M_u` in kN·m |
+| `=M_u/M_n` | the utilization |
+| `=M_u <= M_n` | **OK** or **NOT OK** |
+
+- **Move:** Tab goes to the next cell, Enter to the one below. Tab in the last cell adds a row.
+- **Right-click a cell** to add or delete rows and columns, align a column, choose how many rows are
+  headings, or switch the borders off.
+- **Drag a column's edge** to set its width.
+
+A table cannot define names, and its cells cannot refer to each other. In Word a table arrives as a
+real table, with its heading repeated on each page. vNomen's own pages do not repeat it.
 
 ## Pictures
 
@@ -37,6 +58,21 @@ View → **Sections** shows or hides the section lines.
 
 - **Page view** (View tab) shows the worksheet as sheets of paper. Regions stay inside the margins, and you see where the pages break.
 - **Page setup** sets the paper size (A4, A3, Letter, …), the orientation and the margins.
+
+## Header and footer
+
+The **Header & Footer** tab sets what each page shows at its top and bottom.
+
+- **Header** and **Footer** switch each one on or off. Switched off, the texts are kept for later. The
+  first time you switch one on, it gets the usual texts.
+- Each has three places: left, centre and right. Type a text, or use **Insert field** for one that fills
+  itself in: `{project}`, `{title}`, `{author}`, `{date}`, `{file}`, `{page}` and `{pages}`.
+- **Project details** are the values of those fields. Date is today's, unless you clear **Today** and
+  type one.
+- **Standard layout** puts back the usual texts.
+
+You see them in page view. They go into PDF and Word on every page, and into the web page once at the
+top and once at the bottom, without page numbers.
 
 ## Finding things
 

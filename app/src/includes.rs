@@ -103,8 +103,17 @@ impl VnomenApp {
                 return;
             }
         };
-        let opened = std::env::current_exe()
-            .and_then(|exe| std::process::Command::new(exe).arg(&path).spawn());
+        let opened = std::env::current_exe().and_then(|exe| {
+            let mut window = std::process::Command::new(exe);
+            window.arg(&path);
+            // a scripted run (shot.rs) must not run its script in there again
+            for (name, _) in std::env::vars_os() {
+                if name.to_string_lossy().starts_with("VNOMEN_") {
+                    window.env_remove(name);
+                }
+            }
+            window.spawn()
+        });
         self.status = match opened {
             Ok(_) => format!(
                 "Opened {} in a new window",

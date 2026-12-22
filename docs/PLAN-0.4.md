@@ -107,24 +107,24 @@ Not in 0.4: merged cells, sums over cells, and splitting a long table over pages
 
 ## Phase 5: worksheet references (L)
 
-- [ ] `include "file.vnomen"`: runs that worksheet and adds its definitions at this point. Paths are
+- [x] `include "file.vnomen"`: runs that worksheet and adds its definitions at this point. Paths are
       relative to the worksheet, as with `READCSV`, and files it reads resolve from its own folder.
-- [ ] Errors: missing file, an error inside the file, and files that include each other (the message
+- [x] Errors: missing file, an error inside the file, and files that include each other (the message
       names the chain).
-- [ ] Suggestions, Variables & units and Formula–Substitution–Answer know the included names. Typing
+- [x] Suggestions, Variables & units and Formula–Substitution–Answer know the included names. Typing
       must stay fast, so the parsed file is kept until it changes on disk.
-- [ ] Recalculate when an included file changes: check its modification time every few seconds. This
+- [x] Recalculate when an included file changes: check its modification time every few seconds. This
       needs no new dependency.
-- [ ] Double-click the region to open the file. The region shows how many definitions it brought in.
+- [x] Double-click the region to open the file. The region shows how many definitions it brought in.
 
 Done when: saving a change to f'c in a shared materials sheet updates an open beam sheet by itself.
 
 ## Phase 6: templates and Linux clipboard (S + M)
 
-- [ ] **Templates.** File → New from template: the bundled RC examples (built into the program) and
+- [x] **Templates.** File → New from template: the bundled RC examples (built into the program) and
       the user's own in `%APPDATA%\vNomen\templates`, plus "Save as template". A template opens as a
       new, untitled worksheet.
-- [ ] **Linux clipboard.** `arboard`, already a dependency, can put HTML and plain text on the
+- [x] **Linux clipboard.** `arboard`, already a dependency, can put HTML and plain text on the
       clipboard together. It has no private formats, so the regions travel inside the HTML; this also
       stops other programs from pasting raw JSON.
 
@@ -133,12 +133,15 @@ an extra `arboard` feature that not every desktop supports. Try it on a real Lin
 LibreOffice before building it fully. If it does not work there, move it to 0.4.x instead of holding the
 release.
 
+Built without such a desktop: CI reads the copy back on an X11 display (xvfb). If a desktop refuses HTML,
+vNomen falls back to copying regions as before. LibreOffice and Wayland are still to be tried.
+
 ## Phase 7: examples, docs, release (M)
 
-- [ ] Use the new features in both RC examples: real checks instead of typed "≤ 1 required" notes, a
+- [x] Use the new features in both RC examples: real checks instead of typed "≤ 1 required" notes, a
       header and footer, a summary table. Keep `η_max` in the column example; `release.yml` looks for it.
-- [ ] User guide chapters, CLI reference, README, CHANGELOG, roadmap boxes.
-- [ ] New cases in `tools/shot_check.py`: checks, header and footer, table, log plot.
+- [x] User guide chapters, CLI reference, README, CHANGELOG, roadmap boxes.
+- [x] New cases in `tools/shot_check.py`: checks, header and footer, table, log plot.
 - [ ] Release as usual: CI green on the pushed branch, fast-forward `main`, tag `v0.4.0`.
 
 ## Working order

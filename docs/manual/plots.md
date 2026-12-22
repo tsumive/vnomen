@@ -35,6 +35,20 @@ P := [1, 2; 2, 3.5; 3, 3.1; 4, 5.2; 5, 4.8]       plot: P (as dots) and 0.7*x + 
 
 The style is saved with the worksheet, and the legend shows a dot for a scatter trace.
 
+## Axes and labels for a report
+
+Right-click the plot and choose **Plot options…** (or **Options…** in the strip under a selected plot):
+
+- **Title** of each axis, such as `Moment M`.
+- **Unit** of each axis. With `m` for x and `kN*m` for y, a moment diagram reads in those units. With a
+  unit on x, `x` carries it in the formulas: `q*x*(L - x)/2`. A curve of another kind of quantity is an
+  error.
+- **Scale:** linear or logarithmic. The range of a logarithmic axis must be above zero.
+- **Axis → right** reads a trace on a second y-axis, with its own title and unit.
+- **Names of points:** `LC1; LC2; LC3` writes a name beside each point of a list.
+
+**Copy as picture** puts the plot on the clipboard for Word, PowerPoint or an e-mail.
+
 ## Working with a plot
 
 | Do | Result |

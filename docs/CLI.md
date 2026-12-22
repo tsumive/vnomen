@@ -21,7 +21,7 @@ cargo run -p cli -- eval "F := 12 kN; L := 5 m; M := F*L/4; M = kN*m"
 | `vnomen-cli plot "<traces>" [options]` | Plot functions of `x`; save an SVG or print the points |
 | `vnomen-cli functions` | List built-in functions |
 
-Flags: `--json` (machine-readable output), `--all` (also print definitions), `--decimals N`,
+Flags: `--checks` (with `run`: count the checks and exit with 1 when one is NOT OK), `--json` (machine-readable output), `--all` (also print definitions), `--decimals N`,
 `--units SYSTEM` (results without a typed unit in `si`, `kn_m`, `n_mm`, `kip_ft` or `kip_in`; the
 default is the worksheet's own setting).
 
@@ -39,6 +39,17 @@ fact(n) := if(n <= 1, 1, n*fact(n-1))
 ```
 
 Statements run top to bottom; a name must be defined before it is used.
+
+A comparison shown as a result is a check: `M_u <= M_n =` prints `OK` or `NOT OK`. `a < b < c` means
+`a < b` and `b < c`.
+
+```
+include "materials.vnomen"     add the variables, functions and units of another worksheet
+```
+
+The path is relative to the worksheet (`.vnomen` may be left out). That worksheet is calculated by
+itself, with its own files read from its own folder. An error in it, or worksheets that include each
+other, make the `include` an error; what could be calculated is still added.
 
 ### Units
 
@@ -247,7 +258,10 @@ defined above it; a comparison shows OK or NOT OK. `columns` sets `width` (point
 ]
 ```
 
-- `kind`: `define` | `function` | `eval` | `symbolic` | `plot` | `empty` | `error`
+- `kind`: `define` | `function` | `eval` | `symbolic` | `plot` | `table` | `include` | `empty` | `error`
+- `check` is `true` (OK) or `false` (NOT OK) for a comparison; `value` is then 1 or 0.
+- `included` lists what an `include` brought in: `name`, `kind` (`variable`, `function`, `unit`), `head`
+  and `value`, as text.
 - Plot regions (`@plot` lines): `plot` holds the sampled traces and ranges, as above; trace
   errors are also summed up in `error`.
 - Symbolic results (`→`): `symbolic` holds the result in input syntax, e.g. `"3*x^2"`;
@@ -285,6 +299,18 @@ scripts. Regions are evaluated top-to-bottom, then left-to-right, by their `y`/`
 means the y range fits the curves). `format.units` is left out for SI; older versions of vNomen ignore
 it and show results in SI.
 
+`file_version` is 2 for a worksheet with a table, or a plot with axis units or a second y-axis; vNomen
+0.3 and older refuse it. All others stay at 1.
+
+A plot may also have `x_title`, `y_title`, `y2_title`, `x_unit`, `y_unit`, `y2_unit`, `x_log`, `y_log`,
+`y2_log`, `y2_min`, `y2_max`, `right` (for each trace: `true` reads it on the second y-axis) and `labels`
+(for each trace, the names of its points: `"LC1; LC2"`).
+
+Optional `"report"` is the header and footer:
+`{"project": "Bridge 4", "title": "Pier cap", "author": "…", "date": "2026-12-23", "header": ["{project}", "{title}", "{date}"], "footer": ["{author}", "{file}", "page {page} of {pages}"]}`.
+Without `date` it is today. `"header_off": true` or `"footer_off": true` keeps the texts without showing
+them.
+
 Optional `"sections"` split the page with lines at page heights `y` (sorted; the first is at 0):
 `[{"y": 0, "title": "Input"}, {"y": 580, "title": "Design", "excluded": true}, {"y": 3850, "collapsed": true}]`.
 A region belongs to the last section whose `y` is at or above its own `y`. Regions in an `excluded`
@@ -313,6 +339,8 @@ Word document that Word, LibreOffice and Google Docs open:
 - a region alone on its line is a paragraph, indented to where it sits; regions side by side
   become a table without borders;
 - text keeps its fonts, bold, italic, underline, super/subscript, alignment and line spacing;
+- tables are Word tables, with their heading rows repeated on each page;
+- the header and footer are Word's own, with page numbers;
 - pictures and plots are PNG images (plots at 288 dpi);
 - regions in folded sections are left out; paper size, orientation and margins carry over.
 
@@ -362,6 +390,7 @@ statement as text: `"15 kN*m"`, `"3*x^2"`, `"[1, 2; 3, 4]"`.
 | `save` | `path?` | Write `.vnomen` (default: the file last loaded or saved) |
 | `export` | `path` | Write `.html` (2-D math and plots), `.docx` (Word, editable equations) or `.vnomen` |
 | `set_format` | `decimals?`, `sci_above?`, `sci_below?`, `units?` | Number format of results; `units` is `si`, `kn_m`, `n_mm`, `kip_ft` or `kip_in` |
+| `set_report` | `project?`, `title?`, `author?`, `date?` (`null`: today), `header?`, `footer?` (`[left, centre, right]`), `standard?` (`true`: the usual texts), `header_off?`, `footer_off?` | Header, footer and project details; only the given fields change |
 | `reset` | — | Start an empty worksheet |
 | `commands` | — | This list |
 | `quit` | — | Answer `{"ok":true}` and exit (end of input also exits) |

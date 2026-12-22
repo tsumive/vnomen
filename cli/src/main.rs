@@ -65,6 +65,8 @@ struct Opts {
     /// `--checks`: report the checks, and fail when one is NOT OK.
     checks: bool,
     format: FormatOptions,
+    /// `--decimals`, when given.
+    decimals: Option<usize>,
     /// `--units`: results in this unit system instead of the worksheet's.
     units: Option<engine::units::UnitSystem>,
 }
@@ -97,6 +99,7 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
         all: false,
         checks: false,
         format: FormatOptions::default(),
+        decimals: None,
         units: None,
     };
     let mut positional = Vec::new();
@@ -111,6 +114,7 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                 opts.format.decimals = n
                     .parse()
                     .map_err(|_| format!("bad --decimals value '{n}'"))?;
+                opts.decimals = Some(opts.format.decimals);
             }
             "--units" => {
                 let u = it
@@ -198,9 +202,11 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
             } else {
                 load(input)?
             };
-            let units = opts.units.unwrap_or(ws.format.units);
-            ws.format = opts.format;
-            ws.format.units = units;
+            // the worksheet's own number format, except what the flags say
+            if let Some(n) = opts.decimals {
+                ws.format.decimals = n;
+            }
+            ws.format.units = opts.units.unwrap_or(ws.format.units);
             if input == "-" {
                 ws.base_dir = std::env::current_dir().ok();
             }

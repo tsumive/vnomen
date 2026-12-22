@@ -18,6 +18,7 @@ M = 15 kN*m
 |---|---|
 | `vnomen-cli eval "<statements>"` | calculate statements separated by `;` or new lines |
 | `vnomen-cli run sheet.vnomen` | recalculate a worksheet (or a text file, one statement per line) |
+| `vnomen-cli run sheet.vnomen --checks` | the same, and count the checks; the exit code is 1 when one is NOT OK |
 | `vnomen-cli export in.vnomen out.docx` | convert to `.docx`, `.html` or `.vnomen` |
 | `vnomen-cli repl` | interactive session |
 | `vnomen-cli plot "sin(x)" --from 0 --to 6.28 --svg wave.svg` | plot to an SVG |
@@ -33,7 +34,7 @@ assistant that supports MCP can then use vNomen as a tool:
 - calculate with units;
 - define values;
 - build and read a worksheet;
-- add plots;
+- add plots and tables;
 - save the worksheet and export it.
 
 **Claude Code** (one command; with the zip, give the full path to `vnomen-cli.exe`):
@@ -54,7 +55,7 @@ claude mcp add vnomen -- vnomen-cli serve --mcp
 | `define` | add definitions to the session |
 | `worksheet` | the regions of the session's worksheet, each with its result |
 | `update_region`, `remove_region` | change the worksheet |
-| `add_plot` | add a plot region |
+| `add_plot`, `add_table` | add a plot or a table |
 | `load_worksheet`, `save_worksheet` | open or save a `.vnomen` file |
 | `export_html` | write the worksheet as a web page |
 | `reset` | start over |

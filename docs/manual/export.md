@@ -12,10 +12,14 @@ The pages exactly as they print, with searchable text. The print window lets you
 
 It also warns about errors and overlapping regions before you print.
 
+A region that would be cut by the end of a page moves to the next page. A [header and
+footer](text-and-layout.md#header-and-footer) print on every page.
+
 ## Word (.docx)
 
 **Word document…** writes a `.docx` in which **every formula is a real Word equation**. You can edit it
-in Word like any equation. Plots and pictures become images. Text keeps its fonts and formatting.
+in Word like any equation. Tables become Word tables, plots and pictures become images. Text keeps its fonts and formatting. The
+header and footer become Word's own, with its page numbers.
 Definitions `:=` are written as `=`, the way a report reads.
 
 ## Copy and paste into Word
@@ -25,6 +29,9 @@ pictures. Pasting into vNomen again brings back the regions themselves.
 
 A definition is pasted as `F = 12 kN` unless File → Settings → **Keep := when copying** is on. After
 each copy the status bar says which way it is set.
+
+On Linux the copy carries equations and plain text as well. How much of it a program takes depends on
+the program and the desktop.
 
 ## Web page
 
