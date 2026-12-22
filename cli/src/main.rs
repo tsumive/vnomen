@@ -24,7 +24,8 @@ USAGE:
                             plots), OUT.docx (Word document with equations)
                             or OUT.vnomen (worksheet file for the app)
     vnomen-cli plot <TRACES...> [--from A] [--to B] [--ymin C] [--ymax D]
-               [--size WxH] [--svg FILE] [--json]
+               [--x-title T] [--y-title T] [--x-unit U] [--y-unit U]
+               [--x-log] [--y-log] [--size WxH] [--svg FILE] [--json]
                             plot expressions in x; arguments with ':=' are
                             definitions run first (e.g. 'f(x) := x^2')
     vnomen-cli repl              interactive session
@@ -251,6 +252,17 @@ fn plot_command(args: &[String], opts: &Opts) -> Result<ExitCode, String> {
             "--to" => spec.x_max = num("--to", it.next())?,
             "--ymin" => spec.y_min = Some(num("--ymin", it.next())?),
             "--ymax" => spec.y_max = Some(num("--ymax", it.next())?),
+            "--x-log" => spec.x_log = true,
+            "--y-log" => spec.y_log = true,
+            "--x-title" | "--y-title" | "--x-unit" | "--y-unit" => {
+                let v = it.next().ok_or(format!("{a} needs a value"))?.clone();
+                match a.as_str() {
+                    "--x-title" => spec.x_title = v,
+                    "--y-title" => spec.y_title = v,
+                    "--x-unit" => spec.x_unit = v,
+                    _ => spec.y_unit = v,
+                }
+            }
             "--svg" => svg_path = Some(it.next().ok_or("--svg needs a file name")?.clone()),
             "--size" => {
                 let v = it.next().ok_or("--size needs WxH, e.g. 600x400")?;
@@ -297,6 +309,10 @@ fn plot_command(args: &[String], opts: &Opts) -> Result<ExitCode, String> {
         .ok_or("plot was not evaluated")?;
     let data = r.plot.as_ref().ok_or("plot was not evaluated")?;
     failed |= data.traces.iter().any(|t| t.error.is_some());
+    if let Some(e) = &data.error {
+        failed = true;
+        eprintln!("error: {e}");
+    }
     if let Some(path) = &svg_path {
         std::fs::write(path, engine::plot::to_svg(&spec, data))
             .map_err(|e| format!("cannot write {path}: {e}"))?;

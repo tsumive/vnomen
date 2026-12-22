@@ -141,6 +141,10 @@ pub enum Action {
     },
     /// Draw trace `k` of the selected plot (`None`: every trace) in this style.
     PlotStyle(Option<usize>, engine::TraceStyle),
+    /// The Plot options window: axes, units, second y-axis, names of points.
+    PlotOptions,
+    /// The selected plot to the clipboard as a picture.
+    PlotCopy,
     /// Page (canvas) zoom: ±10 %, 100 %, or a value from the slider.
     ZoomIn,
     ZoomOut,
@@ -1129,6 +1133,28 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
                 .response
                 .on_hover_text("Choose how each trace is drawn: a line, dots or both");
             });
+        });
+    });
+    group(ui, "Report", |ui| {
+        ui.vertical(|ui| {
+            if small_button(
+                ui,
+                icons::PAGE_SETUP,
+                "Axes & options",
+                on,
+                "Axis titles and units, log scales, a second y-axis, names of points",
+            ) {
+                a = Some(Action::PlotOptions);
+            }
+            if small_button(
+                ui,
+                icons::COPY,
+                "Copy as picture",
+                on,
+                "Copy the plot as a picture for Word, PowerPoint and other programs",
+            ) {
+                a = Some(Action::PlotCopy);
+            }
         });
     });
     group(ui, "Mouse", |ui| {

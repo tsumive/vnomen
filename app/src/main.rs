@@ -202,6 +202,7 @@ pub struct VnomenApp {
     /// Text fonts picked, most recent first (for "Used in this worksheet").
     pub(crate) recent_fonts: Vec<String>,
     pub(crate) page_setup: pages::PageSetupWindow,
+    pub(crate) plot_options: plot_view::PlotOptions,
     pub(crate) print: print::PrintDialog,
     /// The page is being drawn off screen for printing.
     pub(crate) printing: bool,
@@ -393,6 +394,7 @@ impl VnomenApp {
             text_fonts: Default::default(),
             recent_fonts: Vec::new(),
             page_setup: Default::default(),
+            plot_options: Default::default(),
             print: Default::default(),
             printing: false,
             drag_total: egui::Vec2::ZERO,
@@ -858,13 +860,19 @@ impl VnomenApp {
                 }
             }
             Action::PlotFit => {
-                if !self.plot_change(|s| (s.y_min, s.y_max) = (None, None)) {
+                if !self.plot_change(engine::PlotSpec::fit) {
                     self.status = "Select a plot first".into();
                 }
             }
             Action::PlotReset => {
                 if !self.plot_change(|s| {
-                    (s.x_min, s.x_max, s.y_min, s.y_max) = (-10.0, 10.0, None, None);
+                    let x = if s.x_log {
+                        (0.1, 1000.0)
+                    } else {
+                        (-10.0, 10.0)
+                    };
+                    (s.x_min, s.x_max) = x;
+                    s.fit();
                 }) {
                     self.status = "Select a plot first".into();
                 }
@@ -880,6 +888,8 @@ impl VnomenApp {
                     self.status = "Select a plot first".into();
                 }
             }
+            Action::PlotOptions => self.plot_options.open = !self.plot_options.open,
+            Action::PlotCopy => self.copy_plot_picture(),
             Action::PlotStyle(k, style) => {
                 if !self.plot_change(|s| s.set_style(k, style)) {
                     self.status = "Select a plot first".into();
@@ -1291,6 +1301,7 @@ impl VnomenApp {
         self.about_window(&ctx);
         self.completion_popup(&ctx);
         self.page_setup_window(&ctx);
+        self.plot_options_window(&ctx);
         self.print_dialog(&ctx);
         for a in actions {
             self.apply(&ctx, a);
@@ -1329,6 +1340,8 @@ fn script_action(name: &str) -> Option<Action> {
         "find" => Action::Find,
         "text" => Action::AddText,
         "names" => Action::NamesWindow,
+        "plotoptions" => Action::PlotOptions,
+        "plotcopy" => Action::PlotCopy,
         "pagesetup" => Action::PageSetup,
         "about" => Action::About,
         "fixunits" => Action::FixUnits,

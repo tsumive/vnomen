@@ -27,8 +27,19 @@ pub fn is_sheet_file(path: &Path) -> bool {
 
 /// The version `ws` is saved as: the oldest that shows it correctly, so that
 /// worksheets without newer features still open in older programs.
-pub fn version_of(_ws: &Worksheet) -> u32 {
-    1
+pub fn version_of(ws: &Worksheet) -> u32 {
+    // before version 2, a plot's axis units and second y-axis were left out
+    // without a word, so its curves would read wrong
+    let new = ws.regions.iter().any(|r| match &r.kind {
+        crate::RegionKind::Plot(p) => {
+            p.right.contains(&true)
+                || [&p.x_unit, &p.y_unit, &p.y2_unit]
+                    .iter()
+                    .any(|u| !u.trim().is_empty())
+        }
+        _ => false,
+    });
+    if new { 2 } else { 1 }
 }
 
 #[derive(Serialize)]

@@ -4,9 +4,12 @@
 //! gaps where it is undefined or jumps); [`to_svg`] draws the result.
 
 use crate::ast::{Expr, ExprKind};
+use crate::axis::{Align, Axes, Axis, Frame, LineKind, NUMBER_SIZE, TITLE_SIZE};
 use crate::eval::Env;
 use crate::parser::parse_expression;
-use crate::value::{Matrix, Value};
+use crate::units::Quantity;
+use crate::value::{Matrix, Scalar, Value, unit_name};
+use crate::worksheet::split_statements;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 
@@ -35,7 +38,45 @@ pub struct PlotSpec {
     /// [`TraceStyle::Auto`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub styles: Vec<TraceStyle>,
+    /// Titles of the axes: x, y, and the second y-axis on the right.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub x_title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub y_title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub y2_title: String,
+    /// Units of the axes (`kN*m`). Ranges are in these units, x takes them in
+    /// the traces, and a trace of another dimension is an error. Empty: x is a
+    /// plain number, y is shown in base SI units.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub x_unit: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub y_unit: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub y2_unit: String,
+    /// Logarithmic scales.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub x_log: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub y_log: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub y2_log: bool,
+    /// Fixed range of the second y-axis.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y2_min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y2_max: Option<f64>,
+    /// Which traces use the second y-axis, by position in `traces`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub right: Vec<bool>,
+    /// Names of the points of each trace of data points, by position in
+    /// `traces`: `LC1; LC2; LC3`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
 }
+
+/// Follows the name of a trace on the second y-axis in the legend.
+pub const RIGHT_AXIS: &str = " (right axis)";
 
 /// How a trace is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -95,11 +136,79 @@ impl Default for PlotSpec {
             grid: true,
             legend: true,
             styles: Vec::new(),
+            x_title: String::new(),
+            y_title: String::new(),
+            y2_title: String::new(),
+            x_unit: String::new(),
+            y_unit: String::new(),
+            y2_unit: String::new(),
+            x_log: false,
+            y_log: false,
+            y2_log: false,
+            y2_min: None,
+            y2_max: None,
+            right: Vec::new(),
+            labels: Vec::new(),
         }
     }
 }
 
+/// Set entry `k` of a list kept by trace position, without empty entries at its end.
+fn set_entry<T: Clone + Default + PartialEq>(list: &mut Vec<T>, k: usize, value: T) {
+    if list.len() <= k {
+        list.resize(k + 1, T::default());
+    }
+    list[k] = value;
+    while list.last().is_some_and(|v| *v == T::default()) {
+        list.pop();
+    }
+}
+
 impl PlotSpec {
+    /// Trace `k` uses the second y-axis.
+    pub fn is_right(&self, k: usize) -> bool {
+        self.right.get(k).copied().unwrap_or(false)
+    }
+
+    pub fn set_right(&mut self, k: usize, on: bool) {
+        set_entry(&mut self.right, k, on);
+    }
+
+    /// The point names of trace `k`, as typed.
+    pub fn labels_of(&self, k: usize) -> &str {
+        self.labels.get(k).map_or("", String::as_str)
+    }
+
+    pub fn set_labels(&mut self, k: usize, names: String) {
+        set_entry(&mut self.labels, k, names);
+    }
+
+    /// Titles of the x, y and right axes with their units: `M [kN·m]`.
+    pub fn captions(&self) -> [String; 3] {
+        [
+            (&self.x_title, &self.x_unit),
+            (&self.y_title, &self.y_unit),
+            (&self.y2_title, &self.y2_unit),
+        ]
+        .map(|(title, unit)| {
+            let title = title.trim();
+            let mut unit = unit.trim().replace('*', "·");
+            for (from, to) in [("^2", "²"), ("^3", "³"), ("^4", "⁴")] {
+                unit = unit.replace(from, to);
+            }
+            match (title.is_empty(), unit.is_empty()) {
+                (_, true) => title.to_string(),
+                (true, _) => format!("[{unit}]"),
+                _ => format!("{title} [{unit}]"),
+            }
+        })
+    }
+
+    /// Fit both y-axes to the curves.
+    pub fn fit(&mut self) {
+        (self.y_min, self.y_max, self.y2_min, self.y2_max) = (None, None, None, None);
+    }
+
     /// The style of trace `k`.
     pub fn style(&self, k: usize) -> TraceStyle {
         self.styles.get(k).copied().unwrap_or_default()
@@ -108,16 +217,9 @@ impl PlotSpec {
     /// Set the style of trace `k` (`None`: every trace).
     pub fn set_style(&mut self, k: Option<usize>, style: TraceStyle) {
         match k {
-            Some(k) => {
-                if self.styles.len() <= k {
-                    self.styles.resize(k + 1, TraceStyle::Auto);
-                }
-                self.styles[k] = style;
-            }
+            Some(k) => set_entry(&mut self.styles, k, style),
+            None if style == TraceStyle::Auto => self.styles.clear(),
             None => self.styles = vec![style; self.traces.len()],
-        }
-        while self.styles.last() == Some(&TraceStyle::Auto) {
-            self.styles.pop();
         }
     }
 
@@ -130,29 +232,40 @@ impl PlotSpec {
         }
     }
 
-    /// Zoom by `factor` (< 1 zooms in) around the point (`cx`, `cy`); a `None`
-    /// centre leaves that axis alone. `y_now` is the y range currently shown.
-    pub fn zoom(&mut self, factor: f64, cx: Option<f64>, cy: Option<f64>, y_now: [f64; 2]) {
-        if let Some(c) = cx {
-            let (a, b) = (c + (self.x_min - c) * factor, c + (self.x_max - c) * factor);
-            if b - a > 1e-12 && b - a < 1e15 {
-                (self.x_min, self.x_max) = (a, b);
-            }
-        }
-        if let Some(c) = cy {
-            let (a, b) = (c + (y_now[0] - c) * factor, c + (y_now[1] - c) * factor);
-            if b - a > 1e-12 && b - a < 1e15 {
-                (self.y_min, self.y_max) = (Some(a), Some(b));
-            }
-        }
+    /// Zoom by `factor` (< 1 zooms in) around a point given by where it is
+    /// along the axes (0 to 1); `None` leaves that axis alone. `axes` are the
+    /// axes shown now; the two y-axes zoom together.
+    pub fn zoom(&mut self, axes: &Axes, factor: f64, tx: Option<f64>, ty: Option<f64>) {
+        self.set_ranges(
+            axes,
+            |a| tx.and_then(|t| a.zoom(factor, t)),
+            |a| ty.and_then(|t| a.zoom(factor, t)),
+        );
     }
 
-    /// Shift the view by (`dx`, `dy`) in data units.
-    pub fn pan(&mut self, dx: f64, dy: f64, y_now: [f64; 2]) {
-        self.x_min += dx;
-        self.x_max += dx;
-        if dy != 0.0 {
-            (self.y_min, self.y_max) = (Some(y_now[0] + dy), Some(y_now[1] + dy));
+    /// Move the view by (`tx`, `ty`), as parts of the axis lengths.
+    pub fn pan(&mut self, axes: &Axes, tx: f64, ty: f64) {
+        self.set_ranges(
+            axes,
+            |a| a.pan(tx),
+            |a| if ty != 0.0 { a.pan(ty) } else { None },
+        );
+    }
+
+    fn set_ranges(
+        &mut self,
+        axes: &Axes,
+        x: impl Fn(&Axis) -> Option<[f64; 2]>,
+        y: impl Fn(&Axis) -> Option<[f64; 2]>,
+    ) {
+        if let Some([a, b]) = x(&axes.x) {
+            (self.x_min, self.x_max) = (a, b);
+        }
+        if let Some([a, b]) = y(&axes.y) {
+            (self.y_min, self.y_max) = (Some(a), Some(b));
+        }
+        if let Some([a, b]) = axes.y2.as_ref().and_then(y) {
+            (self.y2_min, self.y2_max) = (Some(a), Some(b));
         }
     }
 }
@@ -170,6 +283,12 @@ pub struct Trace {
     /// The points are joined by a line (not for a scatter plot).
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub line: bool,
+    /// It belongs to the second y-axis.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub right: bool,
+    /// Named points: where, and the name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<([f64; 2], String)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -183,6 +302,12 @@ pub struct PlotData {
     pub traces: Vec<Trace>,
     pub x_range: [f64; 2],
     pub y_range: [f64; 2],
+    /// The second y-axis, when a trace uses it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y2_range: Option<[f64; 2]>,
+    /// What is wrong with the axes (a unknown unit, a log axis from zero).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 /// Samples across the x range before refinement.
@@ -192,18 +317,48 @@ const MAX_DEPTH: u32 = 5;
 
 /// Evaluate every trace of `spec` with the definitions in `env`.
 pub fn compute(env: &Env, spec: &PlotSpec) -> PlotData {
-    let (x0, x1) = if spec.x_max > spec.x_min {
-        (spec.x_min, spec.x_max)
-    } else {
-        (-10.0, 10.0)
+    let mut errors: Vec<String> = Vec::new();
+    let mut unit = |src: &str, axis: &str| -> Option<Quantity> {
+        if src.trim().is_empty() {
+            return None;
+        }
+        env.unit_value(src)
+            .map_err(|e| errors.push(format!("unit of the {axis}: {e}")))
+            .ok()
     };
+    let ux = unit(&spec.x_unit, "x-axis");
+    let uy = unit(&spec.y_unit, "y-axis");
+    let uy2 = unit(&spec.y2_unit, "right axis");
+    // a fixed range that a log scale cannot show
+    for (log, lo, hi, axis) in [
+        (spec.x_log, Some(spec.x_min), Some(spec.x_max), "x-axis"),
+        (spec.y_log, spec.y_min, spec.y_max, "y-axis"),
+        (spec.y2_log, spec.y2_min, spec.y2_max, "right axis"),
+    ] {
+        if log && lo.into_iter().chain(hi).any(|v| v <= 0.0) {
+            errors.push(format!(
+                "the {axis} is logarithmic: its range must be above zero"
+            ));
+        }
+    }
+    let x_axis = Axes::of(spec, None).x;
     let traces: Vec<Trace> = spec
         .traces
         .iter()
         .enumerate()
         .filter(|(_, t)| !t.trim().is_empty())
         .map(|(k, t)| {
-            let mut tr = trace(env, t, x0, x1);
+            let right = spec.is_right(k);
+            let view = View {
+                x: x_axis,
+                x_unit: ux,
+                y_unit: if right { uy2 } else { uy },
+                y_log: if right { spec.y2_log } else { spec.y_log },
+                y_name: if right { "right axis" } else { "y-axis" },
+                names: spec.labels_of(k),
+            };
+            let mut tr = trace(env, t, &view);
+            tr.right = right;
             match spec.style(k) {
                 TraceStyle::Auto => {}
                 TraceStyle::Line => tr.markers = false,
@@ -213,18 +368,61 @@ pub fn compute(env: &Env, spec: &PlotSpec) -> PlotData {
             tr
         })
         .collect();
-    let y_range = match (spec.y_min, spec.y_max) {
+    let range = |right: bool, lo: Option<f64>, hi: Option<f64>, log: bool| match (lo, hi) {
         (Some(a), Some(b)) if b > a => [a, b],
         (lo, hi) => {
-            let [a, b] = fit_y(&traces, x0, x1);
+            let [a, b] = fit_y(&traces, right, x_axis.min, x_axis.max, log);
             let (a, b) = (lo.unwrap_or(a), hi.unwrap_or(b));
-            if b > a { [a, b] } else { [a - 1.0, a + 1.0] }
+            match (b > a, log && a > 0.0) {
+                (true, _) => [a, b],
+                (false, true) => [a, a * 10.0],
+                (false, false) => [a - 1.0, a + 1.0],
+            }
         }
     };
+    let y_range = range(false, spec.y_min, spec.y_max, spec.y_log);
+    let y2_range = traces
+        .iter()
+        .any(|t| t.right)
+        .then(|| range(true, spec.y2_min, spec.y2_max, spec.y2_log));
     PlotData {
         traces,
-        x_range: [x0, x1],
+        x_range: [x_axis.min, x_axis.max],
         y_range,
+        y2_range,
+        error: (!errors.is_empty()).then(|| errors.join("; ")),
+    }
+}
+
+/// What a trace needs to know about its axes.
+struct View<'a> {
+    x: Axis,
+    x_unit: Option<Quantity>,
+    y_unit: Option<Quantity>,
+    y_log: bool,
+    y_name: &'static str,
+    /// Names of its points, `;` between them.
+    names: &'a str,
+}
+
+/// `s` as a number on an axis in `unit` (without one: its base SI value).
+/// A plain 0 fits every unit.
+fn on_axis(s: &Scalar, unit: Option<Quantity>, axis: &str) -> Result<f64, String> {
+    match unit {
+        None => Ok(s.re),
+        Some(_) if s.re == 0.0 && s.is_dimensionless() => Ok(0.0),
+        Some(u) if s.dim == u.dim => Ok(s.re / u.value),
+        Some(u) => {
+            let name = |d| match unit_name(d) {
+                n if n.is_empty() => "a plain number".to_string(),
+                n => n,
+            };
+            Err(format!(
+                "units do not match: {} on the {axis}, which is in {}",
+                name(&s.dim),
+                name(&u.dim)
+            ))
+        }
     }
 }
 
@@ -234,11 +432,13 @@ fn error_trace(label: &str, msg: impl Into<String>) -> Trace {
         segments: Vec::new(),
         markers: false,
         line: true,
+        right: false,
+        labels: Vec::new(),
         error: Some(msg.into()),
     }
 }
 
-fn trace(env: &Env, src: &str, x0: f64, x1: f64) -> Trace {
+fn trace(env: &Env, src: &str, view: &View) -> Trace {
     let label = src.trim();
     let expr = match parse_expression(label) {
         Ok(e) => e,
@@ -261,17 +461,46 @@ fn trace(env: &Env, src: &str, x0: f64, x1: f64) -> Trace {
         }
         _ => expr,
     };
-    let first = env.eval_with(&expr, "x", Value::number(x0));
+    // x as the trace sees it: with the unit of the axis
+    let x_value = |x: f64| match view.x_unit {
+        None => Value::number(x),
+        Some(u) => Value::Scalar(Scalar {
+            re: x * u.value,
+            im: 0.0,
+            dim: u.dim,
+        }),
+    };
+    // sampled along the scale: evenly in the logarithm on a log axis
+    let (from, to) = if view.x.log {
+        (view.x.min.log10(), view.x.max.log10())
+    } else {
+        (view.x.min, view.x.max)
+    };
+    let x_at = |u: f64| if view.x.log { 10f64.powf(u) } else { u };
+    let first = env.eval_with(&expr, "x", x_value(view.x.min));
     if let Ok(Value::Matrix(m)) = &first {
-        return data_trace(label, m);
+        return data_trace(label, m, view);
     }
     let mut first_error = None;
-    let mut f = |x: f64| -> Option<f64> {
-        match env.eval_with(&expr, "x", Value::number(x)) {
+    // wrong anywhere is wrong everywhere: such a trace is not drawn at all
+    let mut mismatch = None;
+    let mut f = |u: f64| -> Option<f64> {
+        match env.eval_with(&expr, "x", x_value(x_at(u))) {
             Ok(Value::Scalar(s))
                 if s.im.abs() <= 1e-12 * s.re.abs().max(1.0) && s.re.is_finite() =>
             {
-                Some(s.re)
+                match on_axis(&s, view.y_unit, view.y_name) {
+                    Ok(y) if !view.y_log => Some(y),
+                    Ok(y) if y > 0.0 => Some(y.log10()),
+                    Ok(_) => {
+                        first_error.get_or_insert_with(|| NOT_POSITIVE.to_string());
+                        None
+                    }
+                    Err(e) => {
+                        mismatch.get_or_insert(e);
+                        None
+                    }
+                }
             }
             Ok(Value::Scalar(_)) => None, // complex: undefined on the real plane
             Ok(Value::Matrix(_)) => {
@@ -285,7 +514,18 @@ fn trace(env: &Env, src: &str, x0: f64, x1: f64) -> Trace {
             }
         }
     };
-    let segments = sample(&mut f, x0, x1);
+    let mut segments = sample(&mut f, from, to);
+    if let Some(e) = mismatch {
+        return error_trace(label, e);
+    }
+    if view.x.log || view.y_log {
+        for p in segments.iter_mut().flatten() {
+            p[0] = x_at(p[0]);
+            if view.y_log {
+                p[1] = 10f64.powf(p[1]);
+            }
+        }
+    }
     let error = if segments.is_empty() {
         Some(first_error.unwrap_or_else(|| "no real values in this x range".into()))
     } else {
@@ -296,25 +536,39 @@ fn trace(env: &Env, src: &str, x0: f64, x1: f64) -> Trace {
         segments,
         markers: false,
         line: true,
+        right: false,
+        labels: Vec::new(),
         error,
     }
 }
+
+/// Why a trace has nothing to show on a log axis.
+const NOT_POSITIVE: &str = "no values above zero to show on the logarithmic axis";
 
 /// Points from a matrix: N×2 rows (x, y), 2×N columns, or a vector of y values at x = 1, 2, ….
 /// Point data with more points than this is drawn without dots.
 pub const MARKER_LIMIT: usize = 30;
 
-fn data_trace(label: &str, m: &Matrix) -> Trace {
-    let at = |i, j| m.get(i, j).re;
-    let pts: Vec<[f64; 2]> = if m.cols == 2 {
-        (0..m.rows).map(|i| [at(i, 0), at(i, 1)]).collect()
+fn data_trace(label: &str, m: &Matrix, view: &View) -> Trace {
+    let point = |x: Scalar, y: Scalar| -> Result<[f64; 2], String> {
+        Ok([
+            on_axis(&x, view.x_unit, "x-axis")?,
+            on_axis(&y, view.y_unit, view.y_name)?,
+        ])
+    };
+    let pts: Result<Vec<[f64; 2]>, String> = if m.cols == 2 {
+        (0..m.rows)
+            .map(|i| point(m.get(i, 0), m.get(i, 1)))
+            .collect()
     } else if m.rows == 2 {
-        (0..m.cols).map(|j| [at(0, j), at(1, j)]).collect()
+        (0..m.cols)
+            .map(|j| point(m.get(0, j), m.get(1, j)))
+            .collect()
     } else if m.cols == 1 || m.rows == 1 {
         m.data
             .iter()
             .enumerate()
-            .map(|(k, s)| [(k + 1) as f64, s.re])
+            .map(|(k, s)| Ok([(k + 1) as f64, on_axis(s, view.y_unit, view.y_name)?]))
             .collect()
     } else {
         return error_trace(
@@ -325,8 +579,28 @@ fn data_trace(label: &str, m: &Matrix) -> Trace {
             ),
         );
     };
+    let pts = match pts {
+        Ok(p) => p,
+        Err(e) => return error_trace(label, e),
+    };
+    // a log axis has no place for zero and negative values
+    let shown = |p: &[f64; 2]| {
+        p[0].is_finite()
+            && p[1].is_finite()
+            && (p[0] > 0.0 || !view.x.log)
+            && (p[1] > 0.0 || !view.y_log)
+    };
+    if (view.x.log || view.y_log) && !pts.iter().any(shown) {
+        return error_trace(label, NOT_POSITIVE);
+    }
+    let labels = split_statements(view.names)
+        .into_iter()
+        .zip(&pts)
+        .map(|(name, p)| (*p, name.trim().to_string()))
+        .filter(|(p, name)| shown(p) && !name.is_empty())
+        .collect();
     let segments: Vec<Vec<[f64; 2]>> = pts
-        .split(|p| !(p[0].is_finite() && p[1].is_finite()))
+        .split(|p| !shown(p))
         .filter(|s| !s.is_empty())
         .map(<[[f64; 2]]>::to_vec)
         .collect();
@@ -337,6 +611,8 @@ fn data_trace(label: &str, m: &Matrix) -> Trace {
         segments,
         markers,
         line: true,
+        right: false,
+        labels,
         error: None,
     }
 }
@@ -454,9 +730,10 @@ fn edge(f: &mut dyn FnMut(f64) -> Option<f64>, good: [f64; 2], bad: f64) -> [f64
 /// A y range that shows the data, ignoring far outliers (poles like tan at π/2).
 /// Points count by the x-distance they cover, so the extra samples that
 /// refinement puts near a pole do not pull the range out.
-fn fit_y(traces: &[Trace], x0: f64, x1: f64) -> [f64; 2] {
+/// On a log axis everything is measured in decades.
+fn fit_y(traces: &[Trace], right: bool, x0: f64, x1: f64, log: bool) -> [f64; 2] {
     let mut pts: Vec<(f64, f64)> = Vec::new(); // (y, weight)
-    for t in traces {
+    for t in traces.iter().filter(|t| t.right == right) {
         for seg in &t.segments {
             for (k, p) in seg.iter().enumerate() {
                 if !t.markers && (p[0] < x0 || p[0] > x1) {
@@ -469,12 +746,12 @@ fn fit_y(traces: &[Trace], x0: f64, x1: f64) -> [f64; 2] {
                     let b = seg[(k + 1).min(seg.len() - 1)][0];
                     ((b - a) / 2.0).max(1e-300)
                 };
-                pts.push((p[1], w));
+                pts.push((if log { p[1].log10() } else { p[1] }, w));
             }
         }
     }
     if pts.is_empty() {
-        return [-1.0, 1.0];
+        return if log { [1.0, 10.0] } else { [-1.0, 1.0] };
     }
     pts.sort_by(|a, b| a.0.total_cmp(&b.0));
     let total: f64 = pts.iter().map(|p| p.1).sum();
@@ -497,48 +774,17 @@ fn fit_y(traces: &[Trace], x0: f64, x1: f64) -> [f64; 2] {
     if hi - qhi > 3.0 * core {
         hi = qhi + core * 0.5;
     }
-    if hi - lo < 1e-12 * hi.abs().max(1.0) {
-        return [lo - 1.0, hi + 1.0];
+    let pad = if hi - lo < 1e-12 * hi.abs().max(1.0) {
+        1.0
+    } else {
+        (hi - lo) * 0.06
+    };
+    let range = [lo - pad, hi + pad];
+    if log {
+        range.map(|v| 10f64.powf(v))
+    } else {
+        range
     }
-    let pad = (hi - lo) * 0.06;
-    [lo - pad, hi + pad]
-}
-
-/// Round tick positions ("nice numbers": 1, 2 or 5 × 10ⁿ) covering `[lo, hi]`.
-pub fn ticks(lo: f64, hi: f64, target: usize) -> (Vec<f64>, f64) {
-    let span = hi - lo;
-    if !(span > 0.0 && span.is_finite()) {
-        return (vec![lo], 1.0);
-    }
-    let raw = span / target.max(1) as f64;
-    let mag = 10f64.powf(raw.log10().floor());
-    let step = mag
-        * match raw / mag {
-            n if n < 1.5 => 1.0,
-            n if n < 3.0 => 2.0,
-            n if n < 7.0 => 5.0,
-            _ => 10.0,
-        };
-    let mut out = Vec::new();
-    let mut k = (lo / step).ceil();
-    while k * step <= hi + step * 1e-9 && out.len() < 1000 {
-        let v = k * step;
-        out.push(if v.abs() < step * 1e-9 { 0.0 } else { v });
-        k += 1.0;
-    }
-    (out, step)
-}
-
-/// Tick label with just enough decimals for `step`: `0.5`, `-2`, `1e+06`.
-pub fn tick_label(v: f64, step: f64) -> String {
-    if v == 0.0 {
-        return "0".into();
-    }
-    if v.abs() >= 1e6 || v.abs() < 1e-4 {
-        return format!("{v:.1e}").replace("e", "·10^").replace(".0·", "·");
-    }
-    let decimals = (-step.log10().floor()).max(0.0) as usize;
-    format!("{v:.decimals$}").replace('-', "−")
 }
 
 /// Colors of successive traces (readable on white and on dark backgrounds).
@@ -561,138 +807,130 @@ pub fn to_svg(spec: &PlotSpec, data: &PlotData) -> String {
 /// Like [`to_svg`], with a unique id for the clip path (several plots on one HTML page).
 pub fn to_svg_with_id(spec: &PlotSpec, data: &PlotData, id: &str) -> String {
     let (w, h) = (spec.width.max(120.0) as f64, spec.height.max(90.0) as f64);
-    let (ml, mr, mt, mb) = (52.0, 12.0, 10.0, 28.0);
-    let (pw, ph) = (w - ml - mr, h - mt - mb);
-    let [x0, x1] = data.x_range;
-    let [y0, y1] = data.y_range;
-    let sx = |x: f64| ml + (x - x0) / (x1 - x0) * pw;
-    let sy = |y: f64| mt + (y1 - y) / (y1 - y0) * ph;
+    let frame = Frame::new(spec, Some(data), w, h);
+    let [left, top, right, bottom] = frame.area;
+    let (pw, ph) = (right - left, bottom - top);
+    let esc = |t: &str| {
+        t.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    };
     let mut s = String::new();
     let _ = writeln!(
         s,
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="sans-serif" font-size="11">"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="sans-serif" font-size="{NUMBER_SIZE}">"#
     );
     let _ = writeln!(s, r#"<rect width="{w}" height="{h}" fill="white"/>"#);
     let _ = writeln!(
         s,
-        r#"<defs><clipPath id="{id}"><rect x="{ml}" y="{mt}" width="{pw}" height="{ph}"/></clipPath></defs>"#
+        r#"<defs><clipPath id="{id}"><rect x="{left}" y="{top}" width="{pw}" height="{ph}"/></clipPath></defs>"#
     );
-    let (xt, xstep) = ticks(x0, x1, (pw / 70.0).max(2.0) as usize);
-    let (yt, ystep) = ticks(y0, y1, (ph / 40.0).max(2.0) as usize);
-    for &x in &xt {
-        if spec.grid {
-            let _ = writeln!(
-                s,
-                r##"<line x1="{0:.2}" y1="{mt}" x2="{0:.2}" y2="{1:.2}" stroke="#e5e7eb"/>"##,
-                sx(x),
-                mt + ph
-            );
-        }
-        let label = tick_label(x, xstep);
+    for (kind, a, b) in &frame.lines {
+        let color = match kind {
+            LineKind::Grid => "#e5e7eb",
+            LineKind::Fine => "#f1f2f4",
+            LineKind::Axis => "#888",
+        };
         let _ = writeln!(
             s,
-            r##"<text x="{:.2}" y="{:.2}" text-anchor="middle" fill="#444">{label}</text>"##,
-            sx(x),
-            mt + ph + 16.0
-        );
-    }
-    for &y in &yt {
-        if spec.grid {
-            let _ = writeln!(
-                s,
-                r##"<line x1="{ml}" y1="{0:.2}" x2="{1:.2}" y2="{0:.2}" stroke="#e5e7eb"/>"##,
-                sy(y),
-                ml + pw
-            );
-        }
-        let label = tick_label(y, ystep);
-        let _ = writeln!(
-            s,
-            r##"<text x="{:.2}" y="{:.2}" text-anchor="end" fill="#444">{label}</text>"##,
-            ml - 6.0,
-            sy(y) + 4.0
-        );
-    }
-    if x0 < 0.0 && x1 > 0.0 {
-        let _ = writeln!(
-            s,
-            r##"<line x1="{0:.2}" y1="{mt}" x2="{0:.2}" y2="{1:.2}" stroke="#888"/>"##,
-            sx(0.0),
-            mt + ph
-        );
-    }
-    if y0 < 0.0 && y1 > 0.0 {
-        let _ = writeln!(
-            s,
-            r##"<line x1="{ml}" y1="{0:.2}" x2="{1:.2}" y2="{0:.2}" stroke="#888"/>"##,
-            sy(0.0),
-            ml + pw
+            r#"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" stroke="{color}"/>"#,
+            a[0], a[1], b[0], b[1]
         );
     }
     let _ = writeln!(
         s,
-        r##"<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#888"/>"##
+        r##"<rect x="{left}" y="{top}" width="{pw}" height="{ph}" fill="none" stroke="#888"/>"##
     );
     let _ = writeln!(
         s,
         r#"<g clip-path="url(#{id})" fill="none" stroke-width="1.6" stroke-linejoin="round">"#
     );
-    for (k, t) in data.traces.iter().enumerate() {
+    let rgb = |k: usize| {
         let (r, g, b) = COLORS[k % COLORS.len()];
+        format!("rgb({r},{g},{b})")
+    };
+    for (k, t) in data.traces.iter().enumerate() {
+        let color = rgb(k);
         for seg in &t.segments {
-            let pts: Vec<String> = seg
-                .iter()
-                .map(|p| format!("{:.2},{:.2}", sx(p[0]), sy(p[1]).clamp(-1e4, 1e4)))
-                .collect();
+            let pts: Vec<[f64; 2]> = seg.iter().map(|p| frame.place(*p, t.right)).collect();
             if t.line {
+                let list: Vec<String> = pts
+                    .iter()
+                    .map(|p| format!("{:.2},{:.2}", p[0], p[1]))
+                    .collect();
                 let _ = writeln!(
                     s,
-                    r#"<polyline stroke="rgb({r},{g},{b})" points="{}"/>"#,
-                    pts.join(" ")
+                    r#"<polyline stroke="{color}" points="{}"/>"#,
+                    list.join(" ")
                 );
             }
             if t.markers {
-                for p in seg {
-                    let rad = if t.line { 2.5 } else { 3.0 };
+                let rad = if t.line { 2.5 } else { 3.0 };
+                for [x, y] in pts {
                     let _ = writeln!(
                         s,
-                        r#"<circle cx="{:.2}" cy="{:.2}" r="{rad}" fill="rgb({r},{g},{b})"/>"#,
-                        sx(p[0]),
-                        sy(p[1])
+                        r#"<circle cx="{x:.2}" cy="{y:.2}" r="{rad}" fill="{color}"/>"#
                     );
                 }
             }
         }
     }
     let _ = writeln!(s, "</g>");
+    for l in &frame.labels {
+        let (x, y) = (l.at[0], l.at[1]);
+        let anchor = match l.align {
+            Align::Start => "start",
+            Align::Middle => "middle",
+            Align::End => "end",
+        };
+        let color = l.trace.map_or("#444".to_string(), rgb);
+        let size = if l.title { TITLE_SIZE } else { NUMBER_SIZE };
+        let turn = if l.upright {
+            format!(r#" transform="rotate(-90 {x:.2} {y:.2})""#)
+        } else {
+            String::new()
+        };
+        // from the middle of the text to its baseline: a third of its size
+        let _ = writeln!(
+            s,
+            r#"<text x="{x:.2}" y="{:.2}" text-anchor="{anchor}" font-size="{size}" fill="{color}"{turn}>{}</text>"#,
+            y + size / 3.0,
+            esc(&l.text)
+        );
+    }
     if spec.legend {
         for (k, t) in data.traces.iter().enumerate() {
-            let (r, g, b) = COLORS[k % COLORS.len()];
-            let y = mt + 14.0 + 15.0 * k as f64;
-            let x = ml + 10.0;
-            let label = t
-                .label
-                .replace('&', "&amp;")
-                .replace('<', "&lt;")
-                .replace('>', "&gt;");
+            let color = rgb(k);
+            let y = top + 14.0 + 15.0 * k as f64;
+            let x = left + 10.0;
+            let label = esc(&t.label);
+            let side = if t.right { RIGHT_AXIS } else { "" };
+            // readable over a curve
+            let long = (t.label.chars().count() + side.len()) as f64 * 6.0 + 26.0;
+            let _ = writeln!(
+                s,
+                r#"<rect x="{}" y="{}" width="{long}" height="15" fill="white" fill-opacity="0.85"/>"#,
+                x - 3.0,
+                y - 11.5
+            );
             if t.line {
                 let _ = writeln!(
                     s,
-                    r#"<line x1="{x}" y1="{0}" x2="{1}" y2="{0}" stroke="rgb({r},{g},{b})" stroke-width="2"/>"#,
+                    r#"<line x1="{x}" y1="{0}" x2="{1}" y2="{0}" stroke="{color}" stroke-width="2"/>"#,
                     y - 4.0,
                     x + 16.0
                 );
             } else {
                 let _ = writeln!(
                     s,
-                    r#"<circle cx="{}" cy="{}" r="3" fill="rgb({r},{g},{b})"/>"#,
+                    r#"<circle cx="{}" cy="{}" r="3" fill="{color}"/>"#,
                     x + 8.0,
                     y - 4.0
                 );
             }
             let _ = writeln!(
                 s,
-                r##"<text x="{}" y="{y}" fill="#222">{label}</text>"##,
+                r##"<text x="{}" y="{y}" fill="#222">{label}{side}</text>"##,
                 x + 21.0
             );
         }
@@ -785,12 +1023,14 @@ mod tests {
     #[test]
     fn zoom_and_pan() {
         let mut s = PlotSpec::new(&["x"], -10.0, 10.0);
-        s.zoom(0.5, Some(0.0), None, [-1.0, 1.0]);
+        let data = compute(&Env::new(), &s);
+        s.zoom(&Axes::of(&s, Some(&data)), 0.5, Some(0.5), None);
         assert_eq!((s.x_min, s.x_max, s.y_min), (-5.0, 5.0, None));
-        s.zoom(2.0, Some(5.0), Some(1.0), [-1.0, 1.0]);
+        (s.y_min, s.y_max) = (Some(-1.0), Some(1.0));
+        s.zoom(&Axes::of(&s, None), 2.0, Some(1.0), Some(1.0));
         assert_eq!((s.x_min, s.x_max), (-15.0, 5.0));
         assert_eq!((s.y_min, s.y_max), (Some(-3.0), Some(1.0)));
-        s.pan(1.0, 0.5, [-3.0, 1.0]);
+        s.pan(&Axes::of(&s, None), 0.05, 0.125);
         assert_eq!(
             (s.x_min, s.x_max, s.y_min, s.y_max),
             (-14.0, 6.0, Some(-2.5), Some(1.5))
@@ -798,13 +1038,67 @@ mod tests {
     }
 
     #[test]
-    fn nice_ticks() {
-        assert_eq!(ticks(-1.0, 1.0, 4).0, vec![-1.0, -0.5, 0.0, 0.5, 1.0]);
+    fn axis_units() {
+        let env = env("w := 10 kN/m\nL := 6 m\nM(x) := w*x*(L - x)/2");
+        let mut s = PlotSpec::new(&["M", "w*x"], 0.0, 6.0);
+        s.x_unit = "m".into();
+        s.y_unit = "kN*m".into();
+        s.x_title = "x".into();
+        let d = compute(&env, &s);
+        let top = d.traces[0].segments[0].iter().map(|p| p[1]);
+        assert!((top.fold(0.0, f64::max) - 45.0).abs() < 0.01, "in kN·m");
+        let e = d.traces[1].error.as_deref().unwrap();
+        assert!(e.contains("units do not match"), "{e}");
+        assert_eq!(s.captions(), ["x [m]", "[kN·m]", ""]);
+        // points with units; zero needs none; plain numbers are not kN·m
+        s.traces = vec!["[0, 0; 2 m, 5 kN*m]".into(), "[1, 2; 3, 4]".into()];
+        let d = compute(&env, &s);
+        assert_eq!(d.traces[0].segments[0], vec![[0.0, 0.0], [2.0, 5.0]]);
+        assert!(d.traces[1].error.is_some());
+        s.x_unit = "nope".into();
+        assert!(compute(&env, &s).error.unwrap().contains("x-axis"));
+    }
+
+    #[test]
+    fn log_axes() {
+        let mut s = PlotSpec::new(&["x^2", "-x"], 0.1, 1000.0);
+        (s.x_log, s.y_log) = (true, true);
+        let d = compute(&Env::new(), &s);
+        let p = &d.traces[0].segments[0];
+        // evenly spaced in the logarithm; a power is a straight line
+        assert!((p[1][0] / p[0][0] - p[2][0] / p[1][0]).abs() < 1e-9);
+        assert!((p[7][1] / p[7][0].powi(2) - 1.0).abs() < 1e-9);
+        assert!(d.y_range[0] > 0.0 && d.y_range[0] < 0.01 && d.y_range[1] > 1e6);
+        assert!(d.traces[1].error.as_deref().unwrap().contains("above zero"));
+        assert!(d.error.is_none());
+        s.x_min = 0.0;
+        let e = compute(&Env::new(), &s).error.unwrap();
+        assert!(e.contains("x-axis is logarithmic"), "{e}");
+    }
+
+    #[test]
+    fn second_axis_and_point_names() {
+        let mut s = PlotSpec::new(&["x", "100*x", "[1, 2; 3, 4; 5, 6]"], 0.0, 10.0);
+        s.set_right(1, true);
+        s.set_labels(2, "LC1; ; <LC3>".into());
+        s.y2_title = "force".into();
+        let d = compute(&Env::new(), &s);
+        assert!(d.y_range[1] < 11.0 && d.y2_range.unwrap()[1] > 1000.0);
         assert_eq!(
-            ticks(0.0, 100.0, 5).0,
-            vec![0.0, 20.0, 40.0, 60.0, 80.0, 100.0]
+            d.traces[2].labels,
+            [([1.0, 2.0], "LC1".into()), ([5.0, 6.0], "<LC3>".into())]
         );
-        assert_eq!(tick_label(0.5, 0.5), "0.5");
-        assert_eq!(tick_label(-2.0, 1.0), "−2");
+        let svg = to_svg(&s, &d);
+        assert!(svg.contains("&lt;LC3&gt;") && svg.contains("rotate(-90"));
+        assert!(svg.contains("100*x (right axis)"));
+        // both y-axes move together, each by its own scale
+        let axes = Axes::of(&s, Some(&d));
+        s.pan(&axes, 0.0, 0.5);
+        let half = |r: [f64; 2]| r[0] + (r[1] - r[0]) / 2.0;
+        assert!((s.y_min.unwrap() - half(d.y_range)).abs() < 1e-9);
+        assert!((s.y2_min.unwrap() - half(d.y2_range.unwrap())).abs() < 1e-9);
+        s.fit();
+        s.set_right(1, false);
+        assert!(s.right.is_empty() && s.y2_min.is_none());
     }
 }

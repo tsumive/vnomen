@@ -6,18 +6,16 @@
 
 use crate::VnomenApp;
 use crate::math_render::MathLayout;
+use eframe::egui::epaint::TextShape;
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, DragValue, FontId, Id, Painter, Pos2, Rect, Sense, Shape,
     Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2, pos2, vec2,
 };
-use engine::plot::{tick_label, ticks};
+use engine::axis::{Align, Axes, Axis, Frame, Label, LineKind, NUMBER_SIZE, TITLE_SIZE};
+use engine::plot::{RIGHT_AXIS, TraceStyle};
 use engine::worksheet::split_statements;
 use engine::{PlotData, PlotSpec, RegionKind, RegionResult};
 
-const MARGIN_L: f32 = 50.0;
-const MARGIN_R: f32 = 10.0;
-const MARGIN_T: f32 = 8.0;
-const MARGIN_B: f32 = 24.0;
 /// Height of the trace/range editor under a plot being edited.
 pub const PANEL_H: f32 = 62.0;
 pub const MIN_SIZE: Vec2 = vec2(180.0, 120.0);
@@ -26,159 +24,83 @@ pub fn trace_color(k: usize) -> Color32 {
     crate::palette::series(k)
 }
 
-/// The axes inside a plot drawn at canvas zoom `z`.
-fn area_of(outer: Rect, z: f32) -> Rect {
-    Rect::from_min_max(
-        outer.min + vec2(MARGIN_L, MARGIN_T) * z,
-        outer.max - vec2(MARGIN_R, MARGIN_B) * z,
-    )
+/// A plot as laid out on the screen: the engine's [`Frame`] at a place and zoom.
+struct Placed {
+    frame: Frame,
+    at: Pos2,
+    z: f32,
 }
 
-/// Data ↔ screen coordinates of one plot.
-struct Mapping {
-    area: Rect,
-    x: [f64; 2],
-    y: [f64; 2],
-}
-
-impl Mapping {
-    fn to_screen(&self, p: [f64; 2]) -> Pos2 {
-        let fx = (p[0] - self.x[0]) / (self.x[1] - self.x[0]);
-        let fy = (p[1] - self.y[0]) / (self.y[1] - self.y[0]);
-        // keep far-off points finite for f32 (the clip rect hides them)
-        pos2(
-            self.area.min.x + (fx.clamp(-1e4, 1e4) as f32) * self.area.width(),
-            self.area.max.y - (fy.clamp(-1e4, 1e4) as f32) * self.area.height(),
-        )
+impl Placed {
+    fn new(outer: Rect, spec: &PlotSpec, data: Option<&PlotData>, z: f32) -> Self {
+        let size = outer.size() / z;
+        Self {
+            frame: Frame::new(spec, data, size.x as f64, size.y as f64),
+            at: outer.min,
+            z,
+        }
     }
 
-    fn to_data(&self, s: Pos2) -> [f64; 2] {
-        let fx = ((s.x - self.area.min.x) / self.area.width()) as f64;
-        let fy = ((self.area.max.y - s.y) / self.area.height()) as f64;
-        [
-            self.x[0] + fx * (self.x[1] - self.x[0]),
-            self.y[0] + fy * (self.y[1] - self.y[0]),
-        ]
+    fn pos(&self, [x, y]: [f64; 2]) -> Pos2 {
+        self.at + vec2(x as f32, y as f32) * self.z
     }
 
-    /// Data units per screen point, (x, y).
-    fn per_point(&self) -> (f64, f64) {
+    /// The rectangle inside the axes.
+    fn area(&self) -> Rect {
+        let [l, t, r, b] = self.frame.area;
+        Rect::from_min_max(self.pos([l, t]), self.pos([r, b]))
+    }
+
+    /// Where a screen point is along the axes: x to the right, y upwards, 0 to 1.
+    fn along(&self, p: Pos2) -> (f64, f64) {
+        let a = self.area();
         (
-            (self.x[1] - self.x[0]) / self.area.width() as f64,
-            (self.y[1] - self.y[0]) / self.area.height() as f64,
+            ((p.x - a.min.x) / a.width()) as f64,
+            ((a.max.y - p.y) / a.height()) as f64,
         )
-    }
-}
-
-fn mapping(outer: Rect, spec: &PlotSpec, data: Option<&PlotData>, z: f32) -> Mapping {
-    let y = data.map_or(
-        [spec.y_min.unwrap_or(-1.0), spec.y_max.unwrap_or(1.0)],
-        |d| d.y_range,
-    );
-    Mapping {
-        area: area_of(outer, z),
-        x: [spec.x_min, spec.x_max],
-        y,
     }
 }
 
 /// Draw the whole plot (frame, grid, ticks, axes, traces, legend).
 fn paint(
     painter: &Painter,
-    outer: Rect,
+    placed: &Placed,
     spec: &PlotSpec,
     data: Option<&PlotData>,
     visuals: &egui::Visuals,
-    z: f32,
 ) {
-    let m = mapping(outer, spec, data, z);
-    let area = m.area;
+    let z = placed.z;
+    let area = placed.area();
     let dark = visuals.dark_mode;
     let text = visuals.text_color();
-    let grid = if dark {
-        Color32::from_gray(58)
+    let (grid, fine, axis, bg) = if dark {
+        (58, 40, 140, Color32::from_gray(24))
     } else {
-        Color32::from_gray(228)
+        (228, 241, 120, Color32::WHITE)
     };
-    let axis = if dark {
-        Color32::from_gray(140)
-    } else {
-        Color32::from_gray(120)
-    };
-    let bg = if dark {
-        Color32::from_gray(24)
-    } else {
-        Color32::WHITE
-    };
-    let font = FontId::proportional(11.0 * z);
+    let font = FontId::proportional(NUMBER_SIZE as f32 * z);
 
     painter.rect_filled(area, 0, bg);
-    let (xt, xstep) = ticks(
-        m.x[0],
-        m.x[1],
-        (area.width() / (70.0 * z)).max(2.0) as usize,
+    for (kind, a, b) in &placed.frame.lines {
+        let gray = match kind {
+            LineKind::Grid => grid,
+            LineKind::Fine => fine,
+            LineKind::Axis => axis,
+        };
+        painter.line_segment(
+            [placed.pos(*a), placed.pos(*b)],
+            Stroke::new(1.0, Color32::from_gray(gray)),
+        );
+    }
+    painter.rect_stroke(
+        area,
+        0,
+        Stroke::new(1.0, Color32::from_gray(axis)),
+        StrokeKind::Outside,
     );
-    let (yt, ystep) = ticks(
-        m.y[0],
-        m.y[1],
-        (area.height() / (38.0 * z)).max(2.0) as usize,
-    );
-    for &x in &xt {
-        let sx = m.to_screen([x, 0.0]).x;
-        if spec.grid {
-            painter.line_segment(
-                [pos2(sx, area.min.y), pos2(sx, area.max.y)],
-                Stroke::new(1.0, grid),
-            );
-        }
-        painter.line_segment(
-            [pos2(sx, area.max.y), pos2(sx, area.max.y + 3.0 * z)],
-            Stroke::new(1.0, axis),
-        );
-        painter.text(
-            pos2(sx, area.max.y + 5.0 * z),
-            Align2::CENTER_TOP,
-            tick_label(x, xstep),
-            font.clone(),
-            text,
-        );
+    for l in placed.frame.labels.iter().filter(|l| l.trace.is_none()) {
+        paint_label(painter, placed, l, text);
     }
-    for &y in &yt {
-        let sy = m.to_screen([0.0, y]).y;
-        if spec.grid {
-            painter.line_segment(
-                [pos2(area.min.x, sy), pos2(area.max.x, sy)],
-                Stroke::new(1.0, grid),
-            );
-        }
-        painter.line_segment(
-            [pos2(area.min.x - 3.0 * z, sy), pos2(area.min.x, sy)],
-            Stroke::new(1.0, axis),
-        );
-        painter.text(
-            pos2(area.min.x - 5.0 * z, sy),
-            Align2::RIGHT_CENTER,
-            tick_label(y, ystep),
-            font.clone(),
-            text,
-        );
-    }
-    // axes through the origin
-    if m.x[0] < 0.0 && m.x[1] > 0.0 {
-        let sx = m.to_screen([0.0, 0.0]).x;
-        painter.line_segment(
-            [pos2(sx, area.min.y), pos2(sx, area.max.y)],
-            Stroke::new(1.0, axis),
-        );
-    }
-    if m.y[0] < 0.0 && m.y[1] > 0.0 {
-        let sy = m.to_screen([0.0, 0.0]).y;
-        painter.line_segment(
-            [pos2(area.min.x, sy), pos2(area.max.x, sy)],
-            Stroke::new(1.0, axis),
-        );
-    }
-    painter.rect_stroke(area, 0, Stroke::new(1.0, axis), StrokeKind::Outside);
 
     let Some(data) = data else { return };
     let clipped = painter.with_clip_rect(area.intersect(painter.clip_rect()));
@@ -187,7 +109,7 @@ fn paint(
         for seg in &t.segments {
             let mut pts: Vec<Pos2> = seg
                 .iter()
-                .map(|p| m.to_screen(*p))
+                .map(|p| placed.pos(placed.frame.place(*p, t.right)))
                 .filter(|p| p.is_finite())
                 .collect();
             // repeated points make zero-length pieces, which the line drawing turns
@@ -208,6 +130,12 @@ fn paint(
         }
     }
 
+    for l in &placed.frame.labels {
+        if let Some(k) = l.trace {
+            paint_label(painter, placed, l, trace_color(k));
+        }
+    }
+
     if data.traces.is_empty() {
         painter.text(
             area.center(),
@@ -221,6 +149,7 @@ fn paint(
         for (k, t) in data.traces.iter().enumerate() {
             let (label, color) = match &t.error {
                 Some(e) => (format!("{}  ⚠ {e}", t.label), visuals.error_fg_color),
+                None if t.right => (format!("{}{RIGHT_AXIS}", t.label), text),
                 None => (t.label.clone(), text),
             };
             let x = area.min.x + 8.0 * z;
@@ -231,11 +160,29 @@ fn paint(
                 .map(|e| MathLayout::new(painter).expr(&e, 13.0 * z));
             let (size, draw): (Vec2, Box<dyn Fn(Pos2)>) = match math {
                 Some(b) => {
-                    let size = b.size();
+                    let math = b.size();
                     let painter = painter.clone();
+                    // which axis it reads on, after the formula
+                    let side = t.right.then(|| {
+                        painter.layout_no_wrap(
+                            RIGHT_AXIS.trim().to_string(),
+                            font.clone(),
+                            visuals.weak_text_color(),
+                        )
+                    });
+                    let gap = 5.0 * z;
+                    let size = side.as_ref().map_or(math, |g| {
+                        vec2(math.x + gap + g.size().x, math.y.max(g.size().y))
+                    });
                     (
                         size,
-                        Box::new(move |p: Pos2| b.paint(&painter, p + vec2(0.0, b.ascent), color)),
+                        Box::new(move |p: Pos2| {
+                            b.paint(&painter, p + vec2(0.0, b.ascent), color);
+                            if let Some(g) = &side {
+                                let y = (size.y - g.size().y) / 2.0;
+                                painter.galley(p + vec2(math.x + gap, y), g.clone(), color);
+                            }
+                        }),
                     )
                 }
                 None => {
@@ -269,6 +216,24 @@ fn paint(
     }
 }
 
+fn paint_label(painter: &Painter, placed: &Placed, l: &Label, color: Color32) {
+    let size = if l.title { TITLE_SIZE } else { NUMBER_SIZE } as f32 * placed.z;
+    let anchor = match l.align {
+        Align::Start => Align2::LEFT_CENTER,
+        Align::Middle => Align2::CENTER_CENTER,
+        Align::End => Align2::RIGHT_CENTER,
+    };
+    let at = placed.pos(l.at);
+    if !l.upright {
+        painter.text(at, anchor, &l.text, FontId::proportional(size), color);
+        return;
+    }
+    let galley = painter.layout_no_wrap(l.text.clone(), FontId::proportional(size), color);
+    let turned = TextShape::new(at - galley.size() / 2.0, galley, color)
+        .with_angle_and_anchor(-std::f32::consts::FRAC_PI_2, Align2::CENTER_CENTER);
+    painter.add(turned);
+}
+
 /// Scale text and widget sizes inside `ui` (controls drawn on the zoomed page).
 fn scale_style(ui: &mut Ui, z: f32) {
     let style = ui.style_mut();
@@ -292,33 +257,43 @@ impl VnomenApp {
         }
     }
 
-    /// The selected plot's spec and the y range shown now (for ribbon commands).
-    pub(crate) fn selected_plot(&mut self) -> Option<(u64, [f64; 2])> {
-        let id = self.selected?;
-        let y = self
-            .results
-            .get(&id)
-            .and_then(|r| r.plot.as_ref())
-            .map(|d| d.y_range);
-        let spec = self.plot_spec_mut(id)?;
-        let y = y.unwrap_or([spec.y_min.unwrap_or(-1.0), spec.y_max.unwrap_or(1.0)]);
-        Some((id, y))
+    /// The axes of plot `id` as shown now.
+    fn plot_axes(&self, id: u64) -> Option<Axes> {
+        let region = self.ws.regions.iter().find(|r| r.id == id)?;
+        let RegionKind::Plot(spec) = &region.kind else {
+            return None;
+        };
+        let data = self.results.get(&id).and_then(|r| r.plot.as_ref());
+        Some(Axes::of(spec, data))
     }
 
     /// Ribbon/keyboard: zoom the selected plot about its centre (`factor` < 1 zooms in).
     pub(crate) fn plot_zoom(&mut self, factor: f64) -> bool {
-        let Some((id, y)) = self.selected_plot() else {
+        let Some(axes) = self.selected.and_then(|id| self.plot_axes(id)) else {
             return false;
         };
-        let before = self.ws.clone();
-        let Some(spec) = self.plot_spec_mut(id) else {
-            return false;
+        self.plot_change(|s| s.zoom(&axes, factor, Some(0.5), Some(0.5)))
+    }
+
+    /// Put the selected plot on the clipboard as a picture, as Word gets it.
+    pub(crate) fn copy_plot_picture(&mut self) {
+        let picture = self.selected.and_then(|id| {
+            let region = self.ws.regions.iter().find(|r| r.id == id)?;
+            let RegionKind::Plot(spec) = &region.kind else {
+                return None;
+            };
+            let data = self.results.get(&id)?.plot.as_ref()?;
+            let svg = engine::plot::to_svg(spec, data);
+            crate::svg_png::svg_to_png(&svg, spec.width.max(120.0), spec.height.max(90.0))
+        });
+        let Some(png) = picture else {
+            self.status = "Select a plot first".into();
+            return;
         };
-        let cx = (spec.x_min + spec.x_max) / 2.0;
-        spec.zoom(factor, Some(cx), Some((y[0] + y[1]) / 2.0), y);
-        self.push_undo(before);
-        self.dirty = true;
-        true
+        self.status = match crate::pictures::copy_png(&png) {
+            Ok(()) => "Plot copied as a picture".into(),
+            Err(e) => format!("clipboard: {e}"),
+        };
     }
 
     /// Apply `f` to the selected plot as one undo step; false when no plot is selected.
@@ -419,14 +394,32 @@ impl VnomenApp {
         let z = self.canvas_zoom;
         let outer = Rect::from_min_size(top_left, vec2(spec.width, spec.height).max(MIN_SIZE) * z);
         let data = result.and_then(|r| r.plot.as_ref());
-        let map = mapping(outer, spec, data, z);
-        paint(ui.painter(), outer, spec, data, ui.visuals(), z);
+        let placed = Placed::new(outer, spec, data, z);
+        let area = placed.area();
+        paint(ui.painter(), &placed, spec, data, ui.visuals());
 
         let editing = self.editing == Some(id);
         let selected = self.is_selected(id);
         let resp = ui.interact(outer, self.wid("vnomen-plot", id), Sense::click_and_drag());
         if !self.printing && !editing {
-            resp.context_menu(|ui| self.region_clip_menu(ui, id));
+            resp.context_menu(|ui| {
+                let choose = |app: &mut Self| {
+                    app.group.clear();
+                    app.selected = Some(id);
+                };
+                if ui.button("Plot options…").clicked() {
+                    choose(self);
+                    self.plot_options.open = true;
+                    ui.close();
+                }
+                if ui.button("Copy as picture").clicked() {
+                    choose(self);
+                    self.copy_plot_picture();
+                    ui.close();
+                }
+                ui.separator();
+                self.region_clip_menu(ui, id)
+            });
         }
         let handle = Rect::from_min_size(outer.max - vec2(12.0, 12.0), vec2(12.0, 12.0));
         let hresp = ui.interact(handle, self.wid("vnomen-plot-size", id), Sense::drag());
@@ -491,7 +484,7 @@ impl VnomenApp {
         }
 
         // ── pan (inside the axes) or move (on the margin) ──
-        let in_area = |p: Option<Pos2>| p.is_some_and(|p| map.area.contains(p));
+        let in_area = |p: Option<Pos2>| p.is_some_and(|p| area.contains(p));
         if resp.drag_started() {
             self.plot_pan = in_area(resp.interact_pointer_pos());
             if self.plot_pan {
@@ -506,10 +499,10 @@ impl VnomenApp {
             let d = resp.drag_delta();
             if self.plot_pan {
                 ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-                let (px, py) = map.per_point();
-                let y = map.y;
+                let axes = placed.frame.axes;
                 if let Some(s) = self.plot_spec_mut(id) {
-                    s.pan(-d.x as f64 * px, d.y as f64 * py, y);
+                    let (tx, ty) = (-d.x / area.width(), d.y / area.height());
+                    s.pan(&axes, tx as f64, ty as f64);
                 }
                 self.dirty = true;
             } else {
@@ -540,17 +533,17 @@ impl VnomenApp {
 
         // ── wheel zoom (selected plot only, so the page still scrolls) ──
         if (selected || editing)
-            && let Some(p) = resp.hover_pos().filter(|p| map.area.contains(*p))
+            && let Some(p) = resp.hover_pos().filter(|p| area.contains(*p))
         {
             let (scroll, zoom) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
             let factor = (-(scroll as f64) * 0.0025).exp() / zoom as f64;
             if (factor - 1.0).abs() > 1e-6 {
-                let [cx, cy] = map.to_data(p);
+                let (tx, ty) = placed.along(p);
                 let (shift, ctrl) = ui.input(|i| (i.modifiers.shift, i.modifiers.command));
-                let y = map.y;
+                let axes = placed.frame.axes;
                 if let Some(s) = self.plot_spec_mut(id) {
                     // Shift: x only; Ctrl: y only
-                    s.zoom(factor, (!ctrl).then_some(cx), (!shift).then_some(cy), y);
+                    s.zoom(&axes, factor, (!ctrl).then_some(tx), (!shift).then_some(ty));
                 }
                 ui.ctx().input_mut(|i| {
                     i.smooth_scroll_delta = Vec2::ZERO;
@@ -562,7 +555,7 @@ impl VnomenApp {
 
         if resp.double_clicked() {
             if let Some(s) = self.plot_spec_mut(id) {
-                (s.y_min, s.y_max) = (None, None);
+                s.fit();
             }
             self.dirty = true;
         } else if resp.clicked() && !editing {
@@ -595,7 +588,7 @@ impl VnomenApp {
         let z = self.canvas_zoom;
         let panel = Rect::from_min_size(
             outer.left_bottom() + vec2(0.0, 6.0 * z),
-            vec2(spec.width.max(380.0), PANEL_H) * z,
+            vec2(spec.width.max(460.0), PANEL_H) * z,
         );
         let fill = ui.visuals().extreme_bg_color;
         ui.painter().rect(
@@ -639,10 +632,18 @@ impl VnomenApp {
                 ui.label("to");
                 ui.add(DragValue::new(&mut new.x_max).speed(speed).max_decimals(6));
                 ui.separator();
+                if ui
+                    .button("Options…")
+                    .on_hover_text("Axis titles and units, log scales, a second y-axis, names of points")
+                    .clicked()
+                {
+                    self.plot_options.open = true;
+                }
+                ui.separator();
                 let mut auto = new.y_min.is_none() && new.y_max.is_none();
                 if ui.checkbox(&mut auto, "auto y").on_hover_text("Fit y to the curves (double-click the plot)").changed() {
                     if auto {
-                        (new.y_min, new.y_max) = (None, None);
+                        new.fit();
                     } else {
                         let y = self.results.get(&id).and_then(|r| r.plot.as_ref()).map_or([-1.0, 1.0], |d| d.y_range);
                         (new.y_min, new.y_max) = (Some(y[0]), Some(y[1]));
@@ -678,4 +679,246 @@ impl VnomenApp {
         self.plot_text = Some((id, buf));
         panel
     }
+}
+
+/// The Plot options window: what does not fit in the strip under a plot.
+#[derive(Default)]
+pub(crate) struct PlotOptions {
+    pub open: bool,
+    /// When the last change was made here (see `UNDO_PAUSE`).
+    changed_at: Option<f64>,
+}
+
+impl VnomenApp {
+    pub(crate) fn plot_options_window(&mut self, ctx: &egui::Context) {
+        if !self.plot_options.open {
+            return;
+        }
+        let mut open = true;
+        let plot = self
+            .selected
+            .and_then(|id| Some((id, self.plot_spec_mut(id)?.clone())));
+        let axes = plot.as_ref().and_then(|(id, _)| self.plot_axes(*id));
+        let errors = plot
+            .as_ref()
+            .and_then(|(id, _)| self.results.get(id)?.error.as_ref())
+            .map(|e| e.message.clone());
+        let mut copy = false;
+        let mut new = plot.as_ref().map(|p| p.1.clone());
+        egui::Window::new("Plot options")
+            .open(&mut open)
+            .default_width(560.0)
+            .resizable(false)
+            .collapsible(false)
+            .show(ctx, |ui| {
+                let (Some(spec), Some(axes)) = (&mut new, axes) else {
+                    ui.weak("Select a plot to change it.");
+                    return;
+                };
+                axes_ui(ui, spec, &axes);
+                ui.add_space(8.0);
+                ui.separator();
+                traces_ui(ui, spec);
+                ui.add_space(6.0);
+                if let Some(e) = errors {
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(e).color(ui.visuals().error_fg_color))
+                            .wrap(),
+                    );
+                }
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut spec.grid, "Grid");
+                    ui.checkbox(&mut spec.legend, "Legend");
+                    copy = ui
+                        .button("Copy as picture")
+                        .on_hover_text("For Word, PowerPoint, e-mail and other programs")
+                        .clicked();
+                });
+            });
+        if let (Some((id, before)), Some(new)) = (plot, new)
+            && new != before
+        {
+            let now = ctx.input(|i| i.time);
+            let last = self.plot_options.changed_at.replace(now);
+            // while the plot is being edited, its edit is one undo step already
+            if self.edit_snapshot.is_none()
+                && last.is_none_or(|t| now - t > crate::pages::UNDO_PAUSE)
+            {
+                self.push_undo(self.ws.clone());
+            }
+            if let Some(s) = self.plot_spec_mut(id) {
+                *s = new;
+            }
+            self.dirty = true;
+        }
+        if copy {
+            self.copy_plot_picture();
+        }
+        self.plot_options.open = open;
+        if !open {
+            self.plot_options.changed_at = None;
+        }
+    }
+}
+
+/// Title, unit, scale and range of each axis.
+fn axes_ui(ui: &mut Ui, s: &mut PlotSpec, axes: &Axes) {
+    egui::Grid::new("vnomen-plot-axes")
+        .num_columns(5)
+        .spacing([10.0, 6.0])
+        .show(ui, |ui| {
+            for head in ["", "Title", "Unit", "Scale", "Range"] {
+                ui.strong(head);
+            }
+            ui.end_row();
+            let text = |ui: &mut Ui, v: &mut String, w: f32, hint: &str| {
+                ui.add_sized([w, 20.0], TextEdit::singleline(v).hint_text(hint));
+            };
+            let number = |ui: &mut Ui, v: &mut f64, axis: &Axis| {
+                let speed = if axis.log {
+                    v.abs() * 0.02
+                } else {
+                    (axis.max - axis.min).abs() * 0.005
+                };
+                ui.add(DragValue::new(v).speed(speed.max(1e-9)).max_decimals(6));
+            };
+            // x: always a fixed range
+            ui.label("x");
+            text(ui, &mut s.x_title, 170.0, "");
+            text(ui, &mut s.x_unit, 70.0, "e.g. m");
+            if ui.checkbox(&mut s.x_log, "log").changed() && s.x_log && s.x_min <= 0.0 {
+                // a log scale starts above zero
+                s.x_max = if s.x_max > 0.0 { s.x_max } else { 100.0 };
+                s.x_min = s.x_max / 1000.0;
+            }
+            ui.horizontal(|ui| {
+                number(ui, &mut s.x_min, &axes.x);
+                ui.label("to");
+                number(ui, &mut s.x_max, &axes.x);
+                if s.x_max <= s.x_min {
+                    s.x_max = s.x_min + (axes.x.max - axes.x.min).abs().max(1e-6);
+                }
+            });
+            ui.end_row();
+            let has_right = s.right.contains(&true);
+            let rows = [
+                (
+                    "y",
+                    &mut s.y_title,
+                    &mut s.y_unit,
+                    &mut s.y_log,
+                    &mut s.y_min,
+                    &mut s.y_max,
+                    Some(axes.y),
+                ),
+                (
+                    "right",
+                    &mut s.y2_title,
+                    &mut s.y2_unit,
+                    &mut s.y2_log,
+                    &mut s.y2_min,
+                    &mut s.y2_max,
+                    axes.y2,
+                ),
+            ];
+            for (name, title, unit, log, lo, hi, axis) in rows {
+                if name == "right" && !has_right {
+                    continue;
+                }
+                ui.label(name);
+                text(ui, title, 170.0, "");
+                text(ui, unit, 70.0, "e.g. kN*m");
+                if ui.checkbox(log, "log").changed() {
+                    (*lo, *hi) = (None, None);
+                }
+                ui.horizontal(|ui| {
+                    let mut auto = lo.is_none() || hi.is_none();
+                    let shown = axis.map_or([-1.0, 1.0], |a| [a.min, a.max]);
+                    if ui
+                        .checkbox(&mut auto, "auto")
+                        .on_hover_text("Fit to the curves")
+                        .changed()
+                    {
+                        (*lo, *hi) = if auto {
+                            (None, None)
+                        } else {
+                            (Some(shown[0]), Some(shown[1]))
+                        };
+                    }
+                    if let (Some(a), Some(b), Some(axis)) = (lo.as_mut(), hi.as_mut(), &axis) {
+                        number(ui, a, axis);
+                        ui.label("to");
+                        number(ui, b, axis);
+                        if *b <= *a {
+                            *b = *a + 1e-6_f64.max(a.abs() * 1e-6);
+                        }
+                    }
+                });
+                ui.end_row();
+            }
+        });
+    ui.weak("With a unit, x carries it in the formulas and the ranges are in it.");
+}
+
+/// How each trace is drawn, its axis, and the names of its points.
+fn traces_ui(ui: &mut Ui, s: &mut PlotSpec) {
+    if s.traces.is_empty() {
+        ui.weak("No traces yet: click the plot and type functions of x.");
+        return;
+    }
+    egui::ScrollArea::vertical()
+        .max_height(220.0)
+        .show(ui, |ui| {
+            egui::Grid::new("vnomen-plot-traces-options")
+                .num_columns(4)
+                .spacing([10.0, 6.0])
+                .show(ui, |ui| {
+                    for head in ["Trace", "Drawn as", "Axis", "Names of points"] {
+                        ui.strong(head);
+                    }
+                    ui.end_row();
+                    for k in 0..s.traces.len() {
+                        ui.scope(|ui| {
+                            ui.set_max_width(130.0);
+                            let name = egui::RichText::new(&s.traces[k]).color(trace_color(k));
+                            ui.add(egui::Label::new(name).truncate());
+                        });
+                        let mut style = s.style(k);
+                        egui::ComboBox::from_id_salt(("vnomen-trace-style", k))
+                            .selected_text(style.label())
+                            .width(120.0)
+                            .show_ui(ui, |ui| {
+                                for t in TraceStyle::ALL {
+                                    ui.selectable_value(&mut style, t, t.label());
+                                }
+                            });
+                        if style != s.style(k) {
+                            s.set_style(Some(k), style);
+                        }
+                        let mut right = s.is_right(k);
+                        if ui
+                            .checkbox(&mut right, "right")
+                            .on_hover_text("Read this trace on a second y-axis at the right")
+                            .changed()
+                        {
+                            s.set_right(k, right);
+                        }
+                        let mut names = s.labels_of(k).to_string();
+                        if ui
+                            .add_sized(
+                                [170.0, 20.0],
+                                TextEdit::singleline(&mut names).hint_text("LC1; LC2; LC3"),
+                            )
+                            .on_hover_text(
+                                "For a trace of data points: a name beside each, ';' between them",
+                            )
+                            .changed()
+                        {
+                            s.set_labels(k, names);
+                        }
+                        ui.end_row();
+                    }
+                });
+        });
 }

@@ -7,6 +7,7 @@
 //! `eval` ([`Env`] executes statements) -> `worksheet` (ordered regions + recalculation).
 
 pub mod ast;
+pub mod axis;
 pub mod base64;
 pub mod builtins;
 pub mod csv;

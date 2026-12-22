@@ -623,3 +623,19 @@ impl VnomenApp {
         }
     }
 }
+/// Put a PNG on the clipboard as a bitmap.
+pub(crate) fn copy_png(png: &[u8]) -> Result<(), String> {
+    let img = image::load_from_memory(png)
+        .map_err(|e| e.to_string())?
+        .to_rgba8();
+    let (width, height) = (img.width() as usize, img.height() as usize);
+    arboard::Clipboard::new()
+        .and_then(|mut c| {
+            c.set_image(arboard::ImageData {
+                width,
+                height,
+                bytes: img.into_raw().into(),
+            })
+        })
+        .map_err(|e| e.to_string())
+}

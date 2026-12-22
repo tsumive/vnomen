@@ -534,6 +534,18 @@ impl Env {
         self.eval_in(expr, &mut Frame::new(), 0, false)
     }
 
+    /// The size of a unit given as text, like `kN*m`.
+    pub fn unit_value(&self, src: &str) -> std::result::Result<crate::units::Quantity, String> {
+        let expr = crate::parser::parse_expression(src.trim()).map_err(|e| e.message)?;
+        let value = self
+            .eval_in(&expr, &mut Frame::new(), 0, true)
+            .map_err(|e| e.message)?;
+        match value.quantity() {
+            Some(q) if q.value > 0.0 && q.value.is_finite() => Ok(q),
+            _ => Err(format!("'{}' is not a unit like kN*m", src.trim())),
+        }
+    }
+
     /// Evaluate `body` with the local variable `var` set to `value` (used by plots).
     pub fn eval_with(&self, body: &Expr, var: &str, value: Value) -> Result<Value> {
         self.with_var(body, var, value, &mut Frame::new(), 0)

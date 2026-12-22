@@ -27,7 +27,7 @@ pub enum RegionKind {
         format: crate::richtext::TextFormat,
     },
     /// A 2-D plot: `{"type": "plot", "traces": ["sin(x)"], "x_min": -5, "x_max": 5, …}`
-    Plot(PlotSpec),
+    Plot(Box<PlotSpec>),
     /// A picture, stored in the file: `{"type": "image", "format": "png",
     /// "data": "<base64>", "width": 300, "height": 200}` (size in page points).
     Image(Picture),
@@ -289,7 +289,7 @@ impl Worksheet {
             id,
             x,
             y,
-            kind: RegionKind::Plot(spec),
+            kind: RegionKind::Plot(Box::new(spec)),
             fsa: false,
         });
         id
@@ -590,9 +590,14 @@ pub fn parse_plot_line(line: &str) -> PlotSpec {
 fn plot_result(env: &Env, id: u64, spec: &PlotSpec) -> RegionResult {
     let data = plot::compute(env, spec);
     let errors: Vec<String> = data
-        .traces
+        .error
         .iter()
-        .filter_map(|t| t.error.as_ref().map(|e| format!("{}: {e}", t.label)))
+        .cloned()
+        .chain(
+            data.traces
+                .iter()
+                .filter_map(|t| t.error.as_ref().map(|e| format!("{}: {e}", t.label))),
+        )
         .collect();
     RegionResult {
         id,

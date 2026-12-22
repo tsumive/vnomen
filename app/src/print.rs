@@ -108,6 +108,17 @@ pub(crate) struct PrintSettings {
     pub open_after: bool,
 }
 
+/// What the preview pictures were made from: the regions, the page, its header
+/// and footer with the file name, grayscale, and how errors and overlaps show.
+type PreviewKey = (
+    Vec<engine::Region>,
+    engine::PageSetup,
+    (engine::Report, String),
+    bool,
+    Flagged,
+    Flagged,
+);
+
 impl Default for PrintSettings {
     fn default() -> Self {
         Self {
@@ -164,14 +175,7 @@ pub(crate) struct PrintDialog {
     pub settings: PrintSettings,
     /// Preview pictures of the worksheet's sheets, and what they were made from.
     preview: Vec<TextureHandle>,
-    preview_of: Option<(
-        Vec<engine::Region>,
-        engine::PageSetup,
-        (engine::Report, String),
-        bool,
-        Flagged,
-        Flagged,
-    )>,
+    preview_of: Option<PreviewKey>,
     preview_sizes: Vec<[f32; 2]>,
     pub shown: usize,
     /// Set by the dialog: write the PDF at the start of the next frame.

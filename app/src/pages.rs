@@ -86,7 +86,7 @@ pub(crate) struct PageSetupWindow {
 }
 
 /// Seconds between changes that make them separate undo steps.
-const UNDO_PAUSE: f64 = 1.5;
+pub(crate) const UNDO_PAUSE: f64 = 1.5;
 /// Margins smaller than this (mm) are tight for a header or footer.
 const ROOM_FOR_LINE: f32 = 15.0;
 /// Text size of headers and footers, in page points (8.5 pt).

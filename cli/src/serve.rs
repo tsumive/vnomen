@@ -283,13 +283,12 @@ impl Session {
                     }
                     RegionKind::Plot(spec) => {
                         let mut v = serde_json::to_value(&*spec).map_err(|e| e.to_string())?;
-                        for k in [
-                            "traces", "x_min", "x_max", "y_min", "y_max", "width", "height",
-                            "grid", "legend", "styles",
-                        ] {
-                            if let Some(new) = req.get(k) {
-                                v[k] = new.clone();
-                            }
+                        // every field of a plot; the rest of the request is not its own
+                        let fields = req.as_object().into_iter().flatten();
+                        for (k, new) in fields.filter(|(k, _)| {
+                            !["cmd", "id", "region_id", "x", "y"].contains(&k.as_str())
+                        }) {
+                            v[k] = new.clone();
                         }
                         *spec = serde_json::from_value(v).map_err(|e| format!("plot: {e}"))?;
                     }
