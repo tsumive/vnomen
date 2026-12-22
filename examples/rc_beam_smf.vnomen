@@ -556,7 +556,7 @@
     {
       "id": 34,
       "x": 0.0,
-      "y": 1122.52,
+      "y": 1028.53,
       "kind": {
         "type": "math",
         "source": "φ_f := 0.9"
@@ -565,7 +565,7 @@
     {
       "id": 35,
       "x": 230.0,
-      "y": 1122.52,
+      "y": 1028.53,
       "kind": {
         "type": "math",
         "source": "φ_v := 0.75"
@@ -574,7 +574,7 @@
     {
       "id": 36,
       "x": 520.0,
-      "y": 1122.52,
+      "y": 1028.53,
       "kind": {
         "type": "text",
         "text": "flexure (tension-controlled, checked in part 5), shear",
@@ -594,7 +594,7 @@
     {
       "id": 37,
       "x": 0.0,
-      "y": 1193.82,
+      "y": 1099.83,
       "kind": {
         "type": "text",
         "text": "4  Flexure — required steel",
@@ -613,7 +613,7 @@
     {
       "id": 38,
       "x": 0.0,
-      "y": 1232.52,
+      "y": 1138.53,
       "kind": {
         "type": "text",
         "text": "For a rectangular section φMn = φ·As·fy·(d − a/2). Written with Rn = Mu/(φ·b·d²) and solved for the steel ratio ρ this gives the closed form below.",
@@ -657,7 +657,7 @@
     {
       "id": 39,
       "x": 0.0,
-      "y": 1295.22,
+      "y": 1201.23,
       "kind": {
         "type": "math",
         "source": "A_req(M) := line(R := M/(φ_f*b_w*d^2), ρ := 0.85*f_c/f_y*(1 - sqrt(1 - 2*R/(0.85*f_c))), ρ*b_w*d)"
@@ -666,7 +666,7 @@
     {
       "id": 40,
       "x": 0.0,
-      "y": 1369.72,
+      "y": 1275.73,
       "kind": {
         "type": "text",
         "text": "9.6.1.2 asks for at least 0.25·√f'c/fy·b·d and 1.4/fy·b·d, so the beam does not fail suddenly when the concrete cracks. In a special frame the earthquake reverses the moment, so 18.6.3.2 also asks the positive strength at the face to be at least half the negative strength.",
@@ -700,7 +700,7 @@
     {
       "id": 41,
       "x": 0.0,
-      "y": 1453.72,
+      "y": 1359.73,
       "kind": {
         "type": "math",
         "source": "A_min := max(0.25*sqrt(f_c/MPa)*MPa/f_y, 1.4 MPa/f_y)*b_w*d = mm^2"
@@ -709,7 +709,7 @@
     {
       "id": 42,
       "x": 0.0,
-      "y": 1551.82,
+      "y": 1457.83,
       "kind": {
         "type": "math",
         "source": "A_top := max(A_req(M_neg), A_min) = mm^2"
@@ -717,8 +717,8 @@
     },
     {
       "id": 43,
-      "x": 330.0,
-      "y": 1551.82,
+      "x": 0.0,
+      "y": 1505.15,
       "kind": {
         "type": "math",
         "source": "A_bot := max(A_req(M_pos), A_min, 0.5*A_top) = mm^2"
@@ -727,7 +727,7 @@
     {
       "id": 44,
       "x": 0.0,
-      "y": 1598.12,
+      "y": 1551.45,
       "kind": {
         "type": "text",
         "text": "Bars of diameter dbL; at least two continuous bars top and bottom (18.6.3.1).",
@@ -751,7 +751,7 @@
     {
       "id": 45,
       "x": 0.0,
-      "y": 1639.42,
+      "y": 1592.75,
       "kind": {
         "type": "math",
         "source": "A_bar := π*d_bL^2/4 = mm^2"
@@ -760,7 +760,7 @@
     {
       "id": 46,
       "x": 0.0,
-      "y": 1708.72,
+      "y": 1662.05,
       "kind": {
         "type": "math",
         "source": "n_top := max(ceil(A_top/A_bar), 2) ="
@@ -769,7 +769,7 @@
     {
       "id": 47,
       "x": 330.0,
-      "y": 1708.72,
+      "y": 1662.05,
       "kind": {
         "type": "math",
         "source": "n_bot := max(ceil(A_bot/A_bar), 2) ="
@@ -778,7 +778,7 @@
     {
       "id": 48,
       "x": 0.0,
-      "y": 1781.62,
+      "y": 1734.95,
       "kind": {
         "type": "math",
         "source": "As_top := n_top*A_bar = mm^2"
@@ -787,7 +787,7 @@
     {
       "id": 49,
       "x": 330.0,
-      "y": 1781.62,
+      "y": 1734.95,
       "kind": {
         "type": "math",
         "source": "As_bot := n_bot*A_bar = mm^2"
@@ -796,7 +796,7 @@
     {
       "id": 50,
       "x": 0.0,
-      "y": 1829.92,
+      "y": 1783.25,
       "kind": {
         "type": "math",
         "source": "ρ_top := As_top/(b_w*d) ="
@@ -805,7 +805,7 @@
     {
       "id": 51,
       "x": 380.0,
-      "y": 1844.37,
+      "y": 1797.7,
       "kind": {
         "type": "text",
         "text": "≤ 0.025 required (18.6.3.1)",
@@ -825,7 +825,7 @@
     {
       "id": 52,
       "x": 0.0,
-      "y": 1894.82,
+      "y": 1848.15,
       "kind": {
         "type": "text",
         "text": "The bars must fit in one layer, with a clear gap of at least 25 mm and dbL (25.2.1).",
@@ -849,7 +849,7 @@
     {
       "id": 53,
       "x": 0.0,
-      "y": 1936.12,
+      "y": 1889.45,
       "kind": {
         "type": "math",
         "source": "s_clear := (b_w - 2*c_c - 2*d_bt - n_top*d_bL)/(n_top - 1) = mm"
@@ -858,7 +858,7 @@
     {
       "id": 54,
       "x": 380.0,
-      "y": 1950.57,
+      "y": 1903.9,
       "kind": {
         "type": "text",
         "text": "≥ smin",
@@ -885,7 +885,7 @@
     {
       "id": 55,
       "x": 0.0,
-      "y": 2005.02,
+      "y": 1958.35,
       "kind": {
         "type": "math",
         "source": "s_min := max(25 mm, d_bL) = mm"
@@ -894,7 +894,7 @@
     {
       "id": 56,
       "x": 0.0,
-      "y": 2063.12,
+      "y": 2016.45,
       "kind": {
         "type": "text",
         "text": "5  Flexural strength",
@@ -913,7 +913,7 @@
     {
       "id": 57,
       "x": 0.0,
-      "y": 2101.82,
+      "y": 2055.15,
       "kind": {
         "type": "text",
         "text": "With the bars chosen, check φMn ≥ Mu. The block depth a follows from 0.85·f'c·a·b = As·fy.",
@@ -957,7 +957,7 @@
     {
       "id": 58,
       "x": 0.0,
-      "y": 2245.04,
+      "y": 2096.37,
       "kind": {
         "type": "math",
         "source": "a(A) := A*f_y/(0.85*f_c*b_w)"
@@ -966,7 +966,7 @@
     {
       "id": 59,
       "x": 330.0,
-      "y": 2245.04,
+      "y": 2096.37,
       "kind": {
         "type": "math",
         "source": "M_n(A) := A*f_y*(d - a(A)/2)"
@@ -975,7 +975,7 @@
     {
       "id": 60,
       "x": 0.0,
-      "y": 2313.94,
+      "y": 2165.27,
       "kind": {
         "type": "math",
         "source": "φMn_top := φ_f*M_n(As_top) = kN*m"
@@ -984,7 +984,7 @@
     {
       "id": 61,
       "x": 330.0,
-      "y": 2313.94,
+      "y": 2165.27,
       "kind": {
         "type": "math",
         "source": "η_1 := M_neg/φMn_top ="
@@ -993,7 +993,7 @@
     {
       "id": 62,
       "x": 520.0,
-      "y": 2328.39,
+      "y": 2179.72,
       "kind": {
         "type": "text",
         "text": "top bars",
@@ -1013,7 +1013,7 @@
     {
       "id": 63,
       "x": 0.0,
-      "y": 2382.84,
+      "y": 2234.17,
       "kind": {
         "type": "math",
         "source": "φMn_bot := φ_f*M_n(As_bot) = kN*m"
@@ -1022,7 +1022,7 @@
     {
       "id": 64,
       "x": 330.0,
-      "y": 2382.84,
+      "y": 2234.17,
       "kind": {
         "type": "math",
         "source": "η_2 := M_pos/φMn_bot ="
@@ -1031,7 +1031,7 @@
     {
       "id": 65,
       "x": 520.0,
-      "y": 2397.29,
+      "y": 2248.62,
       "kind": {
         "type": "text",
         "text": "bottom bars",
@@ -1051,7 +1051,7 @@
     {
       "id": 66,
       "x": 0.0,
-      "y": 2447.74,
+      "y": 2299.07,
       "kind": {
         "type": "text",
         "text": "φ = 0.9 only holds when the section is tension-controlled: the steel strain at failure, with c = a/β1, must be at least 0.005 (21.2.2).",
@@ -1075,7 +1075,7 @@
     {
       "id": 67,
       "x": 0.0,
-      "y": 2510.44,
+      "y": 2361.77,
       "kind": {
         "type": "math",
         "source": "ε_t := 0.003*(d - a(As_top)/β_1)/(a(As_top)/β_1) ="
@@ -1084,7 +1084,7 @@
     {
       "id": 68,
       "x": 380.0,
-      "y": 2554.74,
+      "y": 2406.07,
       "kind": {
         "type": "text",
         "text": "≥ 0.005 required",
@@ -1104,7 +1104,7 @@
     {
       "id": 69,
       "x": 0.0,
-      "y": 2653.04,
+      "y": 2504.37,
       "kind": {
         "type": "text",
         "text": "6  Probable moments and design shear (18.6.5)",
@@ -1123,7 +1123,7 @@
     {
       "id": 70,
       "x": 0.0,
-      "y": 2691.74,
+      "y": 2543.07,
       "kind": {
         "type": "text",
         "text": "Capacity design: the beam must not fail in shear before its ends yield in bending. The shear therefore comes from the largest moments the ends can really develop, the probable moments Mpr, with the steel at 1.25·fy and φ = 1.",
@@ -1152,7 +1152,7 @@
     {
       "id": 71,
       "x": 0.0,
-      "y": 2775.74,
+      "y": 2627.07,
       "kind": {
         "type": "math",
         "source": "M_pr(A) := A*1.25*f_y*(d - A*1.25*f_y/(1.7*f_c*b_w))"
@@ -1161,7 +1161,7 @@
     {
       "id": 72,
       "x": 0.0,
-      "y": 2846.64,
+      "y": 2697.97,
       "kind": {
         "type": "math",
         "source": "M_pr(As_top) = kN*m"
@@ -1170,7 +1170,7 @@
     {
       "id": 73,
       "x": 330.0,
-      "y": 2846.64,
+      "y": 2697.97,
       "kind": {
         "type": "math",
         "source": "M_pr(As_bot) = kN*m"
@@ -1179,7 +1179,7 @@
     {
       "id": 74,
       "x": 0.0,
-      "y": 2886.74,
+      "y": 2738.07,
       "kind": {
         "type": "text",
         "text": "In the sway one end hinges with its top bars in tension and the other with its bottom bars; their sum over the span gives the sway shear. Gravity adds wu·Ln/2 at the face.",
@@ -1208,7 +1208,7 @@
     {
       "id": 75,
       "x": 0.0,
-      "y": 2949.44,
+      "y": 2800.77,
       "kind": {
         "type": "math",
         "source": "V_eq := (M_pr(As_top) + M_pr(As_bot))/L_n = kN"
@@ -1217,7 +1217,7 @@
     {
       "id": 76,
       "x": 380.0,
-      "y": 2964.89,
+      "y": 2816.22,
       "kind": {
         "type": "text",
         "text": "shear from the sway",
@@ -1237,7 +1237,7 @@
     {
       "id": 77,
       "x": 0.0,
-      "y": 3020.34,
+      "y": 2871.67,
       "kind": {
         "type": "math",
         "source": "V_e := V_eq + w_u*L_n/2 = kN"
@@ -1246,7 +1246,7 @@
     {
       "id": 78,
       "x": 380.0,
-      "y": 3033.44,
+      "y": 2884.77,
       "kind": {
         "type": "text",
         "text": "design shear at the face",
@@ -1266,7 +1266,7 @@
     {
       "id": 79,
       "x": 0.0,
-      "y": 3082.54,
+      "y": 2933.87,
       "kind": {
         "type": "text",
         "text": "Inside the hinge zone the concrete cracks both ways, so 18.6.5.2 sets Vc = 0 when the sway shear is at least half of Ve (axial force is small in a beam).",
@@ -1295,7 +1295,7 @@
     {
       "id": 80,
       "x": 0.0,
-      "y": 3145.24,
+      "y": 2996.57,
       "kind": {
         "type": "math",
         "source": "V_c := if(V_eq >= 0.5*V_e, 0 kN, 0.17*sqrt(f_c/MPa)*MPa*b_w*d) = kN"
@@ -1304,7 +1304,7 @@
     {
       "id": 81,
       "x": 0.0,
-      "y": 3216.44,
+      "y": 3067.77,
       "kind": {
         "type": "math",
         "source": "V_s := V_e/φ_v - V_c = kN"
@@ -1313,7 +1313,7 @@
     {
       "id": 82,
       "x": 380.0,
-      "y": 3230.89,
+      "y": 3082.22,
       "kind": {
         "type": "text",
         "text": "steel share needed",
@@ -1333,7 +1333,7 @@
     {
       "id": 83,
       "x": 0.0,
-      "y": 3367.56,
+      "y": 3134.88,
       "kind": {
         "type": "math",
         "source": "V_smax := 0.66*sqrt(f_c/MPa)*MPa*b_w*d = kN"
@@ -1342,7 +1342,7 @@
     {
       "id": 84,
       "x": 330.0,
-      "y": 3367.56,
+      "y": 3134.88,
       "kind": {
         "type": "math",
         "source": "η_3 := V_s/V_smax ="
@@ -1351,7 +1351,7 @@
     {
       "id": 85,
       "x": 520.0,
-      "y": 3382.16,
+      "y": 3149.48,
       "kind": {
         "type": "text",
         "text": "22.5.1.2: else enlarge",
@@ -1371,7 +1371,7 @@
     {
       "id": 86,
       "x": 0.0,
-      "y": 3450.76,
+      "y": 3218.08,
       "kind": {
         "type": "text",
         "text": "7  Hoops (18.6.4)",
@@ -1390,7 +1390,7 @@
     {
       "id": 87,
       "x": 0.0,
-      "y": 3489.46,
+      "y": 3256.78,
       "kind": {
         "type": "text",
         "text": "The hoops carry Vs (Av·fyt·d/s ≥ Vs); near the ends they also confine the core and keep the compressed bars from buckling.",
@@ -1429,7 +1429,7 @@
     {
       "id": 88,
       "x": 0.0,
-      "y": 3552.16,
+      "y": 3319.48,
       "kind": {
         "type": "math",
         "source": "A_v := n_leg*π*d_bt^2/4 = mm^2"
@@ -1438,7 +1438,7 @@
     {
       "id": 89,
       "x": 330.0,
-      "y": 3552.16,
+      "y": 3319.48,
       "kind": {
         "type": "math",
         "source": "s_req := A_v*f_yt*d/V_s = mm"
@@ -1447,7 +1447,7 @@
     {
       "id": 90,
       "x": 0.0,
-      "y": 3617.46,
+      "y": 3384.78,
       "kind": {
         "type": "text",
         "text": "Within 2h of each face (the hinge zones, 18.6.4.1) the spacing is at most d/4, 6·dbL and 150 mm; the first hoop sits within 50 mm of the face (18.6.4.4). Rounded down to 5 mm.",
@@ -1471,7 +1471,7 @@
     {
       "id": 91,
       "x": 0.0,
-      "y": 3680.16,
+      "y": 3447.48,
       "kind": {
         "type": "math",
         "source": "s_hinge := floor(min(s_req, d/4, 6*d_bL, 150 mm)/(5 mm))*5 mm = mm"
@@ -1480,7 +1480,7 @@
     {
       "id": 92,
       "x": 462.6,
-      "y": 3705.96,
+      "y": 3473.28,
       "kind": {
         "type": "text",
         "text": "over lo = 2h from each face",
@@ -1513,7 +1513,7 @@
     {
       "id": 93,
       "x": 0.0,
-      "y": 3771.76,
+      "y": 3539.08,
       "kind": {
         "type": "math",
         "source": "l_o := 2*h_b = mm"
@@ -1522,7 +1522,7 @@
     {
       "id": 94,
       "x": 0.0,
-      "y": 3809.86,
+      "y": 3577.18,
       "kind": {
         "type": "text",
         "text": "Beyond 2h the hinges do not reach, so Vc = 0.17·√f'c·b·d counts again (22.5.5.1); Ve at the face is kept, on the safe side. The spacing is at most d/2 (18.6.4.6), rounded down to 10 mm.",
@@ -1556,7 +1556,7 @@
     {
       "id": 95,
       "x": 0.0,
-      "y": 3872.56,
+      "y": 3639.88,
       "kind": {
         "type": "math",
         "source": "V_s2 := max(V_e/φ_v - 0.17*sqrt(f_c/MPa)*MPa*b_w*d, 0 kN) = kN"
@@ -1565,7 +1565,7 @@
     {
       "id": 96,
       "x": 0.0,
-      "y": 3946.56,
+      "y": 3713.88,
       "kind": {
         "type": "math",
         "source": "s_mid := floor(min(A_v*f_yt*d/max(V_s2, 1 kN), d/2)/(10 mm))*10 mm = mm"
@@ -1574,7 +1574,7 @@
     {
       "id": 97,
       "x": 447.1,
-      "y": 3976.06,
+      "y": 3743.38,
       "kind": {
         "type": "text",
         "text": "in the middle part",
@@ -1594,7 +1594,7 @@
     {
       "id": 98,
       "x": 0.0,
-      "y": 4059.56,
+      "y": 3826.88,
       "kind": {
         "type": "text",
         "text": "8  Result",
@@ -1613,7 +1613,7 @@
     {
       "id": 99,
       "x": 0.0,
-      "y": 4098.26,
+      "y": 3865.58,
       "kind": {
         "type": "text",
         "text": "Reinforcement at the support face and the largest utilization of all checks above:",
@@ -1630,7 +1630,7 @@
     {
       "id": 100,
       "x": 0.0,
-      "y": 4139.56,
+      "y": 3906.88,
       "kind": {
         "type": "math",
         "source": "n_top ="
@@ -1639,7 +1639,7 @@
     {
       "id": 101,
       "x": 160.0,
-      "y": 4139.56,
+      "y": 3906.88,
       "kind": {
         "type": "math",
         "source": "n_bot ="
@@ -1648,7 +1648,7 @@
     {
       "id": 102,
       "x": 520.0,
-      "y": 4139.56,
+      "y": 3906.88,
       "kind": {
         "type": "text",
         "text": "bars of dbL on top / at the bottom",
@@ -1681,7 +1681,7 @@
     {
       "id": 103,
       "x": 0.0,
-      "y": 4196.86,
+      "y": 3964.18,
       "kind": {
         "type": "math",
         "source": "s_hinge = mm"
@@ -1690,7 +1690,7 @@
     {
       "id": 104,
       "x": 160.0,
-      "y": 4196.86,
+      "y": 3964.18,
       "kind": {
         "type": "math",
         "source": "s_mid = mm"
@@ -1699,7 +1699,7 @@
     {
       "id": 105,
       "x": 520.0,
-      "y": 4196.86,
+      "y": 3964.18,
       "kind": {
         "type": "text",
         "text": "hoop spacing in the hinge zone / beyond",
@@ -1719,7 +1719,7 @@
     {
       "id": 106,
       "x": 0.0,
-      "y": 4254.16,
+      "y": 4021.48,
       "kind": {
         "type": "math",
         "source": "η_max := max(η_1, η_2, η_3) ="
@@ -1728,7 +1728,7 @@
     {
       "id": 107,
       "x": 380.0,
-      "y": 4256.21,
+      "y": 4023.53,
       "kind": {
         "type": "text",
         "text": "≤ 1: the design works",
@@ -1748,7 +1748,7 @@
     {
       "id": 108,
       "x": 0.0,
-      "y": 4344.26,
+      "y": 4111.58,
       "kind": {
         "type": "text",
         "text": "Numbers in mm that the drawings below are made of. Unfold this section to see them.",
@@ -1768,7 +1768,7 @@
     {
       "id": 109,
       "x": 0.0,
-      "y": 4380.26,
+      "y": 4147.58,
       "kind": {
         "type": "math",
         "source": "B := b_w/mm"
@@ -1777,7 +1777,7 @@
     {
       "id": 110,
       "x": 0.0,
-      "y": 4442.46,
+      "y": 4209.78,
       "kind": {
         "type": "math",
         "source": "H := h_b/mm"
@@ -1786,7 +1786,7 @@
     {
       "id": 111,
       "x": 0.0,
-      "y": 4504.66,
+      "y": 4271.98,
       "kind": {
         "type": "math",
         "source": "c := (c_c + d_bt/2)/mm"
@@ -1795,7 +1795,7 @@
     {
       "id": 112,
       "x": 0.0,
-      "y": 4590.96,
+      "y": 4358.28,
       "kind": {
         "type": "math",
         "source": "x_0 := (c_c + d_bt + d_bL/2)/mm"
@@ -1804,7 +1804,7 @@
     {
       "id": 113,
       "x": 0.0,
-      "y": 4677.26,
+      "y": 4444.58,
       "kind": {
         "type": "math",
         "source": "r_b := d_bL/2/mm"
@@ -1813,7 +1813,7 @@
     {
       "id": 114,
       "x": 0.0,
-      "y": 4763.56,
+      "y": 4530.88,
       "kind": {
         "type": "math",
         "source": "y_top := H - x_0"
@@ -1822,7 +1822,7 @@
     {
       "id": 115,
       "x": 0.0,
-      "y": 4801.66,
+      "y": 4568.98,
       "kind": {
         "type": "math",
         "source": "y_bot := x_0"
@@ -1831,7 +1831,7 @@
     {
       "id": 116,
       "x": 0.0,
-      "y": 4839.76,
+      "y": 4607.08,
       "kind": {
         "type": "math",
         "source": "pt(x_c, y_c, r, k) := [x_c + r*cos(k*π/12), y_c + r*sin(k*π/12)]"
@@ -1840,7 +1840,7 @@
     {
       "id": 117,
       "x": 0.0,
-      "y": 4905.16,
+      "y": 4672.48,
       "kind": {
         "type": "math",
         "source": "circ(x_c, y_c, r) := line(C := [NaN, NaN], for(k, 0..24, C := stack(C, pt(x_c, y_c, r, k))), C)"
@@ -1849,7 +1849,7 @@
     {
       "id": 118,
       "x": 0.0,
-      "y": 4951.26,
+      "y": 4718.58,
       "kind": {
         "type": "math",
         "source": "bars(n, y_r) := line(P := [NaN, NaN], for(j, 1..n, P := stack(P, circ(x_0 + (j - 1)*(B - 2*x_0)/(n - 1), y_r, r_b))), P)"
@@ -1858,7 +1858,7 @@
     {
       "id": 119,
       "x": 0.0,
-      "y": 5023.46,
+      "y": 4790.78,
       "kind": {
         "type": "math",
         "source": "S_conc := [0, 0; B, 0; B, H; 0, H; 0, 0]"
@@ -1867,7 +1867,7 @@
     {
       "id": 120,
       "x": 0.0,
-      "y": 5155.16,
+      "y": 4922.48,
       "kind": {
         "type": "math",
         "source": "S_hoop := [c, c; B - c, c; B - c, H - c; c, H - c; c, c]"
@@ -1876,7 +1876,7 @@
     {
       "id": 121,
       "x": 0.0,
-      "y": 5286.86,
+      "y": 5054.18,
       "kind": {
         "type": "math",
         "source": "S_bars := stack(bars(n_top, y_top), bars(n_bot, y_bot))"
@@ -1885,7 +1885,7 @@
     {
       "id": 122,
       "x": 0.0,
-      "y": 5328.96,
+      "y": 5096.28,
       "kind": {
         "type": "math",
         "source": "L_h := L_n/2/mm"
@@ -1894,7 +1894,7 @@
     {
       "id": 123,
       "x": 0.0,
-      "y": 5415.26,
+      "y": 5182.58,
       "kind": {
         "type": "math",
         "source": "E_beam := [0, 0; L_h, 0; L_h, H; 0, H; 0, 0; NaN, NaN; 0, y_top; L_h, y_top; NaN, NaN; 0, y_bot; L_h, y_bot]"
@@ -1903,7 +1903,7 @@
     {
       "id": 124,
       "x": 0.0,
-      "y": 5701.86,
+      "y": 5469.18,
       "kind": {
         "type": "math",
         "source": "hoop(x) := [x, c; x, H - c; NaN, NaN]"
@@ -1912,7 +1912,7 @@
     {
       "id": 125,
       "x": 0.0,
-      "y": 5787.36,
+      "y": 5554.68,
       "kind": {
         "type": "math",
         "source": "next(x) := x + if(x < 2*H, s_hinge/mm, s_mid/mm)"
@@ -1921,7 +1921,7 @@
     {
       "id": 126,
       "x": 0.0,
-      "y": 5851.56,
+      "y": 5618.88,
       "kind": {
         "type": "math",
         "source": "E_hoops := line(x := 50, P := [NaN, NaN], while(x <= L_h, line(P := stack(P, hoop(x)), x := next(x))), P)"
@@ -1930,7 +1930,7 @@
     {
       "id": 127,
       "x": 0.0,
-      "y": 5896.86,
+      "y": 5664.18,
       "kind": {
         "type": "math",
         "source": "E_hinge := [2*H, -60; 2*H, H + 60]"
@@ -1939,7 +1939,7 @@
     {
       "id": 128,
       "x": 0.0,
-      "y": 6129.08,
+      "y": 5896.4,
       "kind": {
         "type": "text",
         "text": "9  Drawings (mm, to scale)",
@@ -1958,7 +1958,7 @@
     {
       "id": 129,
       "x": 0.0,
-      "y": 6167.78,
+      "y": 5935.1,
       "kind": {
         "type": "text",
         "text": "Section at the support face: concrete, hoop and bars (ntop on top, nbot at the bottom).",
@@ -1987,7 +1987,7 @@
     {
       "id": 130,
       "x": 0.0,
-      "y": 6209.08,
+      "y": 5976.4,
       "kind": {
         "type": "plot",
         "traces": [
@@ -2008,7 +2008,7 @@
     {
       "id": 131,
       "x": 0.0,
-      "y": 6545.08,
+      "y": 6312.4,
       "kind": {
         "type": "text",
         "text": "Half span from the support face: hoops at shinge over 2h (green line), then smid.",
@@ -2037,7 +2037,7 @@
     {
       "id": 132,
       "x": 0.0,
-      "y": 6586.38,
+      "y": 6353.7,
       "kind": {
         "type": "plot",
         "traces": [
@@ -2053,15 +2053,6 @@
         "height": 190.0,
         "grid": true,
         "legend": false
-      }
-    },
-    {
-      "id": 150,
-      "x": 680.0,
-      "y": 2840.0,
-      "kind": {
-        "type": "math",
-        "source": ""
       }
     }
   ],
@@ -2080,12 +2071,12 @@
       "title": "Design"
     },
     {
-      "y": 4300.26,
+      "y": 4067.58,
       "title": "Drawing helpers (folded)",
       "collapsed": true
     },
     {
-      "y": 5979.26,
+      "y": 5746.58,
       "title": "Drawings"
     }
   ]
