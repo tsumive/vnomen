@@ -528,6 +528,7 @@ impl VnomenApp {
                                 display,
                                 cells: r.cells.as_deref(),
                                 unit: r.unit.as_deref(),
+                                check: r.check,
                             })
                         });
                     let shown = shown.or(symbolic.as_ref().map(|e| ResultView {
@@ -535,6 +536,7 @@ impl VnomenApp {
                         display: "",
                         cells: None,
                         unit: None,
+                        check: None,
                     }));
                     // Formula – Substitution – Answer (not while it is being edited)
                     let fsa = result
@@ -548,6 +550,7 @@ impl VnomenApp {
                                 display: r.display.as_deref()?,
                                 cells: r.cells.as_deref(),
                                 unit: r.unit.as_deref(),
+                                check: r.check,
                             };
                             Some(layout.fsa(&row, &subst, answer, BASE_SIZE * z, &mut keys))
                         });
@@ -1303,28 +1306,10 @@ impl VnomenApp {
     /// fixed, moved, deleted or new errors are handled: the next one is simply
     /// the first error below that place. Unfolds a folded section to show it.
     pub(crate) fn goto_next_error(&mut self) {
-        let mut errors: Vec<(f32, f32, u64)> = self
-            .ws
-            .regions
-            .iter()
-            .filter(|r| {
-                self.results
-                    .get(&r.id)
-                    .is_some_and(|res| res.kind == ResultKind::Error)
-            })
-            .map(|r| (r.y, r.x, r.id))
-            .collect();
-        if errors.is_empty() {
+        let errors = self.places(|r| r.kind == ResultKind::Error);
+        let Some((k, id)) = self.next_place(&errors) else {
             return;
-        }
-        errors.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-        let k = match self.last_error_at {
-            Some(at) => errors.iter().position(|e| (e.0, e.1) > at).unwrap_or(0),
-            None => 0,
         };
-        let (y, x, id) = errors[k];
-        self.last_error_at = Some((y, x));
-        self.show_region(id, y);
         let msg = self
             .results
             .get(&id)
@@ -1332,6 +1317,45 @@ impl VnomenApp {
             .map(|e| e.message.clone())
             .unwrap_or_default();
         self.status = format!("Error {} of {}: {msg}", k + 1, errors.len());
+    }
+
+    /// Status bar "N checks failed": the next one, in the same way.
+    pub(crate) fn goto_next_failed_check(&mut self) {
+        let failed = self.places(|r| r.failed_checks() > 0);
+        let Some((k, id)) = self.next_place(&failed) else {
+            return;
+        };
+        let what = self
+            .results
+            .get(&id)
+            .map(|r| r.input.trim().to_string())
+            .unwrap_or_default();
+        self.status = format!("Failed check {} of {}: {what}", k + 1, failed.len());
+    }
+
+    /// Regions whose result matches `f`: (y, x, id), top to bottom.
+    fn places(&self, f: impl Fn(&engine::RegionResult) -> bool) -> Vec<(f32, f32, u64)> {
+        let mut v: Vec<(f32, f32, u64)> = self
+            .ws
+            .regions
+            .iter()
+            .filter(|r| self.results.get(&r.id).is_some_and(&f))
+            .map(|r| (r.y, r.x, r.id))
+            .collect();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        v
+    }
+
+    /// Show the first of `places` below the one last visited (or the first of all).
+    fn next_place(&mut self, places: &[(f32, f32, u64)]) -> Option<(usize, u64)> {
+        let k = match self.last_error_at {
+            Some(at) => places.iter().position(|e| (e.0, e.1) > at).unwrap_or(0),
+            None => 0,
+        };
+        let &(y, x, id) = places.get(k)?;
+        self.last_error_at = Some((y, x));
+        self.show_region(id, y);
+        Some((k, id))
     }
 
     /// Status bar "N regions overlap": select, flash and scroll to the next

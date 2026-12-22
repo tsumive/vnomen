@@ -115,6 +115,15 @@ pub fn unit() -> Color32 {
 pub fn result_eq() -> Color32 {
     tone(Hue::Azure, 600, 400)
 }
+/// The answer of a check: OK or NOT OK.
+pub fn verdict(ok: bool) -> Color32 {
+    match (ok, dark()) {
+        (true, false) => c(0x1b, 0x7f, 0x3b),
+        (true, true) => c(0x5f, 0xd0, 0x8a),
+        (false, false) => c(0xc6, 0x28, 0x28),
+        (false, true) => c(0xff, 0x8a, 0x80),
+    }
+}
 /// VAR badge in the suggestion list and Variables window.
 pub fn var() -> Color32 {
     tone(Hue::Red, 700, 400)

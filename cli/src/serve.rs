@@ -55,6 +55,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "path — write an .html page (2-D math and plots), a .docx Word document (equations) or an .vnomen file",
     ),
     ("set_format", "decimals?, sci_above?, sci_below?, units?"),
+    (
+        "set_report",
+        "project?, title?, author?, date? (null: today), header? and footer? ([left, centre, right], with fields {project} {title} {author} {date} {file} {page} {pages}), standard? (true: the usual layout)",
+    ),
     ("reset", "(none) — start an empty worksheet"),
     ("commands", "(none) — this list"),
     ("quit", "(none) — end the session"),
@@ -418,6 +422,23 @@ impl Session {
                 Ok(obj(
                     json!({ "format": self.ws.format, "results": self.results() }),
                 ))
+            }
+            "set_report" => {
+                // only the given fields change
+                let mut now = serde_json::to_value(&self.ws.report).map_err(|e| e.to_string())?;
+                for key in ["project", "title", "author", "date", "header", "footer"] {
+                    if let Some(v) = req.get(key) {
+                        now[key] = v.clone();
+                    }
+                }
+                let mut report: engine::Report = serde_json::from_value(now).map_err(|e| {
+                    format!("set_report: {e} (header and footer are lists of three texts)")
+                })?;
+                if req.get("standard").and_then(Json::as_bool) == Some(true) {
+                    report.standard_layout();
+                }
+                self.ws.report = report;
+                Ok(obj(json!({ "report": self.ws.report })))
             }
             "reset" => {
                 let format: FormatOptions = self.ws.format;

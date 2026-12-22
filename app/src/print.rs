@@ -167,6 +167,7 @@ pub(crate) struct PrintDialog {
     preview_of: Option<(
         Vec<engine::Region>,
         engine::PageSetup,
+        (engine::Report, String),
         bool,
         Flagged,
         Flagged,
@@ -366,7 +367,6 @@ impl VnomenApp {
         let g = PageGeom::of(&self.ws.page, true);
         let ppp = ctx.pixels_per_point();
         let z = dpi / 96.0 / ppp;
-        let n = self.sheet_count();
         // what the drawing changes, put back afterwards
         let saved = (
             self.canvas_zoom,
@@ -378,6 +378,7 @@ impl VnomenApp {
             self.caret_page,
         );
         let saved_overlapping = self.overlapping.clone();
+        let saved_sheet = (self.ws.clone(), self.page_gaps.clone(), self.dirty);
         let saved_page_view = self.prefs.page_view;
         self.selected = None;
         self.group.clear();
@@ -391,6 +392,25 @@ impl VnomenApp {
 
         let layer = LayerId::new(Order::Background, Id::unique("vnomen-print-layer"));
         let base = pos2(FAR, FAR);
+        let origin = base + vec2(g.margin_left, g.margin_top) * z;
+        // rows that cross the end of a sheet go to the next one, as in page
+        // view (only for this drawing: the worksheet is put back below)
+        self.dirty = false;
+        self.fit_to_pages();
+        if self.dirty {
+            // text may have wrapped: measure it again
+            let n = self.sheet_count() + 1;
+            let area = Rect::from_min_size(base, vec2(g.width, g.pitch * n as f32) * z);
+            let mut ui = Ui::new(
+                ctx.clone(),
+                Id::unique("vnomen-print-measure"),
+                UiBuilder::new().layer_id(layer).max_rect(area).invisible(),
+            );
+            ui.set_clip_rect(area);
+            self.regions_ui(&mut ui, origin);
+            self.fit_to_pages();
+        }
+        let n = self.sheet_count();
         let area = Rect::from_min_size(base, vec2(g.width, g.pitch * n as f32) * z);
         let mut ui = Ui::new(
             ctx.clone(),
@@ -399,7 +419,11 @@ impl VnomenApp {
         );
         ui.set_clip_rect(area);
         ui.style_mut().visuals = egui::Visuals::light();
-        let origin = base + vec2(g.margin_left, g.margin_top) * z;
+        for k in 0..n {
+            let top = base + vec2(0.0, k as f32 * g.pitch) * z;
+            let sheet = Rect::from_min_size(top, vec2(g.width, g.pitch) * z);
+            self.paint_page_lines(ui.painter(), sheet, &g, k + 1, n, false);
+        }
         self.regions_ui(&mut ui, origin);
         let shapes: Vec<ClippedShape> = ctx.graphics_mut(|gr| {
             let list = gr.entry(layer);
@@ -425,6 +449,7 @@ impl VnomenApp {
             self.caret_page,
         ) = saved;
         self.overlapping = saved_overlapping;
+        (self.ws, self.page_gaps, self.dirty) = saved_sheet;
 
         let mut textures: HashMap<TextureId, Arc<ColorImage>> = self.pictures.all_pixels();
         textures.insert(TextureId::default(), Arc::new(ctx.fonts(|f| f.image())));
@@ -460,6 +485,7 @@ impl VnomenApp {
         let key = (
             self.ws.regions.clone(),
             self.ws.page,
+            (self.ws.report.clone(), self.sheet_name()),
             s.grayscale,
             s.errors,
             s.overlaps,
@@ -1400,6 +1426,7 @@ fn settings_ui(
                     ui.checkbox(&mut s.label_name, "File name");
                     ui.checkbox(&mut s.label_date, "Date");
                 });
+                ui.weak("For a header and footer on the pages themselves, use Page setup.");
                 ui.weak("Pages are sized as on the Size tab.");
             }
         }

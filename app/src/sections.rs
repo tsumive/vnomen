@@ -94,7 +94,7 @@ impl SectionView {
     }
 
     /// Shown height of section `i`'s top.
-    fn top(&self, i: usize) -> f32 {
+    pub(crate) fn top(&self, i: usize) -> f32 {
         let s = &self.spans[i];
         s.start - s.shift
     }

@@ -1428,7 +1428,7 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             icons::PAGE_SETUP,
             "Page setup",
             true,
-            "Paper size, orientation and margins",
+            "Paper size, orientation, margins, header and footer",
         ) {
             a = Some(Action::PageSetup);
         }

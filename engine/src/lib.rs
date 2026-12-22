@@ -23,6 +23,7 @@ pub mod numeric;
 pub mod page;
 pub mod parser;
 pub mod plot;
+pub mod report;
 pub mod richtext;
 pub mod symbolic;
 pub mod tables;
@@ -37,6 +38,7 @@ pub use format::{FormatOptions, format_number};
 pub use page::{Margins, PageSetup, Paper};
 pub use parser::{parse_expression, parse_statement};
 pub use plot::{PlotData, PlotSpec, Trace, TraceStyle};
+pub use report::Report;
 pub use richtext::{
     ParagraphStyle, Script, TextAlign, TextDefaults, TextFormat, TextRun, TextStyle,
 };

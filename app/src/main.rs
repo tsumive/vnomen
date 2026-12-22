@@ -721,7 +721,7 @@ impl VnomenApp {
                 self.prefs.page_view = !self.prefs.page_view;
                 self.prefs.save();
                 self.status = if self.prefs.page_view {
-                    "Page view: regions are kept inside the margins of each sheet (View → Page setup for paper and margins)".into()
+                    "Page view: regions are kept inside the margins of each sheet (View → Page setup for paper, margins, header and footer)".into()
                 } else {
                     "Endless page".into()
                 };
@@ -1230,6 +1230,26 @@ impl VnomenApp {
                 } else {
                     ui.label("no errors");
                 }
+                let (checks, failed) = self
+                    .results
+                    .values()
+                    .fold((0, 0), |(n, f), r| (n + r.checks(), f + r.failed_checks()));
+                if failed > 0 {
+                    ui.separator();
+                    let text = format!("{failed} check{} failed", if failed == 1 { "" } else { "s" });
+                    if status_link(ui, text, palette::verdict(false))
+                        .on_hover_text("Go to the next check that is NOT OK (top to bottom; click again for the one after)")
+                        .clicked()
+                    {
+                        self.goto_next_failed_check();
+                    }
+                } else if checks > 0 {
+                    ui.separator();
+                    ui.colored_label(
+                        palette::verdict(true),
+                        if checks == 1 { "1 check OK".to_string() } else { format!("all {checks} checks OK") },
+                    );
+                }
                 ui.separator();
                 if self.calc_job.is_some() {
                     ui.label("calc …");
@@ -1309,6 +1329,7 @@ fn script_action(name: &str) -> Option<Action> {
         "find" => Action::Find,
         "text" => Action::AddText,
         "names" => Action::NamesWindow,
+        "pagesetup" => Action::PageSetup,
         "about" => Action::About,
         "fixunits" => Action::FixUnits,
         "dots" => Action::PlotStyle(None, engine::TraceStyle::Dots),

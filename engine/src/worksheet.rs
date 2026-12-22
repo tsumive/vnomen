@@ -134,9 +134,39 @@ pub struct RegionResult {
     /// each variable replaced by its value, in engine syntax (`12 kN*5 m/4`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub substituted: Option<String>,
+    /// A comparison shown as a check (`η <= 1 =`): did it pass? `value` is then
+    /// 1 or 0, and `display` is "OK" or "NOT OK".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<bool>,
     /// A one-click fix for the error, when there is an obvious one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fix: Option<Fix>,
+}
+
+/// How a check is shown.
+pub fn verdict(ok: bool) -> &'static str {
+    if ok { "OK" } else { "NOT OK" }
+}
+
+impl RegionResult {
+    /// Checks of this region that did not pass.
+    pub fn failed_checks(&self) -> usize {
+        usize::from(self.check == Some(false))
+    }
+
+    /// Checks of this region, passed or not.
+    pub fn checks(&self) -> usize {
+        usize::from(self.check.is_some())
+    }
+
+    /// Show a comparison's answer as a check.
+    fn set_check(&mut self) {
+        if let (Some(v), None, None) = (self.value, self.imag, &self.unit) {
+            let ok = v != 0.0;
+            self.check = Some(ok);
+            self.display = Some(verdict(ok).into());
+        }
+    }
 }
 
 /// A change that resolves a region's error: its source becomes `source`.
@@ -177,6 +207,9 @@ pub struct Worksheet {
     /// Paper, orientation and margins (page view and printing).
     #[serde(default, skip_serializing_if = "crate::page::PageSetup::is_default")]
     pub page: crate::page::PageSetup,
+    /// Header, footer and the project details they show.
+    #[serde(default, skip_serializing_if = "crate::report::Report::is_default")]
+    pub report: crate::report::Report,
     /// Formatting new text regions start with (the last chosen).
     #[serde(
         default,
@@ -207,6 +240,7 @@ impl Worksheet {
             && self.format == other.format
             && self.sections == other.sections
             && self.page == other.page
+            && self.report == other.report
             && self.text_default == other.text_default
     }
 
@@ -585,6 +619,7 @@ fn plot_result(env: &Env, id: u64, spec: &PlotSpec) -> RegionResult {
         plot: Some(data),
         warning: None,
         substituted: None,
+        check: None,
         fix: None,
     }
 }
@@ -676,6 +711,8 @@ fn remember_value(shown: &mut HashMap<String, String>, source: &str, r: &RegionR
     };
     // a calculated value: its number and unit, the unit in brackets ("2400 (N/m)")
     let value = match (&r.display, &r.unit) {
+        // a check is 1 or 0 in formulas
+        _ if r.check.is_some() => if r.check == Some(true) { "1" } else { "0" }.to_string(),
         (Some(d), Some(u)) if r.imag.is_none() && r.cells.is_none() => format!("{d} ({u})"),
         _ => value_text(r),
     };
@@ -764,6 +801,8 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
             });
             return r;
         }
+        let is_check =
+            matches!(parse_statement(def), Ok(Some(Stmt::Assign { expr, .. })) if expr.is_check());
         r.kind = ResultKind::Eval;
         (r.value, r.imag, r.display, r.cells, r.matrix, r.unit) = (
             shown.value,
@@ -773,6 +812,9 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
             shown.matrix,
             shown.unit,
         );
+        if is_check {
+            r.set_check();
+        }
         r.text = Some(format!("{} = {}", def.trim(), value_text(&r)));
         return r;
     }
@@ -793,6 +835,7 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
         error: None,
         warning: None,
         substituted: None,
+        check: None,
         fix: None,
     };
     let stmt = match parse_statement(source) {
@@ -863,6 +906,9 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
             match unit {
                 Some(u) => fill_value(&mut r, &value, u.factor, Some(u.text), fmt),
                 None => fill_auto(&mut r, &value, fmt),
+            }
+            if matches!(&stmt, Stmt::Eval { expr, .. } if expr.is_check()) {
+                r.set_check();
             }
             let lhs = match &stmt {
                 Stmt::Eval { expr, .. } => expr.to_string(),
@@ -1078,7 +1124,7 @@ celsius(212) =",
         );
         assert_eq!(
             r[4].display.as_deref(),
-            Some("1"),
+            Some("OK"),
             "'==' compares; only a lone '=' shows the value"
         );
         // errors point into the original source
@@ -1124,6 +1170,31 @@ celsius(212) =",
         }
         // and one condition of a solve block, or two
         assert_eq!(v("x := 1; given; x^2 == 4; -5 < x < 0; find(x)"), Ok(-2.0));
+    }
+
+    #[test]
+    fn comparisons_are_checks() {
+        let ws = Worksheet::from_script(
+            "η := 0.8; η <= 1 =; η <= 0.5; c := 0.1 <= η <= 1 =; d := η > 1; d =; c + 1 =; 5 =; c",
+        );
+        let r = ws.recalculate();
+        let checks: Vec<_> = r.iter().map(|r| r.check).collect();
+        let (yes, no) = (Some(true), Some(false));
+        assert_eq!(checks, [None, yes, no, yes, None, None, None, None, None]);
+        assert_eq!(r[1].text.as_deref(), Some("η <= 1 = OK"));
+        assert_eq!(r[2].text.as_deref(), Some("η <= 0.5 = NOT OK"));
+        assert_eq!(r[3].text.as_deref(), Some("c := 0.1 <= η <= 1 = OK"));
+        // the value stays a number
+        assert_eq!((r[1].value, r[2].value), (Some(1.0), Some(0.0)));
+        assert_eq!(r[6].value, Some(2.0));
+        // conditions of a solve block and errors are not checks
+        let ws = Worksheet::from_script("x := 1; given; x == 3; x > 0; find(x) =; 1 m < 2 s =");
+        assert!(ws.recalculate().iter().all(|r| r.check.is_none()));
+        // substituted as a number
+        let mut ws = Worksheet::from_script("a := 1; c := a < 2 =; c + 1 =");
+        ws.regions[2].fsa = true;
+        let r = ws.recalculate();
+        assert_eq!(r[2].substituted.as_deref(), Some("1 + 1"));
     }
 
     #[test]

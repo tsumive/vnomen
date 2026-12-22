@@ -320,6 +320,8 @@ pub struct ResultView<'a> {
     pub display: &'a str,
     pub cells: Option<&'a [Vec<String>]>,
     pub unit: Option<&'a str>,
+    /// The answer of a check: drawn green (passed) or red.
+    pub check: Option<bool>,
 }
 
 pub struct MathLayout<'a> {
@@ -870,6 +872,14 @@ impl<'a> MathLayout<'a> {
         }
     }
 
+    /// A result as shown: a check in its colour, else the number or matrix.
+    fn answer_box(&self, view: &ResultView<'_>, size: f32) -> MathBox {
+        match view.check {
+            Some(ok) => self.colored_text(view.display, size, crate::palette::verdict(ok)),
+            None => self.result_box(view.display, view.cells, size),
+        }
+    }
+
     pub fn superscript(&self, mut base: MathBox, exp: MathBox, size: f32) -> MathBox {
         let raise = (base.ascent - exp.ascent * 0.45).max(size * 0.42);
         base.append(MathBox::space(size * 0.04), 0.0);
@@ -957,7 +967,7 @@ impl<'a> MathLayout<'a> {
             Some(k) => {
                 let mut b = self.edit_range(row, 0, k + 1, size, path, keys);
                 b.append(MathBox::space(size * 0.05), 0.0);
-                b.append(shown(self.result_box(view.display, view.cells, size)), 0.0);
+                b.append(shown(self.answer_box(&view, size)), 0.0);
                 if k + 1 < row.len() {
                     b.append(MathBox::space(size * 0.18), 0.0);
                     let unit = self.edit_range(row, k + 1, row.len(), size, path, keys);
@@ -981,7 +991,7 @@ impl<'a> MathLayout<'a> {
                 } else {
                     b.append(shown(self.op("=", size, 0.25)), 0.0);
                 }
-                b.append(shown(self.result_box(view.display, view.cells, size)), 0.0);
+                b.append(shown(self.answer_box(&view, size)), 0.0);
                 auto_unit_box(&mut b);
                 b
             }
@@ -1013,7 +1023,7 @@ impl<'a> MathLayout<'a> {
             l.append(b, 0.0);
             l
         };
-        let mut answer_box = self.result_box(answer.display, answer.cells, size);
+        let mut answer_box = self.answer_box(&answer, size);
         if let Some(u) = answer.unit {
             answer_box.append(MathBox::space(size * 0.18), 0.0);
             answer_box.append(self.unit_text(u, size), 0.0);

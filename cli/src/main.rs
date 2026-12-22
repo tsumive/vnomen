@@ -16,7 +16,8 @@ vnomen-cli — vNomen calculator CLI
 USAGE:
     vnomen-cli eval <STATEMENTS> [--json] [--all] [--decimals N] [--units SYSTEM]
     vnomen-cli eval -            read statements from stdin
-    vnomen-cli run <FILE>        evaluate a worksheet: a .vnomen file or a text script
+    vnomen-cli run <FILE> [--checks]
+                            evaluate a worksheet: a .vnomen file or a text script
                             (one statement per line)
     vnomen-cli export <IN> <OUT> convert a worksheet (.vnomen, text script, or '-' for
                             stdin) to OUT.html (web page with 2-D math and
@@ -47,6 +48,8 @@ STATEMENTS are separated by newlines or ';'.
 OUTPUT:
     text (default): one line per evaluated expression, e.g. 'f(x) = 26'
     --all:  also print definitions
+    --checks: count the checks (comparisons such as 'M_u <= M_n =', shown as OK or
+            NOT OK) and exit with 1 when one fails
     --json: JSON array of results: {id, input, kind, name?, value?, display?, error?}
     --units SYSTEM: results without a typed unit in si, kn_m (kN, m, kPa),
             n_mm (N, mm, MPa), kip_ft (kip, ft, ksf) or kip_in (kip, in, ksi);
@@ -58,6 +61,8 @@ EXIT CODE: 0 = all ok, 1 = some statement had an error, 2 = usage error
 struct Opts {
     json: bool,
     all: bool,
+    /// `--checks`: report the checks, and fail when one is NOT OK.
+    checks: bool,
     format: FormatOptions,
     /// `--units`: results in this unit system instead of the worksheet's.
     units: Option<engine::units::UnitSystem>,
@@ -89,6 +94,7 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
     let mut opts = Opts {
         json: false,
         all: false,
+        checks: false,
         format: FormatOptions::default(),
         units: None,
     };
@@ -98,6 +104,7 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
         match a.as_str() {
             "--json" => opts.json = true,
             "--all" => opts.all = true,
+            "--checks" => opts.checks = true,
             "--decimals" => {
                 let n = it.next().ok_or("--decimals needs a number")?;
                 opts.format.decimals = n
@@ -404,11 +411,20 @@ fn report(ws: &Worksheet, opts: &Opts) -> ExitCode {
             }
         }
     }
-    if failed {
+    let bad = opts.checks && report_checks(&results);
+    if failed || bad {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS
     }
+}
+
+/// How many checks failed, on stderr (stdout stays the results). True if any did.
+fn report_checks(results: &[RegionResult]) -> bool {
+    let checks: usize = results.iter().map(RegionResult::checks).sum();
+    let failed: usize = results.iter().map(RegionResult::failed_checks).sum();
+    eprintln!("{failed} of {checks} checks failed");
+    failed > 0
 }
 
 /// Text form of one result; `None` when it should not be printed.

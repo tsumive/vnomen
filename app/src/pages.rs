@@ -4,10 +4,11 @@
 //! to the left edge below its row; everything below makes room).
 
 use eframe::egui::{self, Color32, Painter, Pos2, Rect, Stroke, Ui, pos2, vec2};
-use engine::{Margins, PageSetup, Paper, RegionKind, page::PX_PER_MM};
+use engine::{Margins, PageSetup, Paper, RegionKind, Report, page::PX_PER_MM, report};
 
 use crate::VnomenApp;
 use crate::canvas::{CONTENT_WIDTH, PAGE_MARGIN, PAGE_WIDTH};
+use crate::sections::SectionView;
 
 /// Gap between sheets on screen (× zoom).
 const SHEET_GAP: f32 = 16.0;
@@ -79,7 +80,17 @@ impl PageGeom {
 #[derive(Default)]
 pub(crate) struct PageSetupWindow {
     pub open: bool,
+    /// When the last change was made here: changes made within a moment of
+    /// each other (typing a title) are undone together.
+    changed_at: Option<f64>,
 }
+
+/// Seconds between changes that make them separate undo steps.
+const UNDO_PAUSE: f64 = 1.5;
+/// Margins smaller than this (mm) are tight for a header or footer.
+const ROOM_FOR_LINE: f32 = 15.0;
+/// Text size of headers and footers, in page points (8.5 pt).
+const LINE_TEXT: f32 = 11.0;
 
 impl VnomenApp {
     pub(crate) fn geom(&self) -> PageGeom {
@@ -114,6 +125,7 @@ impl VnomenApp {
             Color32::from_gray(150)
         };
         let clip = painter.clip_rect();
+        let pages = self.sheet_count();
         for k in 0..n {
             let top = page.min.y + k as f32 * g.pitch * z;
             let sheet =
@@ -154,6 +166,13 @@ impl VnomenApp {
                 painter.line_segment([p, p + vec2(dx * corner, 0.0)], Stroke::new(1.0, guide));
                 painter.line_segment([p, p + vec2(0.0, dy * corner)], Stroke::new(1.0, guide));
             }
+            // the spare sheet at the end is not a page of the report yet
+            if k < pages {
+                self.paint_page_lines(painter, sheet, &g, k + 1, pages, dark);
+            }
+            if self.ws.report.has_footer() {
+                continue;
+            }
             painter.text(
                 pos2(
                     sheet.center().x,
@@ -167,11 +186,74 @@ impl VnomenApp {
         }
     }
 
+    /// The worksheet's name, as `{file}` shows it.
+    pub(crate) fn sheet_name(&self) -> String {
+        self.file
+            .as_deref()
+            .and_then(|p| p.file_stem())
+            .map_or("Untitled".into(), |s| s.to_string_lossy().into_owned())
+    }
+
+    /// Header and footer of page `page` (from 1) of `pages`, in its margins.
+    pub(crate) fn paint_page_lines(
+        &self,
+        painter: &Painter,
+        sheet: Rect,
+        g: &PageGeom,
+        page: usize,
+        pages: usize,
+        dark: bool,
+    ) {
+        let z = self.canvas_zoom;
+        let r = &self.ws.report;
+        let (color, rule) = if dark {
+            (Color32::from_gray(175), Color32::from_gray(90))
+        } else {
+            (Color32::from_gray(85), Color32::from_gray(187))
+        };
+        let file = self.sheet_name();
+        let left = sheet.min.x + g.margin_left * z;
+        let width = g.content_w * z;
+        let bottom_margin = g.pitch - g.margin_top - g.content_h;
+        let lines = [
+            (&r.header, sheet.min.y + g.margin_top * z / 2.0, 1.0),
+            (&r.footer, sheet.max.y - bottom_margin * z / 2.0, -1.0),
+        ];
+        for (line, y, towards_text) in lines {
+            if line.iter().all(|s| s.trim().is_empty()) {
+                continue;
+            }
+            // three parts share the line; one alone may use all of it
+            let parts = line.iter().filter(|s| !s.trim().is_empty()).count();
+            let room = if parts == 1 {
+                width
+            } else {
+                width / 3.0 - 6.0 * z
+            };
+            for (k, template) in line.iter().enumerate() {
+                let mut job = egui::text::LayoutJob::simple_singleline(
+                    r.fill(template, &file, page, pages),
+                    egui::FontId::proportional(LINE_TEXT * z),
+                    color,
+                );
+                job.wrap = egui::text::TextWrapping::truncate_at_width(room.max(10.0));
+                let galley = painter.layout_job(job);
+                let x = left + (width - galley.size().x) * k as f32 / 2.0;
+                painter.galley(pos2(x, y - galley.size().y / 2.0), galley, color);
+            }
+            let y = y + towards_text * 10.0 * z;
+            painter.line_segment(
+                [pos2(left, y), pos2(left + width, y)],
+                Stroke::new((0.7 * z).max(0.5), rule),
+            );
+        }
+    }
+
     /// Keep regions inside the margins (page view). Runs after the regions are
     /// laid out, with their rects in `region_rects`; not while dragging.
     pub(crate) fn fit_to_pages(&mut self) {
         let g = self.geom();
-        if !g.paged || !self.moving.is_empty() || self.ws.sections.iter().any(|s| s.collapsed) {
+        if !g.paged || !self.moving.is_empty() {
             return;
         }
         let mut rects: Vec<(u64, Rect)> = self
@@ -225,7 +307,14 @@ impl VnomenApp {
             let next = (k + 1) as f32 * g.pitch;
             let d = next - r.min.y;
             self.shift_from(&mut rects, r.min.y - 0.5, d, u64::MAX);
-            self.page_gaps.push((next, d));
+            // remembered as a page height (rects are heights as shown, folded parts out)
+            let at = self
+                .ws
+                .regions
+                .iter()
+                .find(|r| r.id == id)
+                .map_or(next, |r| r.y);
+            self.page_gaps.push((at, d));
         }
         if changed {
             self.dirty = true;
@@ -277,14 +366,35 @@ impl VnomenApp {
     /// Move every region starting at or below `y` (except `skip`) down by `d`,
     /// and the section lines below `y` with them.
     fn shift_from(&mut self, rects: &mut [(u64, Rect)], y: f32, d: f32, skip: u64) {
+        // `y` is a height as shown: folded sections are moved whole, with the
+        // regions hidden in them
+        let view = SectionView::new(&self.ws);
+        let lines: Vec<bool> = (0..self.ws.sections.len())
+            .map(|i| view.top(i) >= y)
+            .collect();
+        let hidden: Vec<u64> = self
+            .ws
+            .regions
+            .iter()
+            .filter(|r| view.display_y(r.y).is_none())
+            .filter(|r| self.ws.section_at(r.y).is_some_and(|i| lines[i]))
+            .map(|r| r.id)
+            .collect();
         for e in rects.iter_mut().filter(|e| e.0 != skip && e.1.min.y >= y) {
             e.1 = e.1.translate(vec2(0.0, d));
             if let Some(r) = self.ws.region_mut(e.0) {
                 r.y += d;
             }
         }
-        for s in self.ws.sections.iter_mut().filter(|s| s.y >= y) {
-            s.y += d;
+        for id in hidden {
+            if let Some(r) = self.ws.region_mut(id) {
+                r.y += d;
+            }
+        }
+        for (s, moves) in self.ws.sections.iter_mut().zip(lines) {
+            if moves {
+                s.y += d;
+            }
         }
     }
 
@@ -320,13 +430,23 @@ impl VnomenApp {
         let mut open = true;
         let before = self.ws.page;
         let mut setup = self.ws.page;
+        let mut lines = self.ws.report.clone();
         egui::Window::new("Page setup")
             .open(&mut open)
+            .default_width(500.0)
             .resizable(false)
             .collapsible(false)
             .show(ctx, |ui| {
                 page_setup_ui(ui, &mut setup);
-                ui.add_space(6.0);
+                ui.add_space(8.0);
+                ui.separator();
+                if report_ui(ui, &mut lines, &mut setup) && !self.prefs.page_view {
+                    // headers show on sheets of paper
+                    self.prefs.page_view = true;
+                    self.prefs.save();
+                }
+                ui.add_space(8.0);
+                ui.separator();
                 ui.horizontal(|ui| {
                     if ui.button("Reset to A4").clicked() {
                         setup = PageSetup::default();
@@ -337,13 +457,118 @@ impl VnomenApp {
                     }
                 });
             });
-        if setup != before {
-            self.push_undo(self.ws.clone());
+        if setup != before || lines != self.ws.report {
+            let now = ctx.input(|i| i.time);
+            let last = self.page_setup.changed_at.replace(now);
+            if last.is_none_or(|t| now - t > UNDO_PAUSE) {
+                self.push_undo(self.ws.clone());
+            }
+            self.dirty |= setup != before;
             self.ws.page = setup;
-            self.dirty = true;
+            self.ws.report = lines;
         }
         self.page_setup.open = open;
+        if !open {
+            self.page_setup.changed_at = None;
+        }
     }
+}
+
+/// Project details, header and footer. True when the standard layout was asked for.
+fn report_ui(ui: &mut Ui, r: &mut Report, setup: &mut PageSetup) -> bool {
+    let mut standard = false;
+    ui.strong("Header and footer");
+    ui.add_space(4.0);
+    let text = |ui: &mut Ui, v: &mut String, w: f32, hint: &str| {
+        ui.add(
+            egui::TextEdit::singleline(v)
+                .desired_width(w)
+                .hint_text(hint),
+        );
+    };
+    egui::Grid::new("vnomen-report")
+        .num_columns(2)
+        .spacing([12.0, 6.0])
+        .show(ui, |ui| {
+            ui.label("Project");
+            text(ui, &mut r.project, 380.0, "");
+            ui.end_row();
+            ui.label("Title");
+            text(ui, &mut r.title, 380.0, "the file name");
+            ui.end_row();
+            ui.label("Author");
+            text(ui, &mut r.author, 380.0, "");
+            ui.end_row();
+            ui.label("Date");
+            ui.horizontal(|ui| {
+                let mut today = r.date.is_none();
+                if ui
+                    .checkbox(&mut today, "Today")
+                    .on_hover_text("The day the page is shown, printed or exported")
+                    .changed()
+                {
+                    r.date = (!today).then(engine::date::today);
+                }
+                match &mut r.date {
+                    Some(d) => text(ui, d, 140.0, ""),
+                    None => {
+                        ui.weak(engine::date::today());
+                    }
+                }
+            });
+            ui.end_row();
+            for (name, line) in [("Header", &mut r.header), ("Footer", &mut r.footer)] {
+                ui.label(name);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    for (part, hint) in line.iter_mut().zip(["left", "centre", "right"]) {
+                        text(ui, part, 122.0, hint);
+                    }
+                });
+                ui.end_row();
+            }
+        });
+    ui.horizontal(|ui| {
+        if ui
+            .button("Standard layout")
+            .on_hover_text("Project, title and date above; author, file and page number below")
+            .clicked()
+        {
+            r.standard_layout();
+            standard = true;
+        }
+        if ui
+            .add_enabled(
+                r.has_header() || r.has_footer(),
+                egui::Button::new("No header or footer"),
+            )
+            .clicked()
+        {
+            r.header = Default::default();
+            r.footer = Default::default();
+        }
+        ui.weak("Fields: ?").on_hover_ui(|ui| {
+            for (field, what) in report::FIELDS {
+                ui.label(format!("{field}  {what}"));
+            }
+        });
+    });
+    let m = &mut setup.margins;
+    let tight =
+        (r.has_header() && m.top < ROOM_FOR_LINE) || (r.has_footer() && m.bottom < ROOM_FOR_LINE);
+    if tight {
+        ui.horizontal(|ui| {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                "The margins are tight for a header or footer.",
+            );
+            if ui.button("Use 20 mm").clicked() {
+                m.top = m.top.max(20.0);
+                m.bottom = m.bottom.max(20.0);
+            }
+        });
+    }
+    standard
 }
 
 /// Paper, orientation and margins (also used by the Print dialog).

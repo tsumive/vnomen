@@ -13,6 +13,7 @@
 use crate::mathbox;
 use crate::page::PX_PER_MM;
 use crate::plot;
+use crate::report::Piece;
 use crate::richtext::{Script, TextAlign, TextFormat, TextStyle};
 use crate::worksheet::{Region, RegionKind, RegionResult, Worksheet, region_height};
 use std::collections::HashMap;
@@ -75,19 +76,36 @@ pub fn to_docx(
         }
     }
     doc.section(ws);
+    let furniture = [
+        ("header", "hdr", ws.report.has_header(), &ws.report.header),
+        ("footer", "ftr", ws.report.has_footer(), &ws.report.footer),
+    ];
+    let mut content_types = CONTENT_TYPES.to_string();
+    for (part, _, _, _) in furniture.iter().filter(|f| f.2) {
+        let entry = format!(
+            r#"<Override PartName="/word/{part}1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.{part}+xml"/></Types>"#
+        );
+        content_types = content_types.replace("</Types>", &entry);
+    }
 
     let mut files: Vec<(String, Vec<u8>)> = vec![
-        ("[Content_Types].xml".into(), CONTENT_TYPES.into()),
+        ("[Content_Types].xml".into(), content_types.into_bytes()),
         ("_rels/.rels".into(), ROOT_RELS.into()),
-        ("docProps/core.xml".into(), core(title).into_bytes()),
+        ("docProps/core.xml".into(), core(ws, title).into_bytes()),
         ("word/document.xml".into(), document(&doc.body).into_bytes()),
         ("word/styles.xml".into(), styles(ws).into_bytes()),
         ("word/settings.xml".into(), SETTINGS.into()),
         (
             "word/_rels/document.xml.rels".into(),
-            doc.rels().into_bytes(),
+            doc.rels(ws).into_bytes(),
         ),
     ];
+    for (part, tag, _, line) in furniture.iter().filter(|f| f.2) {
+        files.push((
+            format!("word/{part}1.xml"),
+            page_line(ws, tag, line, title).into_bytes(),
+        ));
+    }
     for (k, bytes) in doc.media.into_iter().enumerate() {
         let ext = if bytes.starts_with(&[0xFF, 0xD8]) {
             "jpeg"
@@ -263,19 +281,35 @@ impl Doc<'_> {
         } else {
             ""
         };
+        let mut parts = String::new();
+        for (part, on) in [
+            ("header", ws.report.has_header()),
+            ("footer", ws.report.has_footer()),
+        ] {
+            if on {
+                let _ = write!(
+                    parts,
+                    r#"<w:{part}Reference w:type="default" r:id="rId_{part}"/>"#
+                );
+            }
+        }
+        // the line sits in the middle of its margin (it is about 16 points tall)
+        let from_edge = |mm: f32| ((mm * PX_PER_MM / 2.0 - 8.0).max(0.0) * TWIPS) as u32;
         let _ = write!(
             self.body,
-            r#"<w:sectPr><w:pgSz w:w="{}" w:h="{}"{orient}/><w:pgMar w:top="{}" w:right="{}" w:bottom="{}" w:left="{}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>"#,
+            r#"<w:sectPr>{parts}<w:pgSz w:w="{}" w:h="{}"{orient}/><w:pgMar w:top="{}" w:right="{}" w:bottom="{}" w:left="{}" w:header="{}" w:footer="{}" w:gutter="0"/></w:sectPr>"#,
             (w * TWIPS) as u32,
             (h * TWIPS) as u32,
             tw(m.top),
             tw(m.right),
             tw(m.bottom),
-            tw(m.left)
+            tw(m.left),
+            from_edge(m.top),
+            from_edge(m.bottom)
         );
     }
 
-    fn rels(&self) -> String {
+    fn rels(&self, ws: &Worksheet) -> String {
         let mut s = String::from(
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>"#,
@@ -292,8 +326,61 @@ impl Doc<'_> {
                 n = k + 1
             );
         }
+        for (part, on) in [
+            ("header", ws.report.has_header()),
+            ("footer", ws.report.has_footer()),
+        ] {
+            if on {
+                let _ = write!(
+                    s,
+                    r#"<Relationship Id="rId_{part}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{part}" Target="{part}1.xml"/>"#
+                );
+            }
+        }
         s + "</Relationships>"
     }
+}
+
+/// `word/header1.xml` or `word/footer1.xml` (`tag` is `hdr` or `ftr`): one
+/// line with left, centre and right parts, and a thin rule towards the text.
+fn page_line(ws: &Worksheet, tag: &str, line: &[String; 3], file: &str) -> String {
+    let w = ws.page.content_pt().0 * TWIPS;
+    let side = if tag == "hdr" { "bottom" } else { "top" };
+    let run = |inner: &str| {
+        format!(r#"<w:r><w:rPr><w:color w:val="555555"/><w:sz w:val="17"/></w:rPr>{inner}</w:r>"#)
+    };
+    let field = |name: &str| {
+        // a field: Word works out the number (the 1 is what shows until it does)
+        [
+            r#"<w:fldChar w:fldCharType="begin"/>"#.to_string(),
+            format!(r#"<w:instrText xml:space="preserve"> {name} </w:instrText>"#),
+            r#"<w:fldChar w:fldCharType="separate"/>"#.to_string(),
+            "<w:t>1</w:t>".to_string(),
+            r#"<w:fldChar w:fldCharType="end"/>"#.to_string(),
+        ]
+        .iter()
+        .map(|x| run(x))
+        .collect::<String>()
+    };
+    let mut body = String::new();
+    for (k, template) in line.iter().enumerate() {
+        if k > 0 {
+            body += &run("<w:tab/>");
+        }
+        for piece in ws.report.pieces(template, file) {
+            body += &match piece {
+                Piece::Text(t) => run(&format!(r#"<w:t xml:space="preserve">{}</w:t>"#, esc(&t))),
+                Piece::Page => field("PAGE"),
+                Piece::Pages => field("NUMPAGES"),
+            };
+        }
+    }
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:{tag} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pBdr><w:{side} w:val="single" w:sz="4" w:space="2" w:color="BBBBBB"/></w:pBdr><w:tabs><w:tab w:val="center" w:pos="{}"/><w:tab w:val="right" w:pos="{}"/></w:tabs><w:spacing w:before="0" w:after="0"/></w:pPr>{body}</w:p></w:{tag}>"#,
+        (w / 2.0) as u32,
+        w as u32
+    )
 }
 
 /// The text's paragraphs (its lines), each as runs of equal style.
@@ -376,12 +463,17 @@ fn styles(ws: &Worksheet) -> String {
     )
 }
 
-fn core(title: &str) -> String {
+fn core(ws: &Worksheet, file: &str) -> String {
+    let title = ws.report.fill("{title}", file, 1, 1);
+    let author = match ws.report.author.trim() {
+        "" => format!("vNomen {}", env!("CARGO_PKG_VERSION")),
+        a => a.to_string(),
+    };
     format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>{}</dc:title><dc:creator>vNomen {}</dc:creator></cp:coreProperties>"#,
-        esc(title),
-        env!("CARGO_PKG_VERSION")
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>{}</dc:title><dc:creator>{}</dc:creator></cp:coreProperties>"#,
+        esc(&title),
+        esc(&author)
     )
 }
 
@@ -492,5 +584,25 @@ mod tests {
         assert!(text.contains("the load &lt;F&gt;"));
         assert!(text.contains(r#"r:embed="rIdImg1""#) && calls.get() == 1);
         assert!(text.contains(r#"<w:pgSz w:w="11905" w:h="16837"/>"#), "A4");
+        assert!(!text.contains("header1.xml") && !text.contains("footer1.xml"));
+    }
+
+    #[test]
+    fn headers_and_footers_are_word_parts() {
+        let mut ws = Worksheet::from_script("x := 1");
+        ws.report.project = "A & B".into();
+        ws.report.author = "Ann".into();
+        ws.report.standard_layout();
+        let bytes = to_docx(&ws, &ws.recalculate(), "Beam", &|_, _, _| None);
+        let text = String::from_utf8_lossy(&bytes);
+        for part in ["header", "footer"] {
+            // the part, its type, its relationship and the reference to it
+            assert!(text.contains(&format!("word/{part}1.xml")));
+            assert!(text.contains(&format!("PartName=\"/word/{part}1.xml\"")));
+            assert!(text.contains(&format!("Target=\"{part}1.xml\"")));
+            assert!(text.contains(&format!("<w:{part}Reference w:type=\"default\"")));
+        }
+        assert!(text.contains("A &amp; B") && text.contains("<dc:creator>Ann</dc:creator>"));
+        assert!(text.contains(" PAGE ") && text.contains(" NUMPAGES "));
     }
 }

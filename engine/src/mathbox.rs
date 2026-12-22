@@ -36,6 +36,8 @@ pub enum M {
     Table(Vec<Vec<M>>),
     /// A function name and its arguments, `f(a, b)`.
     Func(Box<M>, Vec<M>),
+    /// The answer of a check, OK (green) or NOT OK (red).
+    Verdict(bool),
     /// Rows lined up at an operator: (left part, operator, right part).
     Lines(Vec<(M, String, M)>),
 }
@@ -231,6 +233,9 @@ fn result_m(r: &RegionResult) -> (M, usize) {
             Ok(e) => (expr(&e), height(&e)),
             Err(_) => (M::Text(sym.clone()), 0),
         };
+    }
+    if let Some(ok) = r.check {
+        return (M::Verdict(ok), 0);
     }
     let unit = r.unit.as_deref().map(unit).unwrap_or(M::Seq(Vec::new()));
     if let Some(cells) = &r.cells {
@@ -538,6 +543,11 @@ fn esc(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// Hex colour of a check's answer on white paper: dark enough to read in grey too.
+pub fn verdict_color(ok: bool) -> &'static str {
+    if ok { "1B7F3B" } else { "C62828" }
+}
+
 /// Presentation MathML (without the `<math>` element).
 pub fn to_mathml(m: &M) -> String {
     let mut out = String::new();
@@ -561,6 +571,14 @@ fn mathml(m: &M, out: &mut String) {
         }
         M::Text(s) => {
             let _ = write!(out, "<mtext>{}</mtext>", esc(s));
+        }
+        M::Verdict(ok) => {
+            let _ = write!(
+                out,
+                "<mtext mathcolor=\"#{}\" style=\"color:#{0};font-weight:bold\">{}</mtext>",
+                verdict_color(*ok),
+                crate::worksheet::verdict(*ok)
+            );
         }
         M::ThinSpace => out.push_str("<mspace width=\"0.2em\"/>"),
         M::Seq(v) => v.iter().for_each(|x| mathml(x, out)),
@@ -711,6 +729,14 @@ fn omml(m: &M, out: &mut String) {
         M::Num(s) => run(s, Sty::Auto, out),
         M::Op(s) => run(word_op(s), Sty::Auto, out),
         M::Text(s) => run(s, Sty::Normal, out),
+        M::Verdict(ok) => {
+            let _ = write!(
+                out,
+                "<m:r><m:rPr><m:nor/></m:rPr><w:rPr><w:b/><w:color w:val=\"{}\"/></w:rPr><m:t xml:space=\"preserve\">{}</m:t></m:r>",
+                verdict_color(*ok),
+                crate::worksheet::verdict(*ok)
+            );
+        }
         M::ThinSpace => run("\u{2009}", Sty::Auto, out),
         M::Seq(v) | M::Row(v) => v.iter().for_each(|x| omml(x, out)),
         M::Frac(a, b) => {

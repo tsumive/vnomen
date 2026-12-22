@@ -72,6 +72,25 @@ pub fn to_html(ws: &Worksheet, results: &[RegionResult], title: &str) -> String 
         );
     }
     let height = (bottom + 2.0 * MARGIN).max(400.0);
+    // a web page is one long page: header at the top, footer at the end, and
+    // the places that hold a page number left out
+    for (class, line) in [("top", &ws.report.header), ("end", &ws.report.footer)] {
+        let parts: Vec<String> = line
+            .iter()
+            .map(|t| {
+                let numbered = t.contains("{page}") || t.contains("{pages}");
+                let t = if numbered { "" } else { t };
+                format!("<span>{}</span>", escape(&ws.report.fill(t, title, 1, 1)))
+            })
+            .collect();
+        if parts.iter().any(|p| p != "<span></span>") {
+            let _ = writeln!(
+                body,
+                r#"<div class="line {class}">{}</div>"#,
+                parts.concat()
+            );
+        }
+    }
     format!(
         r#"<!DOCTYPE html>
 <html lang="en">
@@ -85,6 +104,12 @@ pub fn to_html(ws: &Worksheet, results: &[RegionResult], title: &str) -> String 
            background: white; box-shadow: 0 2px 8px rgba(0,0,0,.15); }}
   .region {{ position: absolute; white-space: nowrap; }}
   .text {{ font-size: 15px; }}
+  .line {{ position: absolute; left: {MARGIN}px; right: {MARGIN}px; display: grid; font-size: 11px;
+           grid-template-columns: 1fr 1fr 1fr; color: #555; }}
+  .line span:nth-child(2) {{ text-align: center; }}
+  .line span:nth-child(3) {{ text-align: right; }}
+  .top {{ top: 10px; border-bottom: 1px solid #bbb; padding-bottom: 3px; }}
+  .end {{ bottom: 10px; border-top: 1px solid #bbb; padding-top: 3px; }}
   /* a font with an OpenType MATH table stretches brackets and roots */
   .math math {{ font-size: 17px; font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", math; }}
   .error {{ color: #c62828; font-size: 12px; margin-top: 2px; }}
@@ -170,6 +195,11 @@ mod tests {
             "symbolic result: {html}"
         );
         assert!(html.contains("'q' is not defined"));
+        assert!(!html.contains("class=\"line"));
+        ws.report.author = "Ann <x>".into();
+        ws.report.standard_layout();
+        let html = to_html(&ws, &[], "Beam");
+        assert!(html.contains("<span>Ann &lt;x&gt;</span><span>Beam</span><span></span>"));
         assert!(html.contains("<svg") && html.contains("clipPath id=\"plot"));
     }
 
