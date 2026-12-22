@@ -136,6 +136,8 @@ pub enum Action {
     },
     /// Insert a 2-D plot under the selected region.
     InsertPlot,
+    /// `include` of a worksheet picked in a dialog.
+    InsertInclude,
     /// A 3 × 3 table of text and formula cells.
     InsertTable,
     /// Zoom the selected plot about its centre (< 1 zooms in).
@@ -732,6 +734,15 @@ fn insert_tab(ui: &mut Ui) -> Option<Action> {
             "Insert a table: text cells, and formulas beginning with = (rows copied in Excel paste as a table)",
         ) {
             a = Some(Action::InsertTable);
+        }
+        if big_button(
+            ui,
+            icons::INCLUDE,
+            "Include",
+            true,
+            "Bring in the variables, functions and units of another worksheet: include \"materials.vnomen\"",
+        ) {
+            a = Some(Action::InsertInclude);
         }
         if big_button(
             ui,

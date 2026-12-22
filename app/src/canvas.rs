@@ -383,6 +383,16 @@ impl VnomenApp {
             {
                 hidden_units.insert(name.clone());
             }
+            // the same for what an include brought in
+            let brought = self.results.get(&id).and_then(|r| r.included.as_ref());
+            for d in brought.into_iter().flatten() {
+                use engine::include::DefinitionKind as K;
+                match d.kind {
+                    K::Unit => user_units.insert(d.name.clone()),
+                    K::Variable if engine::is_unit(&d.name) => hidden_units.insert(d.name.clone()),
+                    _ => false,
+                };
+            }
             // the index can go stale mid-frame (starting an edit removes an empty region)
             let Some(region) = index
                 .get(&id)
@@ -574,8 +584,17 @@ impl VnomenApp {
                         Some(b) => b,
                         None => {
                             layout.pending.set(editing_math);
-                            let b = layout.region(&row, shown, BASE_SIZE * z, &mut keys);
+                            let mut b = layout.region(&row, shown, BASE_SIZE * z, &mut keys);
                             layout.pending.set(false);
+                            let brought = result.as_ref().filter(|_| !editing_math);
+                            if let Some(d) = brought.and_then(|r| r.included.as_deref()) {
+                                // what an include brought in, small beside it
+                                let text = format!("   {}", engine::include::counted(d));
+                                b.append(
+                                    layout.colored_text(&text, BASE_SIZE * 0.72 * z, weak),
+                                    0.0,
+                                );
+                            }
                             b
                         }
                     };
@@ -799,6 +818,14 @@ impl VnomenApp {
                     self.end_move(alt);
                 }
             }
+            let include = match &region.kind {
+                RegionKind::Math { source } => engine::include::file_of(source),
+                _ => None,
+            };
+            if resp.hovered() && include.is_some() {
+                resp.clone()
+                    .on_hover_text("Double-click opens this worksheet in a new window");
+            }
             // right-click: Formula – Substitution – Answer on or off (calculations), clipboard
             let calculation = result
                 .as_ref()
@@ -806,6 +833,12 @@ impl VnomenApp {
             if !self.printing {
                 resp.context_menu(|ui| {
                     if !calculation {
+                        if let Some(file) = &include
+                            && ui.button("Open this worksheet").clicked()
+                        {
+                            self.open_included(file);
+                            ui.close();
+                        }
                         self.region_clip_menu(ui, id);
                         return;
                     }
@@ -841,7 +874,12 @@ impl VnomenApp {
                     self.start_editing(ui.ctx(), id, hit);
                 }
             }
-            if editing_math && let Some(ed) = self.editor.as_mut() {
+            if resp.double_clicked()
+                && let Some(file) = &include
+            {
+                self.stop_editing();
+                self.open_included(file);
+            } else if editing_math && let Some(ed) = self.editor.as_mut() {
                 if resp.triple_clicked() {
                     ed.select_all();
                 } else if resp.double_clicked() {
@@ -1662,7 +1700,7 @@ impl VnomenApp {
                     let sentence = if t.starts_with(' ') {
                         ed.plain_word()
                     } else {
-                        None
+                        ed.include_sentence(&t)
                     };
                     if quote || sentence.is_some() {
                         let word = sentence.unwrap_or_default();

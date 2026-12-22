@@ -455,7 +455,7 @@ pub(crate) fn text_line(r: &RegionResult, all: bool) -> Option<String> {
                 .unwrap_or_default();
             r.text.as_ref().map(|t| format!("{t}{warn}"))
         }
-        ResultKind::Table => r.text.clone(),
+        ResultKind::Table | ResultKind::Include => r.text.clone(),
         ResultKind::Define | ResultKind::Function if all => r.text.clone(),
         ResultKind::Error => {
             let e = r.error.as_ref()?;

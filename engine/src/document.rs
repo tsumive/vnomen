@@ -103,6 +103,7 @@ pub fn load(path: &Path) -> Result<Worksheet, String> {
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let mut ws = parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     ws.base_dir = Some(folder_of(path));
+    ws.path = Some(path.to_path_buf());
     Ok(ws)
 }
 

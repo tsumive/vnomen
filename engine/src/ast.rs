@@ -186,6 +186,8 @@ pub enum Stmt {
     Symbolic { expr: Expr },
     /// `unit tonf := 9.80665 kN`: a unit of the worksheet's own
     UnitDef { name: String, expr: Expr },
+    /// `include "materials.vnomen"`: the definitions of another worksheet
+    Include { file: String, span: Span },
     /// `given`: the equations below it, up to `find(x, y)`, are conditions
     Given,
 }

@@ -259,6 +259,9 @@ pub struct Selection {
     pub end: usize,
 }
 
+/// Words that start a statement, followed by a space.
+const KEYWORDS: [&str; 2] = ["unit", "include"];
+
 impl Editor {
     pub fn new(region: u64, source: &str) -> Self {
         let row = from_text(source);
@@ -570,6 +573,11 @@ impl Editor {
         }
         self.anchor = None;
         let after_auto = std::mem::take(&mut self.auto_assign);
+        // a file name in quotes: every character as typed (`/` is no fraction)
+        if self.inside_text() {
+            self.insert_char(c);
+            return;
+        }
         if self.command_char(c) {
             return;
         }
@@ -615,11 +623,10 @@ impl Editor {
             ']' if !self.cursor.path.is_empty() => self.exit_right(),
             ',' if self.in_matrix_cell() => self.matrix_next(false),
             ';' if self.in_matrix_cell() => self.matrix_next(true),
-            // `unit tonf := 9.80665 kN`: the one place a region keeps a space
+            // `unit tonf := 9.80665 kN`, `include "file"`: a region keeps this space
             ' ' if (self.cursor.path.is_empty()
-                && self.cursor.idx == 4
-                && self.word_before_cursor() == "unit")
-                || self.inside_text() =>
+                && self.cursor.idx == self.word_before_cursor().chars().count()
+                && KEYWORDS.contains(&self.word_before_cursor().as_str())) =>
             {
                 self.insert_char(' ')
             }
@@ -747,8 +754,23 @@ impl Editor {
                 _ => None,
             })
             .collect::<Option<_>>()?;
-        let known = self.context.as_ref().is_some_and(|env| env.is_known(&word));
+        let known = KEYWORDS.contains(&word.as_str())
+            || self.context.as_ref().is_some_and(|env| env.is_known(&word));
         (!known).then_some(word)
+    }
+
+    /// `include ` followed by `next`, which starts no file name: a sentence
+    /// after all ("include the self-weight"). Returns what was typed so far.
+    pub fn include_sentence(&self, next: &str) -> Option<String> {
+        let typed: String = self
+            .row
+            .iter()
+            .map(|n| if let Node::Char(c) = n { *c } else { '\u{0}' })
+            .collect();
+        (typed == "include "
+            && self.cursor.idx == self.row.len()
+            && next.starts_with(char::is_alphanumeric))
+        .then_some(typed)
     }
 
     /// True while an automatic `:=` typed in this edit is still there (show the note).
@@ -1325,6 +1347,7 @@ pub fn from_text(source: &str) -> Row {
                 row.push(Node::Char('→'));
             }
             Stmt::Given => push_str(&mut row, "given"),
+            Stmt::Include { file, .. } => push_str(&mut row, &format!("include \"{file}\"")),
             Stmt::UnitDef { name, expr } => {
                 push_str(&mut row, "unit");
                 row.push(Node::Char(' '));
@@ -1671,6 +1694,7 @@ mod tests {
             Stmt::Symbolic { expr } => format!("{expr}→"),
             Stmt::UnitDef { name, expr } => format!("unit {name}:={expr}"),
             Stmt::Given => "given".into(),
+            Stmt::Include { file, .. } => format!("include {file}"),
         }
     }
 
@@ -1977,6 +2001,23 @@ mod tests {
         assert_eq!(check("kN"), None, "a unit stays math");
         assert_eq!(check("a2"), None, "not just letters");
         assert_eq!(check("F:=2"), None);
+    }
+
+    #[test]
+    fn include_and_file_names() {
+        let e = typed("include \"sub/mat_c40 - v2.vnomen\"");
+        assert_eq!(e.source(), "include \"sub/mat_c40 - v2.vnomen\"");
+        assert_eq!(from_text(&e.source()), e.row);
+        assert_eq!(
+            typed("include ").include_sentence("t").as_deref(),
+            Some("include ")
+        );
+        assert_eq!(typed("include ").include_sentence("\""), None);
+        assert_eq!(typed("include").plain_word(), None);
+        assert_eq!(
+            typed("A:=READCSV(\"a/b=c.csv\")").source(),
+            "A := READCSV(\"a/b=c.csv\")"
+        );
     }
 
     #[test]

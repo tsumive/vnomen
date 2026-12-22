@@ -77,6 +77,10 @@ pub struct Env {
     pub strict_names: bool,
     /// Folder of the worksheet file: `READCSV("data.csv")` reads from here.
     pub base_dir: Option<std::path::PathBuf>,
+    /// The worksheet being calculated and those that include it, outermost first.
+    pub(crate) include_chain: Vec<std::path::PathBuf>,
+    /// Values of included variables as they are written for substitution.
+    pub(crate) included_values: HashMap<String, String>,
     /// The conditions of an open `given` block, in order (`None`: no block).
     given: Option<Vec<Expr>>,
 }
@@ -228,6 +232,8 @@ impl Env {
             units: HashMap::new(),
             strict_names: false,
             base_dir: None,
+            include_chain: Vec::new(),
+            included_values: HashMap::new(),
             given: None,
         }
     }
@@ -332,6 +338,51 @@ impl Env {
         self.defined.insert(name.into());
     }
 
+    /// Names of this worksheet that `other`, included here, would change.
+    pub(crate) fn replaced_by(&self, other: &Env) -> Vec<String> {
+        let mut out: Vec<String> = other
+            .defined
+            .iter()
+            .filter(|n| {
+                let changes = |a: Option<bool>| a == Some(true);
+                (self.defined.contains(*n)
+                    && changes(
+                        self.vars
+                            .get(*n)
+                            .map(|v| other.vars.get(*n).is_some_and(|o| o != v)),
+                    ))
+                    || changes(
+                        self.funcs
+                            .get(*n)
+                            .map(|f| other.funcs.get(*n).is_some_and(|o| o != f)),
+                    )
+            })
+            .cloned()
+            .collect();
+        for (n, q) in &other.units {
+            if self.units.get(n).is_some_and(|own| own != q) {
+                out.push(n.clone());
+            }
+        }
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    /// Take over the definitions of an included worksheet.
+    pub(crate) fn absorb(&mut self, other: Env) {
+        for name in other.defined {
+            if let Some(v) = other.vars.get(&name) {
+                self.vars.insert(name.clone(), v.clone());
+            }
+            if let Some(f) = other.funcs.get(&name) {
+                self.funcs.insert(name.clone(), f.clone());
+            }
+            self.defined.insert(name);
+        }
+        self.units.extend(other.units);
+    }
+
     pub fn var(&self, name: &str) -> Option<&Value> {
         self.vars.get(name)
     }
@@ -391,6 +442,8 @@ impl Env {
 
     fn exec_inner(&mut self, stmt: &Stmt) -> Result<Outcome> {
         match stmt {
+            // the worksheet does it: it knows the files and the number format
+            Stmt::Include { span, .. } => Err(err("include works in a worksheet only", *span)),
             Stmt::Given => {
                 self.given = Some(Vec::new());
                 Ok(Outcome::Given)

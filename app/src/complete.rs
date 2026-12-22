@@ -8,6 +8,7 @@ use eframe::egui::{
     self, Align2, Color32, Event, FontId, Key, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2,
     pos2, vec2,
 };
+use engine::include::DefinitionKind;
 
 use crate::VnomenApp;
 
@@ -85,7 +86,17 @@ pub(crate) fn suggestions(
                 .filter(|x| x.name.as_deref() == Some(name.as_str()))
                 .max_by_key(|x| x.id);
             let function = result.filter(|x| x.kind == engine::ResultKind::Function);
+            let brought = included(results, name).filter(|_| result.is_none());
             let item = match function {
+                None if brought.is_some_and(|d| d.kind == DefinitionKind::Function) => {
+                    let d = brought.expect("checked above");
+                    Item {
+                        name: name.clone(),
+                        label: d.head.clone(),
+                        kind: Kind::Func,
+                        detail: format!("{} := {}", d.head, d.value),
+                    }
+                }
                 Some(x) => {
                     // "f(x) := x^2 + a": the head is the label, all of it the detail
                     let head = x
@@ -106,7 +117,10 @@ pub(crate) fn suggestions(
                     let detail = match result.map(|x| (&x.display, &x.unit)) {
                         Some((Some(d), Some(u))) => format!("{name} = {d} {u}"),
                         Some((Some(d), None)) => format!("{name} = {d}"),
-                        _ => name.clone(),
+                        _ => match brought {
+                            Some(d) => format!("{name} = {}", d.value),
+                            None => name.clone(),
+                        },
                     };
                     Item {
                         name: name.clone(),
@@ -128,6 +142,7 @@ pub(crate) fn suggestions(
                 .filter(|x| x.name.as_deref() == Some(name.as_str()))
                 .max_by_key(|x| x.id)
                 .and_then(|x| x.text.clone())
+                .or_else(|| included(results, &name).map(|d| format!("unit {name} := {}", d.value)))
                 .unwrap_or_else(|| format!("unit {name} (this worksheet)"));
             let item = Item {
                 label: name.clone(),
@@ -166,6 +181,17 @@ pub(crate) fn suggestions(
         (a.0, a.1, a.2.name.len(), &a.2.name).cmp(&(b.0, b.1, b.2.name.len(), &b.2.name))
     });
     found.into_iter().map(|f| f.2).take(40).collect()
+}
+
+/// The definition of `name` that an include brought in.
+fn included<'a>(
+    results: &'a std::collections::HashMap<u64, engine::RegionResult>,
+    name: &str,
+) -> Option<&'a engine::include::Definition> {
+    results
+        .values()
+        .flat_map(|r| r.included.iter().flatten())
+        .find(|d| d.name == name)
 }
 
 /// Space between the region and the list.

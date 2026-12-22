@@ -18,6 +18,7 @@ pub mod error;
 pub mod eval;
 pub mod export;
 pub mod format;
+pub mod include;
 pub mod lexer;
 pub mod mathbox;
 pub mod numeric;

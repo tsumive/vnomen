@@ -110,6 +110,13 @@ pub fn region(source: &str, result: Option<&RegionResult>, fsa: bool) -> RegionM
             rows += height(body);
         }
         Stmt::Given => m.push(M::Text("given".into())),
+        Stmt::Include { file, .. } => {
+            m.push(M::Text(format!("include \"{file}\"")));
+            if let Some(d) = result.and_then(|r| r.included.as_deref()) {
+                m.push(M::ThinSpace);
+                m.push(M::Text(format!("({})", crate::include::counted(d))));
+            }
+        }
         Stmt::UnitDef { name, expr: e } => {
             m.push(M::Text("unit".into()));
             m.push(M::ThinSpace);
@@ -218,6 +225,7 @@ fn region_plain(stmt: &Stmt) -> RegionMath {
         | Stmt::UnitDef { expr: e, .. } => expr(e),
         Stmt::FnDef { body, .. } => expr(body),
         Stmt::Given => M::Text("given".into()),
+        Stmt::Include { file, .. } => M::Text(format!("include \"{file}\"")),
     };
     RegionMath {
         math: Some(m),

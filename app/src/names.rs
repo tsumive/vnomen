@@ -95,6 +95,14 @@ impl VnomenApp {
                 }
                 _ => {}
             }
+            // the definitions an include brought in, at the include's place
+            for d in r.included.iter().flatten() {
+                use engine::include::DefinitionKind as K;
+                match d.kind {
+                    K::Unit => own_units.push((d.name.clone(), d.value.clone())),
+                    k => defs.push((id, y, d.head.clone(), d.value.clone(), k == K::Function)),
+                }
+            }
         }
         egui::Window::new("Variables & units")
             .open(&mut open)

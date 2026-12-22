@@ -91,6 +91,8 @@ pub enum ResultKind {
     Plot,
     /// a table region
     Table,
+    /// `include "materials.vnomen"`
+    Include,
     Empty,
     Error,
 }
@@ -132,6 +134,9 @@ pub struct RegionResult {
     /// Table regions: the answers of the formula cells.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table: Option<Vec<crate::table::CellResult>>,
+    /// `include` regions: the definitions brought in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub included: Option<Vec<crate::include::Definition>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<MathError>,
     /// Not an error, but worth a look: a definition that replaces a name in use.
@@ -189,6 +194,7 @@ impl RegionResult {
             symbolic: None,
             plot: None,
             table: None,
+            included: None,
             unit: None,
             text: None,
             error: None,
@@ -264,6 +270,9 @@ pub struct Worksheet {
     /// Folder of the worksheet file (not saved): `READCSV` reads relative to it.
     #[serde(skip)]
     pub base_dir: Option<std::path::PathBuf>,
+    /// The worksheet's file (not saved), to notice that it includes itself.
+    #[serde(skip)]
+    pub path: Option<std::path::PathBuf>,
 }
 
 /// Vertical spacing used when building a worksheet from plain text lines.
@@ -505,9 +514,7 @@ impl Worksheet {
 
     /// The definitions in force just above region `id` (what its statement can use).
     pub fn env_before(&self, id: u64) -> Env {
-        let mut env = Env::new();
-        env.strict_names = self.strict_names;
-        env.base_dir = self.base_dir.clone();
+        let mut env = self.first_env();
         for rid in self.evaluation_order() {
             if rid == id {
                 break;
@@ -529,11 +536,30 @@ impl Worksheet {
     /// each statement is only parsed. Cheap and safe to call on the window's
     /// thread (a definition above may take long, or recurse deeply).
     pub fn names_before(&self, id: u64) -> Env {
+        let mut env = self.first_env();
+        self.declare_in(&mut env, Some(id));
+        env
+    }
+
+    /// What a calculation of this worksheet starts with.
+    fn first_env(&self) -> Env {
         let mut env = Env::new();
         env.strict_names = self.strict_names;
         env.base_dir = self.base_dir.clone();
+        if let Some(own) = self
+            .path
+            .as_deref()
+            .and_then(|p| std::fs::canonicalize(p).ok())
+        {
+            env.include_chain.push(own);
+        }
+        env
+    }
+
+    /// Note the names defined above region `until` (`None`: all of them).
+    pub(crate) fn declare_in(&self, env: &mut Env, until: Option<u64>) {
         for rid in self.evaluation_order() {
-            if rid == id {
+            if Some(rid) == until {
                 break;
             }
             let Some(Region {
@@ -547,23 +573,24 @@ impl Worksheet {
             if self.is_excluded(*y) {
                 continue;
             }
-            // `x := 5 m = kN`: the definition is the part before the shown unit
-            let def = split_define_show(source).map_or(source.as_str(), |(def, _, _)| def);
-            match parse_statement(def) {
-                Ok(Some(Stmt::Assign { name, .. } | Stmt::FnDef { name, .. })) => env.declare(name),
-                Ok(Some(Stmt::UnitDef { name, .. })) => env.declare_unit(name),
-                _ => {}
-            }
+            crate::include::declare_statement(env, source);
         }
-        env
     }
 
     /// Like [`Self::recalculate`], also returning the definitions in force at the
     /// end of the sheet (to evaluate more statements in its context).
     pub fn run(&self) -> (Vec<RegionResult>, Env) {
-        let mut env = Env::new();
-        env.strict_names = self.strict_names;
-        env.base_dir = self.base_dir.clone();
+        let (results, env, _) = self.run_in(self.first_env(), &self.format);
+        (results, env)
+    }
+
+    /// Calculate in `env`, with numbers written as `fmt` says. Also returns
+    /// each variable's value as it is written for substitution.
+    pub(crate) fn run_in(
+        &self,
+        mut env: Env,
+        fmt: &FormatOptions,
+    ) -> (Vec<RegionResult>, Env, HashMap<String, String>) {
         let mut out = Vec::new();
         // each variable's value as it is written for substitution (FSA regions)
         let mut shown: HashMap<String, String> = HashMap::new();
@@ -581,19 +608,20 @@ impl Worksheet {
                     } else {
                         None
                     };
-                    let mut r = evaluate_one(&mut env, id, source, &self.format);
+                    let mut r = evaluate_one(&mut env, id, source, fmt);
+                    shown.extend(env.included_values.drain());
                     r.substituted = substituted;
                     remember_value(&mut shown, source, &r);
                     out.push(r);
                 }
                 RegionKind::Plot(spec) => out.push(plot_result(&env, id, spec)),
                 RegionKind::Table(t) => {
-                    out.push(crate::table::evaluate(&env, id, t, &self.format));
+                    out.push(crate::table::evaluate(&env, id, t, fmt));
                 }
                 RegionKind::Text { .. } | RegionKind::Image(_) => {}
             }
         }
-        (out, env)
+        (out, env, shown)
     }
 }
 
@@ -679,6 +707,7 @@ fn plot_result(env: &Env, id: u64, spec: &PlotSpec) -> RegionResult {
         }),
         plot: Some(data),
         table: None,
+        included: None,
         warning: None,
         substituted: None,
         check: None,
@@ -890,6 +919,10 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
             return r;
         }
     };
+    if let Stmt::Include { file, span } = &stmt {
+        crate::include::run(env, &mut r, file, *span, fmt);
+        return r;
+    }
     // a definition that replaces a name in use: a warning, or an error when strict
     let defines = match &stmt {
         Stmt::Assign { name, .. } => Some((name, false)),

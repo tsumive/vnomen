@@ -14,6 +14,7 @@ mod editor;
 mod files;
 mod fonts;
 mod icons;
+mod includes;
 mod math_render;
 mod names;
 mod pages;
@@ -205,6 +206,7 @@ pub struct VnomenApp {
     pub(crate) page_setup: pages::PageSetupWindow,
     pub(crate) plot_options: plot_view::PlotOptions,
     pub(crate) tables: table_view::TableState,
+    pub(crate) watch: includes::Watch,
     pub(crate) print: print::PrintDialog,
     /// The page is being drawn off screen for printing.
     pub(crate) printing: bool,
@@ -398,6 +400,7 @@ impl VnomenApp {
             page_setup: Default::default(),
             plot_options: Default::default(),
             tables: Default::default(),
+            watch: Default::default(),
             print: Default::default(),
             printing: false,
             drag_total: egui::Vec2::ZERO,
@@ -698,7 +701,7 @@ impl VnomenApp {
                         let msg = r.error.as_ref().map(|e| e.message.as_str()).unwrap_or("");
                         out += &format!("{}   ⚠ {msg}\n", r.input.trim());
                     }
-                    ResultKind::Plot | ResultKind::Table => {
+                    ResultKind::Plot | ResultKind::Table | ResultKind::Include => {
                         out += &format!("{}\n", r.text.as_deref().unwrap_or(""));
                     }
                     ResultKind::Empty => {}
@@ -863,6 +866,7 @@ impl VnomenApp {
                 }
             }
             Action::InsertPlot => self.insert_plot(),
+            Action::InsertInclude => self.insert_include(),
             Action::InsertTable => self.insert_table(),
             Action::PlotZoom(f) => {
                 if !self.plot_zoom(f) {
@@ -1325,6 +1329,7 @@ impl VnomenApp {
         self.handle_close(&ctx);
         self.dialogs_ui(&ctx);
         self.update_title(&ctx);
+        self.watch_includes(&ctx);
         if self.dirty && self.auto_calc {
             self.recalculate();
         }

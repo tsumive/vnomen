@@ -145,7 +145,7 @@ impl MathBox {
     }
 
     /// Append `other` to the right, its baseline moved by `dy` (positive = down).
-    fn append(&mut self, other: MathBox, dy: f32) {
+    pub fn append(&mut self, other: MathBox, dy: f32) {
         self.ascent = self.ascent.max(other.ascent - dy);
         self.descent = self.descent.max(other.descent + dy);
         let x = self.width;
@@ -387,7 +387,7 @@ impl<'a> MathLayout<'a> {
     }
 
     /// Math text in a fixed colour (the blue result `=` in natural view).
-    fn colored_text(&self, s: &str, size: f32, color: Color32) -> MathBox {
+    pub fn colored_text(&self, s: &str, size: f32, color: Color32) -> MathBox {
         self.styled_text(s, size, false, color, crate::fonts::math_family())
     }
 
@@ -495,6 +495,7 @@ impl<'a> MathLayout<'a> {
             }
             Stmt::Symbolic { expr } => Self::row([self.expr(expr, s), self.op("→", s, 0.25)]),
             Stmt::Given => self.text("given", s, false),
+            Stmt::Include { file, .. } => self.text(&format!("include \"{file}\""), s, false),
             Stmt::UnitDef { name, expr } => Self::row([
                 self.text("unit ", s, false),
                 self.text(name, s, false),
@@ -1143,6 +1144,10 @@ impl<'a> MathLayout<'a> {
                 self.anchor(&mut b, path, i, size, keys, x);
             }
             let piece = match &row[i] {
+                // a file name in quotes: every character as typed
+                Node::Char(c) if *c != '"' && in_quotes(row, i) => {
+                    self.text(&c.to_string(), size, false)
+                }
                 Node::Char('(') if matching_close(&row[..end], i).is_some() => {
                     let close = matching_close(&row[..end], i).unwrap();
                     let inner = self.edit_range(row, i + 1, close, size, path, keys);
@@ -1283,14 +1288,6 @@ impl<'a> MathLayout<'a> {
             b.append(MathBox::space(size * right), 0.0);
             b
         };
-        // text in quotes (a file name): every character as typed, no math spacing
-        let quotes_before = row[..i]
-            .iter()
-            .filter(|n| matches!(n, Node::Char('"')))
-            .count();
-        if c != '"' && quotes_before % 2 == 1 {
-            return self.text(&c.to_string(), size, false);
-        }
         let joins_eq = next == Some('=');
         let natural = natural();
         match c {
@@ -1432,7 +1429,7 @@ impl<'a> MathLayout<'a> {
             && k >= 1
             && !matches!(prev(k - 1), Some(':' | '<' | '>' | '!' | '='));
         // the name a unit definition defines: `unit tonf := …`
-        if a == 5 && unit_definition(row) {
+        if a == 5 && starts_with(row, "unit ") {
             return true;
         }
         (engine::is_unit(&word) || self.user_units.borrow().contains(&word))
@@ -1454,17 +1451,13 @@ impl<'a> MathLayout<'a> {
         let (a, z, _) = Self::name_at(row, i);
         let starts_latin = matches!(row.get(a), Some(Node::Char(c)) if c.is_ascii_alphabetic());
         // the keyword of `unit tonf := …` is upright, and so is `given`
-        if a == 0 && (unit_definition(row) || given_keyword(row)) {
+        if a == 0
+            && (starts_with(row, "unit ") || starts_with(row, "include ") || given_keyword(row))
+        {
             return false;
         }
         // a file name in quotes ("data.csv") is text, not names
-        if row[..a]
-            .iter()
-            .filter(|n| matches!(n, Node::Char('"')))
-            .count()
-            % 2
-            == 1
-        {
+        if in_quotes(row, a) {
             return false;
         }
         // Units are upright: a unit name right after a number, '=', '*' or '/'.
@@ -1478,6 +1471,12 @@ impl<'a> MathLayout<'a> {
     }
 }
 
+/// Is place `i` of the row inside `"…"`?
+fn in_quotes(row: &Row, i: usize) -> bool {
+    let quotes = row[..i].iter().filter(|n| matches!(n, Node::Char('"')));
+    quotes.count() % 2 == 1
+}
+
 /// Is the row the `given` of a solve block (alone in its region)?
 fn given_keyword(row: &Row) -> bool {
     let text: String = row
@@ -1487,10 +1486,10 @@ fn given_keyword(row: &Row) -> bool {
     matches!(text.trim(), "given" | "Given")
 }
 
-/// Does the row start with `unit ` (a unit definition)?
-fn unit_definition(row: &Row) -> bool {
-    row.len() > 5
-        && "unit "
+/// Does the row start with `keyword` (`unit ` of a unit definition)?
+fn starts_with(row: &Row, keyword: &str) -> bool {
+    row.len() >= keyword.len()
+        && keyword
             .chars()
             .zip(row)
             .all(|(c, n)| matches!(n, Node::Char(x) if *x == c))
