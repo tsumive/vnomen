@@ -119,7 +119,18 @@ impl VnomenApp {
                 action = Some(Action::Open);
             }
         });
-        ui.add_space(22.0);
+        ui.add_space(12.0);
+        ui.vertical_centered(|ui| {
+            let templates = ui.link("New from template…");
+            egui::Popup::menu(&templates).show(|ui| {
+                for t in crate::templates::all() {
+                    if ui.button(t.name()).clicked() {
+                        action = Some(Action::NewFrom(t));
+                    }
+                }
+            });
+        });
+        ui.add_space(16.0);
         ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
             ui.label(RichText::new("Recent").strong());
             ui.separator();

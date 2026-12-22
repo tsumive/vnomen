@@ -63,6 +63,9 @@ pub enum Action {
     New,
     Open,
     OpenRecent(std::path::PathBuf),
+    /// A new worksheet from a template.
+    NewFrom(crate::templates::Template),
+    SaveAsTemplate,
     Save,
     SaveAs,
     ExportHtml,

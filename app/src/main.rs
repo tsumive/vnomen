@@ -31,6 +31,7 @@ mod shot;
 mod start;
 mod svg_png;
 mod table_view;
+mod templates;
 
 use eframe::egui::{self, Key, KeyboardShortcut, Modifiers, Rect};
 use engine::{RegionResult, ResultKind, Worksheet};
@@ -715,6 +716,8 @@ impl VnomenApp {
         match action {
             Action::ToggleBackstage => self.backstage_open = !self.backstage_open,
             Action::New => self.request(ctx, files::Pending::New),
+            Action::NewFrom(t) => self.request_template(ctx, t),
+            Action::SaveAsTemplate => self.save_as_template(),
             Action::Open => self.request(ctx, files::Pending::Open(None)),
             Action::OpenRecent(path) => self.request(ctx, files::Pending::Open(Some(path))),
             Action::Save => {
@@ -1022,6 +1025,11 @@ impl VnomenApp {
 }
 
 impl eframe::App for VnomenApp {
+    /// Leaving: hand what was copied to the desktop.
+    fn on_exit(&mut self) {
+        clipboard::release();
+    }
+
     /// Tab while typing math belongs to the math editor (insert a suggestion,
     /// or leave the slot), not to egui, which would move the keyboard focus
     /// to the ribbon. Taken out here, before egui handles focus.
@@ -1119,6 +1127,7 @@ impl VnomenApp {
             // nothing to lose yet: New and Open go ahead without asking to save
             match self.start_ui(ui) {
                 Some(Action::New) => self.proceed(&ctx, files::Pending::New),
+                Some(Action::NewFrom(t)) => self.proceed(&ctx, files::Pending::NewFrom(t)),
                 Some(Action::Open) => self.proceed(&ctx, files::Pending::Open(None)),
                 Some(Action::OpenRecent(path)) => {
                     self.proceed(&ctx, files::Pending::Open(Some(path)))

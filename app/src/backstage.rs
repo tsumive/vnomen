@@ -15,14 +15,16 @@ const NAV: f32 = 230.0;
 pub(crate) enum Page {
     #[default]
     Recent,
+    Templates,
     Export,
     Settings,
 }
 
 impl Page {
-    /// For screenshots: `VNOMEN_FILE_PAGE=export` or `settings`.
+    /// For screenshots: `VNOMEN_FILE_PAGE=templates`, `export` or `settings`.
     pub(crate) fn from_env() -> Self {
         match std::env::var("VNOMEN_FILE_PAGE").as_deref() {
+            Ok("templates") => Page::Templates,
             Ok("export") => Page::Export,
             Ok("settings") => Page::Settings,
             _ => Page::Recent,
@@ -59,6 +61,7 @@ impl VnomenApp {
             ("Open…", "Ctrl+O", Action::Open),
             ("Save", "Ctrl+S", Action::Save),
             ("Save as…", "", Action::SaveAs),
+            ("Save as template…", "", Action::SaveAsTemplate),
         ] {
             if nav_item(&mut nav, label, key, false).clicked() {
                 action = Some(a);
@@ -69,6 +72,7 @@ impl VnomenApp {
         nav.add_space(8.0);
         for (label, page) in [
             ("Recent", Page::Recent),
+            ("New from template", Page::Templates),
             ("Export", Page::Export),
             ("Settings", Page::Settings),
         ] {
@@ -106,6 +110,10 @@ impl VnomenApp {
                         ui.set_max_width(620.0);
                         let a = match self.file_page {
                             Page::Recent => self.recent_page(ui),
+                            Page::Templates => {
+                                page_title(ui, "New from template");
+                                self.templates_page(ui)
+                            }
                             Page::Export => export_page(ui),
                             Page::Settings => self.settings_page(ui),
                         };
@@ -362,7 +370,7 @@ fn nav_item(ui: &mut Ui, label: &str, key: &str, selected: bool) -> egui::Respon
 }
 
 /// An export format: its name and what it gives, as one wide button.
-fn export_row(ui: &mut Ui, title: &str, what: &str) -> egui::Response {
+pub(crate) fn export_row(ui: &mut Ui, title: &str, what: &str) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 58.0), Sense::click());
     let v = ui.visuals();
     let accent = v.selection.bg_fill;

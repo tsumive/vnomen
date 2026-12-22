@@ -91,6 +91,11 @@ fn renamed(path: &Path) -> PathBuf {
         .unwrap_or_else(|| path.to_path_buf())
 }
 
+/// `%APPDATA%\vNomen`: settings, autosaved copies, templates.
+pub(crate) fn settings_dir() -> Option<PathBuf> {
+    prefs_path().and_then(|p| p.parent().map(Path::to_path_buf))
+}
+
 fn prefs_path() -> Option<PathBuf> {
     let base = std::env::var_os("APPDATA")
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
@@ -151,6 +156,8 @@ impl Prefs {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Pending {
     New,
+    /// A new worksheet from a template.
+    NewFrom(crate::templates::Template),
     /// Open this file, or ask for one.
     Open(Option<PathBuf>),
     Close,
@@ -210,6 +217,7 @@ impl VnomenApp {
     pub(crate) fn proceed(&mut self, ctx: &egui::Context, p: Pending) {
         match p {
             Pending::New => self.new_sheet(),
+            Pending::NewFrom(t) => self.open_template(&t),
             Pending::Open(Some(path)) => self.open_path_slow(ctx, path),
             Pending::Open(None) => {
                 let mut dialog = rfd::FileDialog::new()
@@ -247,7 +255,7 @@ impl VnomenApp {
     }
 
     /// Replace the worksheet (history cleared: undo cannot cross files).
-    fn load_sheet(&mut self, ws: Worksheet, file: Option<PathBuf>) {
+    pub(crate) fn load_sheet(&mut self, ws: Worksheet, file: Option<PathBuf>) {
         self.start_open = false;
         self.fsa_heights.clear();
         self.stop_editing();

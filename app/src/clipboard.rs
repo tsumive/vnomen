@@ -9,8 +9,10 @@
 //! - the regions themselves (JSON, a private clipboard format), which a
 //!   vNomen window pastes as regions.
 //!
-//! Elsewhere than Windows only the regions go on the clipboard, as text
-//! after a marker line.
+//! Linux and macOS have no private formats here: there the regions travel
+//! inside the HTML, in a comment other programs skip. If the desktop's
+//! clipboard cannot take HTML, only the regions go on it, as text after a
+//! marker line.
 
 use eframe::egui::{self, Rect, Ui, Vec2, pos2, vec2};
 use engine::Region;
@@ -157,11 +159,11 @@ impl VnomenApp {
         let clip = place_at_origin(chosen, bounds);
         let n = clip.regions.len();
         let (html, text) = clipboard_views(&clip.regions, &self.results, self.prefs.copy_define);
-        if let Some(json) = to_wire(&clip) {
-            if let Err(e) = system::put(&html, &text, &json) {
-                // the regions still paste within this window
-                self.status = format!("Could not use the clipboard: {e}");
-            }
+        if let Some(json) = to_wire(&clip)
+            && let Err(e) = system::put(&html, &text, &json)
+        {
+            // the regions still paste within this window
+            self.status = format!("Could not use the clipboard: {e}");
             #[cfg(not(windows))]
             ctx.copy_text(format!("{MARK}{json}"));
         }
@@ -377,6 +379,12 @@ impl VnomenApp {
     }
 }
 
+/// Called when the program ends.
+pub(crate) fn release() {
+    #[cfg(not(windows))]
+    system::release();
+}
+
 /// The system clipboard, several formats at once.
 #[cfg(windows)]
 mod system {
@@ -441,12 +449,61 @@ mod system {
 
 #[cfg(not(windows))]
 mod system {
-    pub fn put(_html: &str, _text: &str, _regions: &str) -> Result<(), String> {
-        Ok(())
+    use std::sync::{Mutex, MutexGuard};
+
+    /// Kept while the program runs: on Linux what was copied is served by the
+    /// program it was copied in.
+    static OPEN: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
+
+    fn open() -> Result<MutexGuard<'static, Option<arboard::Clipboard>>, String> {
+        let mut open = OPEN.lock().unwrap_or_else(|e| e.into_inner());
+        if open.is_none() {
+            *open = Some(arboard::Clipboard::new().map_err(|e| e.to_string())?);
+        }
+        Ok(open)
     }
 
+    /// Put HTML (with the regions inside) and plain text on the clipboard together.
+    pub fn put(html: &str, text: &str, regions: &str) -> Result<(), String> {
+        let mut open = open()?;
+        let clipboard = open.as_mut().ok_or("no clipboard")?;
+        clipboard
+            .set_html(
+                super::in_html::wrap(html, regions),
+                Some(text.replace("\r\n", "\n")),
+            )
+            .map_err(|e| e.to_string())
+    }
+
+    /// Regions copied by a vNomen window, if that is what the clipboard holds.
     pub fn regions() -> Option<String> {
-        None
+        let mut open = open().ok()?;
+        let html = open.as_mut()?.get().html().ok()?;
+        super::in_html::unwrap(&html)
+    }
+
+    /// Let go of the clipboard; on X11 a clipboard manager then keeps the copy.
+    pub fn release() {
+        *OPEN.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+/// Copied regions inside the HTML on the clipboard, in a comment.
+#[cfg(any(not(windows), test))]
+mod in_html {
+    const START: &str = "<!--vNomen regions:";
+    const END: &str = "-->";
+
+    pub fn wrap(html: &str, regions: &str) -> String {
+        // base64: worksheet text may itself contain "-->"
+        let data = engine::base64::encode(regions.as_bytes());
+        format!("<meta charset=\"utf-8\">{START}{data}{END}{html}")
+    }
+
+    pub fn unwrap(html: &str) -> Option<String> {
+        let (_, rest) = html.split_once(START)?;
+        let (data, _) = rest.split_once(END)?;
+        String::from_utf8(engine::base64::decode(data)?).ok()
     }
 }
 
@@ -533,6 +590,28 @@ mod tests {
         // anything else is not regions
         assert!(from_wire("not json").is_none());
         assert!(from_wire("{\"regions\": 3}").is_none());
+    }
+
+    #[test]
+    fn regions_travel_inside_the_html() {
+        let json = "{\"text\":\"a --> b · η\"}";
+        let html = in_html::wrap("<p>a --&gt; b</p>", json);
+        assert!(html.ends_with("--><p>a --&gt; b</p>"), "{html}");
+        assert_eq!(in_html::unwrap(&html).as_deref(), Some(json));
+        assert_eq!(in_html::unwrap("<p>something else</p>"), None);
+    }
+
+    /// The real clipboard of a Linux desktop, as another program sees it.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "needs a desktop; CI runs it with xvfb-run"]
+    fn linux_clipboard_holds_html_text_and_regions() {
+        system::put("<p>x</p>", "x\r\ny", "{\"regions\":[]}").unwrap();
+        let mut other = arboard::Clipboard::new().unwrap();
+        assert_eq!(other.get_text().unwrap(), "x\ny");
+        assert!(other.get().html().unwrap().ends_with("<p>x</p>"));
+        assert_eq!(system::regions().as_deref(), Some("{\"regions\":[]}"));
+        system::release();
     }
 
     #[test]
