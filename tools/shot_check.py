@@ -41,6 +41,8 @@ CASES = {
     "beam_dark": {"VNOMEN_OPEN": "examples/beam.vnomen", "VNOMEN_DARK": "1"},
     "typing": {"VNOMEN_KEYS": "M:=12 kN*5 m/4{right}{enter}M=kN*m{enter}x^2{right}+1/2"},
     "lone_unit": {"VNOMEN_OPEN": "tests/shots/lone_unit.vnomen"},
+    # headings, answers with units and checks in a table; one check fails
+    "table": {"VNOMEN_OPEN": "tests/shots/table.vnomen"},
     # the status bar's "Fix 2 units shown alone", clicked
     "lone_unit_fixed": {"VNOMEN_OPEN": "tests/shots/lone_unit.vnomen", "VNOMEN_KEYS": "{!fixunits}"},
 }

@@ -31,6 +31,8 @@ pub enum RegionKind {
     /// A picture, stored in the file: `{"type": "image", "format": "png",
     /// "data": "<base64>", "width": 300, "height": 200}` (size in page points).
     Image(Picture),
+    /// A table of text and formula cells (see [`crate::table`]).
+    Table(crate::table::TableSpec),
 }
 
 /// Picture data of an image region. Not calculated.
@@ -87,6 +89,8 @@ pub enum ResultKind {
     Symbolic,
     /// a plot region
     Plot,
+    /// a table region
+    Table,
     Empty,
     Error,
 }
@@ -125,6 +129,9 @@ pub struct RegionResult {
     /// Plot regions: sampled traces and the ranges shown.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plot: Option<PlotData>,
+    /// Table regions: the answers of the formula cells.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<Vec<crate::table::CellResult>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<MathError>,
     /// Not an error, but worth a look: a definition that replaces a name in use.
@@ -151,12 +158,45 @@ pub fn verdict(ok: bool) -> &'static str {
 impl RegionResult {
     /// Checks of this region that did not pass.
     pub fn failed_checks(&self) -> usize {
+        let cells = self.table.iter().flatten();
         usize::from(self.check == Some(false))
+            + cells.map(|c| c.result.failed_checks()).sum::<usize>()
     }
 
     /// Checks of this region, passed or not.
     pub fn checks(&self) -> usize {
-        usize::from(self.check.is_some())
+        let cells = self.table.iter().flatten();
+        usize::from(self.check.is_some()) + cells.map(|c| c.result.checks()).sum::<usize>()
+    }
+
+    /// The answer as shown, `15 kN*m`.
+    pub fn answer_text(&self) -> String {
+        value_text(self)
+    }
+
+    /// A result of `input` with nothing in it yet.
+    pub(crate) fn empty(id: u64, input: &str) -> Self {
+        RegionResult {
+            id,
+            input: input.to_string(),
+            kind: ResultKind::Empty,
+            name: None,
+            value: None,
+            display: None,
+            imag: None,
+            cells: None,
+            matrix: None,
+            symbolic: None,
+            plot: None,
+            table: None,
+            unit: None,
+            text: None,
+            error: None,
+            warning: None,
+            substituted: None,
+            check: None,
+            fix: None,
+        }
     }
 
     /// Show a comparison's answer as a check.
@@ -290,6 +330,18 @@ impl Worksheet {
             x,
             y,
             kind: RegionKind::Plot(Box::new(spec)),
+            fsa: false,
+        });
+        id
+    }
+
+    pub fn add_table(&mut self, x: f32, y: f32, table: crate::table::TableSpec) -> u64 {
+        let id = self.alloc_id();
+        self.regions.push(Region {
+            id,
+            x,
+            y,
+            kind: RegionKind::Table(table),
             fsa: false,
         });
         id
@@ -535,6 +587,9 @@ impl Worksheet {
                     out.push(r);
                 }
                 RegionKind::Plot(spec) => out.push(plot_result(&env, id, spec)),
+                RegionKind::Table(t) => {
+                    out.push(crate::table::evaluate(&env, id, t, &self.format));
+                }
                 RegionKind::Text { .. } | RegionKind::Image(_) => {}
             }
         }
@@ -548,6 +603,7 @@ pub fn region_height(kind: &RegionKind, result: Option<&RegionResult>) -> f32 {
         RegionKind::Text { text, .. } => LINE_HEIGHT * text.split('\n').count() as f32,
         RegionKind::Plot(spec) => spec.height + 20.0,
         RegionKind::Image(p) => p.height + 10.0,
+        RegionKind::Table(t) => t.estimated_height(result) + 10.0,
         RegionKind::Math { source } => {
             LINE_HEIGHT + 30.0 * crate::export::math_rows(source, result) as f32
         }
@@ -622,6 +678,7 @@ fn plot_result(env: &Env, id: u64, spec: &PlotSpec) -> RegionResult {
             span: None,
         }),
         plot: Some(data),
+        table: None,
         warning: None,
         substituted: None,
         check: None,
@@ -823,26 +880,7 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
         r.text = Some(format!("{} = {}", def.trim(), value_text(&r)));
         return r;
     }
-    let mut r = RegionResult {
-        id,
-        input: source.to_string(),
-        kind: ResultKind::Empty,
-        name: None,
-        value: None,
-        display: None,
-        imag: None,
-        cells: None,
-        matrix: None,
-        symbolic: None,
-        plot: None,
-        unit: None,
-        text: None,
-        error: None,
-        warning: None,
-        substituted: None,
-        check: None,
-        fix: None,
-    };
+    let mut r = RegionResult::empty(id, source);
     let stmt = match parse_statement(source) {
         Ok(Some(stmt)) => stmt,
         Ok(None) => return r,

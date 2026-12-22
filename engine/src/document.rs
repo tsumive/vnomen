@@ -37,6 +37,7 @@ pub fn version_of(ws: &Worksheet) -> u32 {
                     .iter()
                     .any(|u| !u.trim().is_empty())
         }
+        crate::RegionKind::Table(_) => true,
         _ => false,
     });
     if new { 2 } else { 1 }

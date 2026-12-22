@@ -46,6 +46,10 @@ impl VnomenApp {
                     RegionKind::Text { text, .. } => text.clone(),
                     RegionKind::Plot(spec) => spec.traces.join(" "),
                     RegionKind::Image(_) => String::new(),
+                    RegionKind::Table(t) => {
+                        let rows: Vec<String> = t.cells.iter().map(|r| r.join("\n")).collect();
+                        rows.join("\n")
+                    }
                 };
                 if let Some(t) = self.results.get(&r.id).and_then(|res| res.text.as_deref()) {
                     hay.push('\n');

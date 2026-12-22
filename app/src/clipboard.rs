@@ -85,6 +85,11 @@ pub(crate) fn clipboard_views(
                 );
             }
             RegionKind::Plot(spec) => text.push(format!("(plot of {})", spec.traces.join(", "))),
+            RegionKind::Table(t) => {
+                let result = results.get(&r.id);
+                html += &engine::table::to_html(t, result);
+                text.push(t.to_tsv(result));
+            }
         }
     }
     (html, text.join("\r\n"))
@@ -279,6 +284,7 @@ impl VnomenApp {
         let has_selection = !self.selection().is_empty();
         let mut copy = None;
         let mut pasted = None;
+        let mut rows = None;
         ctx.input_mut(|i| {
             i.events.retain(|e| match e {
                 egui::Event::Copy | egui::Event::Cut if fresh.is_some() => true,
@@ -296,7 +302,11 @@ impl VnomenApp {
                             pasted = Some(json);
                             false
                         }
-                        None => true,
+                        // rows copied in a spreadsheet: a table
+                        None => {
+                            rows = engine::table::from_tsv(t);
+                            rows.is_none()
+                        }
                     }
                 }
                 _ => true,
@@ -304,6 +314,9 @@ impl VnomenApp {
         });
         if let Some(cut) = copy {
             self.copy_regions(ctx, cut);
+        }
+        if let Some(rows) = rows {
+            self.paste_table(rows, fresh);
         }
         if let Some(json) = pasted {
             match from_wire(&json) {

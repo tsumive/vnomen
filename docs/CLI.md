@@ -227,6 +227,11 @@ trace is drawn, in order: `"auto"` (a line; point data of 30 points or fewer als
 `"line"`, `"dots"` (a scatter plot) or `"both"`. For example
 `{"kind": "plot", "traces": ["P", "2*x"], "styles": ["dots"], "x_min": 0, "x_max": 5}`.
 
+A table region has rows of `cells`. A cell is text, or a formula beginning with `=` that uses the names
+defined above it; a comparison shows OK or NOT OK. `columns` sets `width` (points) and `align`
+(`"left"`, `"center"`, `"right"`) for each column:
+`{"kind": "table", "cells": [["Case", "M"], ["LC1", "=M_u = kN*m"]], "columns": [{"width": 90}, {"width": 110, "align": "right"}]}`.
+
 ## JSON output
 
 `--json` prints an array with one object per statement:
@@ -348,8 +353,8 @@ statement as text: `"15 kN*m"`, `"3*x^2"`, `"[1, 2; 3, 4]"`.
 |---|---|---|
 | `eval` | `expr` | Evaluate statements after the worksheet's definitions. **Nothing is kept.** |
 | `define` | `expr` | Append statements to the worksheet (kept); returns `region_ids` and their results |
-| `add_region` | `kind`: `math`/`text`/`plot`; `source` / `text` / `traces`, `x_min`, `x_max`, `y_min?`, `y_max?`; `x?`, `y?` | Add one region (at the bottom unless `y` is given) |
-| `update_region` | `region_id`; `source` (math), `text` (text) or plot fields | Change a region; returns all results |
+| `add_region` | `kind`: `math`/`text`/`plot`/`table`; `source` / `text` / `traces`, `x_min`, `x_max`, `y_min?`, `y_max?` / `cells`, `columns?`, `header_rows?`, `borders?`; `x?`, `y?` | Add one region (at the bottom unless `y` is given) |
+| `update_region` | `region_id`; `source` (math), `text` (text), plot fields, or for a table its fields or one cell: `row`, `col` (from 1), `text` | Change a region; returns all results |
 | `remove_region` | `region_id` | Delete a region; returns all results |
 | `list_regions` | — | Every region in evaluation order: `id`, `x`, `y`, `kind` |
 | `results` | `region_id?` | Results of the whole worksheet, or of one region |
@@ -382,7 +387,7 @@ or in Claude Desktop's `claude_desktop_config.json`:
 ```
 
 Tools: `calculate` (= `eval`), `define`, `worksheet` (= `list_regions`, with each region's result),
-`update_region`, `remove_region`, `add_plot`, `load_worksheet`, `save_worksheet`, `export_html`,
+`update_region`, `remove_region`, `add_plot`, `add_table`, `load_worksheet`, `save_worksheet`, `export_html`,
 `reset`. Each answer has readable text (`F*L/4 = 15 kN*m`) plus the protocol reply as
 `structuredContent`; a failed statement sets `isError`. File paths are relative to the folder the
 server was started in.

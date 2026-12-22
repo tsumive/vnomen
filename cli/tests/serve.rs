@@ -114,6 +114,37 @@ fn stdio_files_and_bad_input() {
 }
 
 #[test]
+fn mcp_tables() {
+    let call = |id: u32, name: &str, args: Value| json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": name, "arguments": args}});
+    let r = serve(
+        "--mcp",
+        &[
+            call(1, "define", json!({"expr": "M_u := 12 kN*m"})),
+            call(
+                2,
+                "add_table",
+                json!({"cells": [["Case", "M", "Check"], ["LC1", "=M_u = kN*m", "=M_u <= 10 kN*m"]], "columns": [{"width": 90}, {"align": "right"}]}),
+            ),
+            call(
+                3,
+                "update_region",
+                json!({"region_id": 1, "row": 2, "col": 3, "text": "=M_u <= 15 kN*m"}),
+            ),
+            call(4, "worksheet", json!({})),
+        ],
+    );
+    let text = |k: usize| r[k]["result"]["content"][0]["text"].as_str().unwrap();
+    assert_eq!(r[1]["result"]["isError"], false, "{}", r[1]);
+    assert_eq!(text(1), "Case | M | Check\nLC1 | 12 kN*m | NOT OK");
+    assert_eq!(r[2]["result"]["isError"], false, "{}", r[2]);
+    assert!(
+        text(3).ends_with("[1] table\nCase | M | Check\nLC1 | 12 kN*m | OK"),
+        "{}",
+        text(3)
+    );
+}
+
+#[test]
 fn mcp_handshake_and_tools() {
     let r = serve(
         "--mcp",

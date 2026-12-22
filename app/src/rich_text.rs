@@ -360,7 +360,7 @@ impl TextLayout {
 impl VnomenApp {
     /// The egui family for a style's face; the default text face (or the
     /// interface font) while a face is still loading or is not installed.
-    fn text_face(&mut self, ctx: &egui::Context, style: &TextStyle) -> FontFamily {
+    pub(crate) fn text_face(&mut self, ctx: &egui::Context, style: &TextStyle) -> FontFamily {
         let name = style.font.as_deref().unwrap_or(fonts::TEXT_DEFAULT);
         let family = fonts::text_family(name, style.bold, style.italic);
         if self.text_fonts.ready.contains(&family) {

@@ -27,6 +27,7 @@ pub mod plot;
 pub mod report;
 pub mod richtext;
 pub mod symbolic;
+pub mod table;
 pub mod tables;
 pub mod units;
 pub mod value;

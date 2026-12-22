@@ -13,7 +13,7 @@
 //! `dir/f0000.png`, `f0001.png`, … after each step; `tools/make_gifs.py` turns
 //! them into the GIFs of the user guide. Extra tokens: `{wait}` (one more
 //! frame of the same picture), `{new:x,y}` (a math region at page x, y,
-//! instead of the automatic one) and `{!name}` (a ribbon command, see
+//! instead of the automatic one), `{paste:a\tb}` (paste this text) and `{!name}` (a ribbon command, see
 //! `script_action` in main.rs).
 
 use crate::ribbon::Tab;
@@ -240,6 +240,12 @@ fn parse(keys: &str) -> Vec<Step> {
                 steps.push(Step::Action(name.to_string()));
                 continue;
             }
+            // text pasted from another program; \t and \n stand for tab and line end
+            if let Some(text) = token.strip_prefix("paste:") {
+                let text = text.replace("\\t", "\t").replace("\\n", "\n");
+                steps.push(Step::Events(vec![egui::Event::Paste(text)]));
+                continue;
+            }
             if let Some(at) = token.strip_prefix("new:") {
                 let mut xy = at.split(',').filter_map(|v| v.trim().parse::<f32>().ok());
                 if let (Some(x), Some(y)) = (xy.next(), xy.next()) {
@@ -268,7 +274,10 @@ fn parse(keys: &str) -> Vec<Step> {
             // mouse, in screen points: {press:x,y} {move:x,y} {release:x,y},
             // {dclick:x,y} {tclick:x,y} (double / triple click, in one frame)
             if let Some((what, at)) = token.split_once(':')
-                && matches!(what, "press" | "move" | "release" | "dclick" | "tclick")
+                && matches!(
+                    what,
+                    "press" | "move" | "release" | "dclick" | "tclick" | "rclick"
+                )
             {
                 let mut xy = at.split(',').filter_map(|v| v.trim().parse::<f32>().ok());
                 if let (Some(x), Some(y)) = (xy.next(), xy.next()) {
@@ -284,6 +293,17 @@ fn parse(keys: &str) -> Vec<Step> {
                             events.push(egui::Event::PointerButton {
                                 pos,
                                 button: egui::PointerButton::Primary,
+                                pressed,
+                                modifiers: egui::Modifiers::NONE,
+                            });
+                        }
+                    }
+                    // the right button, pressed and released
+                    if what == "rclick" {
+                        for pressed in [true, false] {
+                            events.push(egui::Event::PointerButton {
+                                pos,
+                                button: egui::PointerButton::Secondary,
                                 pressed,
                                 modifiers: egui::Modifiers::NONE,
                             });

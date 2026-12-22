@@ -880,6 +880,16 @@ impl<'a> MathLayout<'a> {
         }
     }
 
+    /// An answer alone, with its unit (a cell of a table).
+    pub fn answer(&self, view: &ResultView<'_>, size: f32) -> MathBox {
+        let mut b = self.answer_box(view, size);
+        if let Some(u) = view.unit {
+            b.append(MathBox::space(size * 0.18), 0.0);
+            b.append(self.unit_text(u, size), 0.0);
+        }
+        b
+    }
+
     pub fn superscript(&self, mut base: MathBox, exp: MathBox, size: f32) -> MathBox {
         let raise = (base.ascent - exp.ascent * 0.45).max(size * 0.42);
         base.append(MathBox::space(size * 0.04), 0.0);
@@ -1023,11 +1033,7 @@ impl<'a> MathLayout<'a> {
             l.append(b, 0.0);
             l
         };
-        let mut answer_box = self.answer_box(&answer, size);
-        if let Some(u) = answer.unit {
-            answer_box.append(MathBox::space(size * 0.18), 0.0);
-            answer_box.append(self.unit_text(u, size), 0.0);
-        }
+        let answer_box = self.answer(&answer, size);
         let lines = match assign {
             Some(j) => {
                 let x = self

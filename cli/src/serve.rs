@@ -30,7 +30,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ),
     (
         "add_region",
-        "kind: math|text|plot; source | text | traces, x_min, x_max, y_min?, y_max?, styles? (auto|line|dots|both per trace); x?, y? (points)",
+        "kind: math|text|plot|table; source | text | traces, x_min, x_max, y_min?, y_max?, styles? (auto|line|dots|both per trace), x_title?, y_title?, y2_title?, x_unit?, y_unit?, y2_unit?, x_log?, y_log?, y2_log?, right? (per trace: use the second y-axis), labels? (per trace: names of its points, \";\" between them) | cells (rows of texts; a formula cell begins with \"=\"), columns? ([{width, align}]), header_rows?, borders?; x?, y? (points)",
     ),
     ("update_region", "region_id; source (math) or text (text)"),
     ("remove_region", "region_id"),
@@ -255,9 +255,14 @@ impl Session {
                         }
                         self.ws.add_plot(x, y, spec)
                     }
+                    "table" => {
+                        let table = serde_json::from_value(req.clone())
+                            .map_err(|e| format!("table: {e} (cells are rows of texts)"))?;
+                        self.ws.add_table(x, y, table)
+                    }
                     other => {
                         return Err(format!(
-                            "unknown region kind '{other}' (math, text or plot)"
+                            "unknown region kind '{other}' (math, text, plot or table)"
                         ));
                     }
                 };
@@ -291,6 +296,28 @@ impl Session {
                             v[k] = new.clone();
                         }
                         *spec = serde_json::from_value(v).map_err(|e| format!("plot: {e}"))?;
+                    }
+                    RegionKind::Table(t) => {
+                        let mut v = serde_json::to_value(&*t).map_err(|e| e.to_string())?;
+                        for k in ["cells", "columns", "header_rows", "borders"] {
+                            if let Some(new) = req.get(k) {
+                                v[k] = new.clone();
+                            }
+                        }
+                        *t = serde_json::from_value(v).map_err(|e| format!("table: {e}"))?;
+                        // one cell: {"row": 2, "col": 1, "text": "=M"}, counted from 1
+                        if let Some(text) = str_param(req, &["text"]) {
+                            let at = |k| req.get(k).and_then(Json::as_u64).unwrap_or(0) as usize;
+                            let (row, col) = (at("row"), at("col"));
+                            if !(1..=t.rows()).contains(&row) || !(1..=t.cols()).contains(&col) {
+                                return Err(format!(
+                                    "the table has {} rows and {} columns, counted from 1",
+                                    t.rows(),
+                                    t.cols()
+                                ));
+                            }
+                            t.set(row - 1, col - 1, text.into());
+                        }
                     }
                     RegionKind::Image(p) => {
                         // only the shown size can be changed here
@@ -555,10 +582,15 @@ fn tools() -> Vec<(&'static str, &'static str, Json, &'static str)> {
         ),
         (
             "update_region",
-            "Replace the source of a math region (or the text of a text region) by id; returns all results.",
+            "Change a region by id: the source of a math region, the text of a text region, or one cell of a table (row, col and text). Returns all results.",
             json!({
                 "type": "object",
-                "properties": { "region_id": { "type": "integer" }, "source": { "type": "string" }, "text": { "type": "string" } },
+                "properties": {
+                    "region_id": { "type": "integer" }, "source": { "type": "string" }, "text": { "type": "string" },
+                    "row": { "type": "integer", "description": "Row of a table cell, from 1" },
+                    "col": { "type": "integer", "description": "Column of a table cell, from 1" },
+                    "cells": { "type": "array", "items": { "type": "array", "items": { "type": "string" } }, "description": "All rows of a table" }
+                },
                 "required": ["region_id"]
             }),
             "update_region",
@@ -583,6 +615,24 @@ fn tools() -> Vec<(&'static str, &'static str, Json, &'static str)> {
                     "styles": { "type": "array", "items": { "enum": ["auto", "line", "dots", "both"] }, "description": "How each trace is drawn, in order: line, dots (a scatter plot of point data) or both" }
                 },
                 "required": ["traces", "x_min", "x_max"]
+            }),
+            "add_region",
+        ),
+        (
+            "add_table",
+            "Add a table to the worksheet. A cell is text, or a formula beginning with '=' that uses the names defined above, with units: \"=M_u = kN*m\". A comparison (\"=M_u <= φ*M_n\") shows OK or NOT OK.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "cells": { "type": "array", "items": { "type": "array", "items": { "type": "string" } }, "description": "Rows of cells, the heading row first" },
+                    "columns": { "type": "array", "items": { "type": "object", "properties": {
+                        "width": { "type": "number", "description": "In points" },
+                        "align": { "enum": ["left", "center", "right"] }
+                    } } },
+                    "header_rows": { "type": "integer", "description": "Default 1" },
+                    "borders": { "type": "boolean", "description": "Default true" }
+                },
+                "required": ["cells"]
             }),
             "add_region",
         ),
@@ -623,6 +673,11 @@ fn reply_text(reply: &Json, session: &Session) -> String {
             let kind = &r["kind"];
             let line = match kind.get("type").and_then(Json::as_str) {
                 Some("text") => format!("[{id}] # {}", kind["text"].as_str().unwrap_or("")),
+                Some("table") => {
+                    let res = results.iter().find(|x| x.id == id);
+                    let rows = res.and_then(|x| crate::text_line(x, true));
+                    format!("[{id}] table\n{}", rows.unwrap_or_default())
+                }
                 _ => {
                     let res = results.iter().find(|x| x.id == id);
                     let shown = res.and_then(|x| crate::text_line(x, true));
@@ -714,8 +769,8 @@ pub fn mcp_handle(session: &mut Session, msg: &Json) -> Option<Json> {
                         .filter(Json::is_object)
                         .unwrap_or(json!({}));
                     req["cmd"] = json!(cmd);
-                    if name == "add_plot" {
-                        req["kind"] = json!("plot");
+                    if let "add_plot" | "add_table" = name {
+                        req["kind"] = json!(&name[4..]);
                     }
                     let reply = session.handle(&req);
                     let failed = reply["ok"] != json!(true);

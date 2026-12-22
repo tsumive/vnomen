@@ -129,6 +129,8 @@ pub enum Action {
     },
     /// Insert a 2-D plot under the selected region.
     InsertPlot,
+    /// A 3 × 3 table of text and formula cells.
+    InsertTable,
     /// Zoom the selected plot about its centre (< 1 zooms in).
     PlotZoom(f64),
     /// Fit the selected plot's y range to its curves.
@@ -710,6 +712,15 @@ fn insert_tab(ui: &mut Ui) -> Option<Action> {
             "Insert a 2-D plot (of the selected function, if any)",
         ) {
             a = Some(Action::InsertPlot);
+        }
+        if big_button(
+            ui,
+            icons::TABLE,
+            "Table",
+            true,
+            "Insert a table: text cells, and formulas beginning with = (rows copied in Excel paste as a table)",
+        ) {
+            a = Some(Action::InsertTable);
         }
         if big_button(
             ui,

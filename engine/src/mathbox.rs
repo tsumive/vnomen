@@ -259,6 +259,11 @@ fn result_m(r: &RegionResult) -> (M, usize) {
     (M::Seq(vec![num, unit]), 0)
 }
 
+/// The answer of a calculation alone: number and unit, matrix, or OK / NOT OK.
+pub fn answer(r: &RegionResult) -> M {
+    result_m(r).0
+}
+
 /// `1.2e-5` → 1.2·10⁻⁵, `3 + 4i`, a unit after a cell (`2 m`).
 pub fn number(s: &str) -> M {
     let s = s.trim();

@@ -51,6 +51,11 @@ pub fn to_html(ws: &Worksheet, results: &[RegionResult], title: &str) -> String 
                     .replacen(" font-family=\"sans-serif\"", "", 1);
                 (svg, spec.height + 8.0, "plot")
             }
+            RegionKind::Table(t) => (
+                crate::table::to_html(t, result),
+                t.estimated_height(result) + 8.0,
+                "table",
+            ),
             RegionKind::Image(p) => (
                 format!(
                     "<img src=\"data:{};base64,{}\" width=\"{}\" height=\"{}\" alt=\"picture\">",
@@ -64,9 +69,17 @@ pub fn to_html(ws: &Worksheet, results: &[RegionResult], title: &str) -> String 
             ),
         };
         bottom = bottom.max(region.y + height);
+        // text with a width wraps at it, as on the page
+        let wrap = match &region.kind {
+            RegionKind::Text { format, .. } => format
+                .width
+                .map(|w| format!(";width:{w:.0}px;white-space:normal;overflow-wrap:anywhere")),
+            _ => None,
+        }
+        .unwrap_or_default();
         let _ = writeln!(
             body,
-            r#"<div class="region {class}" style="left:{:.0}px;top:{:.0}px">{inner}</div>"#,
+            r#"<div class="region {class}" style="left:{:.0}px;top:{:.0}px{wrap}">{inner}</div>"#,
             region.x + MARGIN,
             region.y + MARGIN
         );
@@ -103,7 +116,7 @@ pub fn to_html(ws: &Worksheet, results: &[RegionResult], title: &str) -> String 
   .page {{ position: relative; width: {PAGE_WIDTH}px; min-height: {height:.0}px; margin: 0 auto;
            background: white; box-shadow: 0 2px 8px rgba(0,0,0,.15); }}
   .region {{ position: absolute; white-space: nowrap; }}
-  .text {{ font-size: 15px; }}
+  .text, .table {{ font-size: 15px; }}
   .line {{ position: absolute; left: {MARGIN}px; right: {MARGIN}px; display: grid; font-size: 11px;
            grid-template-columns: 1fr 1fr 1fr; color: #555; }}
   .line span:nth-child(2) {{ text-align: center; }}
@@ -173,6 +186,17 @@ pub fn expr_ml(e: &Expr) -> String {
 mod tests {
     use super::*;
     use crate::plot::PlotSpec;
+
+    #[test]
+    fn text_wraps_at_its_width() {
+        let mut ws = Worksheet::new();
+        let id = ws.add_text(0.0, 0.0, "a long line");
+        if let Some(RegionKind::Text { format, .. }) = ws.region_mut(id).map(|r| &mut r.kind) {
+            format.width = Some(300.0);
+        }
+        let html = to_html(&ws, &[], "t");
+        assert!(html.contains("width:300px;white-space:normal"), "{html}");
+    }
 
     #[test]
     fn page_has_math_plots_and_errors() {

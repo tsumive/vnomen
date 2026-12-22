@@ -5,6 +5,7 @@
 use eframe::egui::{self, Color32, ImageSource, include_image};
 
 pub const CLI: ImageSource<'static> = include_image!("../assets/icons/cli.svg");
+pub const TABLE: ImageSource<'static> = include_image!("../assets/icons/table.svg");
 pub const COPY: ImageSource<'static> = include_image!("../assets/icons/copy.svg");
 pub const FIND: ImageSource<'static> = include_image!("../assets/icons/find.svg");
 pub const DELETE: ImageSource<'static> = include_image!("../assets/icons/delete.svg");
@@ -148,6 +149,10 @@ fn accent(icon: &ImageSource<'_>) -> Option<(ImageSource<'static>, Role)> {
         ),
         "math" => (
             include_image!("../assets/icons/accent/math.svg"),
+            Role::Purple,
+        ),
+        "table" => (
+            include_image!("../assets/icons/accent/table.svg"),
             Role::Purple,
         ),
         "matrix" => (

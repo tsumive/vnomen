@@ -29,6 +29,7 @@ mod sections;
 mod shot;
 mod start;
 mod svg_png;
+mod table_view;
 
 use eframe::egui::{self, Key, KeyboardShortcut, Modifiers, Rect};
 use engine::{RegionResult, ResultKind, Worksheet};
@@ -203,6 +204,7 @@ pub struct VnomenApp {
     pub(crate) recent_fonts: Vec<String>,
     pub(crate) page_setup: pages::PageSetupWindow,
     pub(crate) plot_options: plot_view::PlotOptions,
+    pub(crate) tables: table_view::TableState,
     pub(crate) print: print::PrintDialog,
     /// The page is being drawn off screen for printing.
     pub(crate) printing: bool,
@@ -395,6 +397,7 @@ impl VnomenApp {
             recent_fonts: Vec::new(),
             page_setup: Default::default(),
             plot_options: Default::default(),
+            tables: Default::default(),
             print: Default::default(),
             printing: false,
             drag_total: egui::Vec2::ZERO,
@@ -562,6 +565,7 @@ impl VnomenApp {
 
     fn after_history_jump(&mut self) {
         self.fsa_heights.clear();
+        self.tables.cell = None;
         self.edit_snapshot = None;
         self.editing = None;
         self.editor = None;
@@ -596,7 +600,10 @@ impl VnomenApp {
             return self.status.clone();
         }
         let n = self.selection().len();
-        if self.editing.is_some() {
+        if self.editing.is_some() && self.editing == self.tables.cell.map(|c| c.region) {
+            "Table cell — text, or a formula: =M_u = kN*m. Tab next cell, Enter down, Esc to finish"
+                .into()
+        } else if self.editing.is_some() {
             "Editing — Enter for a new region below, Esc to finish".into()
         } else if n > 1 {
             format!(
@@ -691,7 +698,7 @@ impl VnomenApp {
                         let msg = r.error.as_ref().map(|e| e.message.as_str()).unwrap_or("");
                         out += &format!("{}   ⚠ {msg}\n", r.input.trim());
                     }
-                    ResultKind::Plot => {
+                    ResultKind::Plot | ResultKind::Table => {
                         out += &format!("{}\n", r.text.as_deref().unwrap_or(""));
                     }
                     ResultKind::Empty => {}
@@ -854,6 +861,7 @@ impl VnomenApp {
                 }
             }
             Action::InsertPlot => self.insert_plot(),
+            Action::InsertTable => self.insert_table(),
             Action::PlotZoom(f) => {
                 if !self.plot_zoom(f) {
                     self.status = "Select a plot first".into();
@@ -1326,6 +1334,10 @@ impl VnomenApp {
                     .collect();
                 let _ = std::fs::write(path, serde_json::to_string(&boxes).unwrap_or_default());
             }
+            // debug: VNOMEN_SHEET=out.vnomen saves the worksheet as it is now
+            if let Some(path) = std::env::var_os("VNOMEN_SHEET") {
+                let _ = std::fs::write(path, engine::document::to_json(&self.ws));
+            }
             shot.tick(&ctx);
         }
     }
@@ -1336,6 +1348,8 @@ fn script_action(name: &str) -> Option<Action> {
     Some(match name {
         "fsa" => Action::ToggleFsaAll,
         "plot" => Action::InsertPlot,
+        "table" => Action::InsertTable,
+        "undo" => Action::Undo,
         "natural" => Action::ToggleNatural,
         "find" => Action::Find,
         "text" => Action::AddText,

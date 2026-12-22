@@ -15,6 +15,7 @@ use crate::page::PX_PER_MM;
 use crate::plot;
 use crate::report::Piece;
 use crate::richtext::{Script, TextAlign, TextFormat, TextStyle};
+use crate::table::{CellView, TableSpec};
 use crate::worksheet::{Region, RegionKind, RegionResult, Worksheet, region_height};
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -192,6 +193,7 @@ impl Doc<'_> {
                     out += "</w:p>";
                 }
             }
+            RegionKind::Table(t) => out += &word_table(t, result, gap, indent),
             RegionKind::Image(p) => {
                 let png = match p.format.as_str() {
                     "svg" => String::from_utf8(p.bytes())
@@ -263,7 +265,8 @@ impl Doc<'_> {
             );
             let before = self.body.len();
             self.region(r, results.get(&r.id).copied(), 0, 0.0);
-            if self.body.len() == before {
+            // a cell of the layout must end with a paragraph
+            if self.body.len() == before || self.body.ends_with("</w:tbl>") {
                 self.body += "<w:p/>";
             }
             self.body += "</w:tc>";
@@ -339,6 +342,83 @@ impl Doc<'_> {
         }
         s + "</Relationships>"
     }
+}
+
+/// A table region: a real Word table, its heading rows repeated on each page.
+fn word_table(t: &TableSpec, result: Option<&RegionResult>, gap: u32, indent: f32) -> String {
+    // the space above, which also keeps two tables in a row apart
+    let mut s = format!(
+        r#"<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="{}" w:lineRule="exact"/></w:pPr></w:p>"#,
+        gap.max(20)
+    );
+    let mut borders = String::new();
+    for side in ["top", "left", "bottom", "right", "insideH", "insideV"] {
+        borders += &if t.borders {
+            format!(r#"<w:{side} w:val="single" w:sz="4" w:space="0" w:color="999999"/>"#)
+        } else {
+            format!(r#"<w:{side} w:val="nil"/>"#)
+        };
+    }
+    let tw = |w: f32| (w * TWIPS) as u32;
+    let _ = write!(
+        s,
+        r#"<w:tbl><w:tblPr><w:tblW w:w="{}" w:type="dxa"/><w:tblInd w:w="{}" w:type="dxa"/><w:tblBorders>{borders}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="85" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="85" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>"#,
+        tw(t.width()),
+        tw(indent)
+    );
+    for c in &t.columns {
+        let _ = write!(s, r#"<w:gridCol w:w="{}"/>"#, tw(c.width));
+    }
+    s += "</w:tblGrid>";
+    for r in 0..t.rows() {
+        let head = r < t.header_rows;
+        s += "<w:tr><w:trPr><w:cantSplit/>";
+        if head {
+            s += "<w:tblHeader/>";
+        }
+        s += "</w:trPr>";
+        for (c, column) in t.columns.iter().enumerate() {
+            let fill = if head {
+                r#"<w:shd w:val="clear" w:color="auto" w:fill="F0F2F5"/>"#
+            } else {
+                ""
+            };
+            let _ = write!(
+                s,
+                r#"<w:tc><w:tcPr><w:tcW w:w="{}" w:type="dxa"/>{fill}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="{}"/></w:pPr>"#,
+                tw(column.width),
+                column.align.name()
+            );
+            let text = |s: &mut String, props: &str, text: &str| {
+                for (k, line) in text.split('\n').enumerate() {
+                    let br = if k > 0 { "<w:br/>" } else { "" };
+                    let _ = write!(
+                        s,
+                        r#"<w:r><w:rPr>{props}</w:rPr>{br}<w:t xml:space="preserve">{}</w:t></w:r>"#,
+                        esc(line)
+                    );
+                }
+            };
+            match t.view(r, c, result) {
+                CellView::Text(line) => text(&mut s, if head { "<w:b/>" } else { "" }, line),
+                CellView::Error(e) => {
+                    text(&mut s, r#"<w:color w:val="C62828"/>"#, &format!("⚠ {e}"))
+                }
+                CellView::Answer(a) => {
+                    // an equation alone in its paragraph has its own alignment
+                    let _ = write!(
+                        s,
+                        r#"<m:oMathPara><m:oMathParaPr><m:jc m:val="{}"/></m:oMathParaPr><m:oMath>{}</m:oMath></m:oMathPara>"#,
+                        column.align.name(),
+                        mathbox::to_omml(&mathbox::answer(a))
+                    );
+                }
+            }
+            s += "</w:p></w:tc>";
+        }
+        s += "</w:tr>";
+    }
+    s + "</w:tbl>"
 }
 
 /// `word/header1.xml` or `word/footer1.xml` (`tag` is `hdr` or `ftr`): one
@@ -585,6 +665,26 @@ mod tests {
         assert!(text.contains(r#"r:embed="rIdImg1""#) && calls.get() == 1);
         assert!(text.contains(r#"<w:pgSz w:w="11905" w:h="16837"/>"#), "A4");
         assert!(!text.contains("header1.xml") && !text.contains("footer1.xml"));
+    }
+
+    #[test]
+    fn tables_are_word_tables() {
+        let mut ws = Worksheet::from_script("a := 2 m");
+        let mut t = TableSpec::new(2, 2);
+        t.set(0, 0, "Name & value".into());
+        t.set(1, 1, "=a > 1 m".into());
+        ws.add_table(40.0, 100.0, t.clone());
+        // beside another region it sits in a layout table
+        ws.add_table(400.0, 100.0, t);
+        let bytes = to_docx(&ws, &ws.recalculate(), "T", &|_, _, _| None);
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains("<w:tblHeader/>") && text.contains("Name &amp; value"));
+        assert_eq!(text.matches("<w:tbl>").count(), 3);
+        assert!(
+            !text.contains("</w:tbl></w:tc>"),
+            "a cell ends with a paragraph"
+        );
+        assert!(text.contains(">OK</m:t>"));
     }
 
     #[test]

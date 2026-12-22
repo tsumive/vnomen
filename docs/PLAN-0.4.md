@@ -6,12 +6,11 @@ pass/fail at a glance.
 
 Sizes are relative: **S** small, **M** medium, **L** large.
 
-## Decisions to confirm
+## Decisions
 
-These end up in saved worksheets, so they are hard to change after release. Each has a default that
-the rest of the plan assumes.
+These end up in saved worksheets, so they are hard to change after release. Confirmed 2026-12-22.
 
-| # | Question | Default |
+| # | Question | Decision |
 |---|---|---|
 | 1 | Which comparisons become checks? | Every region whose result is a comparison (`η <= 1 =`), also in older worksheets: they show OK / NOT OK instead of 1 / 0. The value stays 1 or 0 in formulas and in JSON. |
 | 2 | What can a table cell hold? | Text, or a formula starting with `=` that uses the names defined above. Cells cannot define names or refer to each other (no A1 references). |
@@ -26,27 +25,27 @@ it as an error in that region.
 
 Two existing bugs would undermine the new features, so they go first.
 
-- [ ] **Chained comparisons are wrong.** `0 < x < 2` with x = 5 gives 1 (true), because it is read as
+- [x] **Chained comparisons are wrong.** `0 < x < 2` with x = 5 gives 1 (true), because it is read as
       `(0 < x) < 2`. With units it is an error. Make a chain mean `0 < x and x < 2`, also in `given`
       blocks. Without this fix a failing check could show OK. (`parser.rs`, `ast.rs`, `eval.rs`,
       `mathbox.rs`, app `math_render.rs`, `editor.rs`)
-- [ ] **Page setup changes do not count as unsaved.** `Saved` in `app/src/files.rs` compares regions,
+- [x] **Page setup changes do not count as unsaved.** `Saved` in `app/src/files.rs` compares regions,
       number format and sections only, so a changed paper size can be lost on close. Headers would be
       lost the same way. Compare everything that is saved.
-- [ ] **Dates are in UTC** (`today()` in `print.rs`): at UTC+7 the date is a day behind until 07:00.
+- [x] **Dates are in UTC** (`today()` in `print.rs`): at UTC+7 the date is a day behind until 07:00.
       Use local time before a date is printed in a header.
-- [ ] `file_version` written as 1 or 2 depending on content, with tests for both.
+- [x] `file_version` written as 1 or 2 depending on content, with tests for both.
 
 ## Phase 1: checks (M)
 
 First, because tables show checks too.
 
-- [ ] `RegionResult.check: Option<bool>`, set when the statement is a comparison. Conditions of a
+- [x] `RegionResult.check: Option<bool>`, set when the statement is a comparison. Conditions of a
       `given` block are not checks.
-- [ ] Green OK / red NOT OK after the formula, on the page and in PDF, Word and HTML. The words are
+- [x] Green OK / red NOT OK after the formula, on the page and in PDF, Word and HTML. The words are
       always there, so it also reads in greyscale.
-- [ ] Status bar: "2 checks failed", which steps through them like the error link does.
-- [ ] CLI: OK / NOT OK in text output, `check` in JSON, and `run --checks`, which exits with 1 when a
+- [x] Status bar: "2 checks failed", which steps through them like the error link does.
+- [x] CLI: OK / NOT OK in text output, `check` in JSON, and `run --checks`, which exits with 1 when a
       check fails. Without the flag the exit code stays as it is.
 
 Done when: `M_u <= φM_n =` shows the right verdict in all four outputs, and a failing middle term of
@@ -54,17 +53,17 @@ a chained comparison gives NOT OK.
 
 ## Phase 2: headers, footers, page numbers (M)
 
-- [ ] New `Worksheet.report`: project, title, author, date (automatic or fixed), and left / centre /
+- [x] New `Worksheet.report`: project, title, author, date (automatic or fixed), and left / centre /
       right text for header and footer, with the fields `{project} {title} {author} {date} {file}
       {page} {pages}`. It cannot go in `PageSetup`, which is a small `Copy` type.
-- [ ] A "Header and footer" part in the Page setup window, with a one-click standard layout. Offer to
+- [x] A "Header and footer" part in the Page setup window, with a one-click standard layout. Offer to
       raise the top and bottom margins when they are too small (the default is 10.6 mm).
-- [ ] Page view and PDF: drawn in `paint_sheets` and `render_sheets`, so the PDF text stays
+- [x] Page view and PDF: drawn in `paint_sheets` and `render_sheets`, so the PDF text stays
       searchable. The page count comes from `sheet_count`, because page view shows one spare sheet.
-- [ ] The print preview must refresh when a field changes (add `report` to its key), and the
+- [x] The print preview must refresh when a field changes (add `report` to its key), and the
       dialog's own page-number label must not print a second number.
-- [ ] Word: real `header1.xml` / `footer1.xml` parts with PAGE and NUMPAGES fields.
-- [ ] HTML: header once at the top and footer once at the bottom, without page numbers.
+- [x] Word: real `header1.xml` / `footer1.xml` parts with PAGE and NUMPAGES fields.
+- [x] HTML: header once at the top and footer once at the bottom, without page numbers.
 
 Done when: a three-page sheet shows "page n of 3" in page view, PDF and Word.
 
@@ -73,15 +72,15 @@ Done when: a three-page sheet shows "page n of 3" in page view, PDF and Word.
 The plot is drawn by two separate painters (`to_svg` in the engine, `paint` in the app), so scales and
 ticks move into shared engine code first. Otherwise each feature is written twice and can drift.
 
-- [ ] Shared axis type: linear or log scale, ticks, data-to-page mapping.
-- [ ] Axis titles, and **axis units**. Today x is a plain number and y is always base SI, so a moment
+- [x] Shared axis type: linear or log scale, ticks, data-to-page mapping.
+- [x] Axis titles, and **axis units**. Today x is a plain number and y is always base SI, so a moment
       diagram reads in N·m. With `x in m` and `y in kN*m` the curve is sampled and shown in those
       units, and a trace of the wrong dimension is an error.
-- [ ] Log axes, sampled evenly in log space. A range that reaches zero or below is a clear error.
-- [ ] Second y-axis, chosen per trace. Zoom, pan and "auto y" must handle both axes.
-- [ ] Text labels on data points (`LC1; LC2; LC3`).
-- [ ] Copy plot as picture, through the SVG-to-PNG path that Word export uses.
-- [ ] Move the plot panel's extra options into a small window; the strip under the plot is full.
+- [x] Log axes, sampled evenly in log space. A range that reaches zero or below is a clear error.
+- [x] Second y-axis, chosen per trace. Zoom, pan and "auto y" must handle both axes.
+- [x] Text labels on data points (`LC1; LC2; LC3`).
+- [x] Copy plot as picture, through the SVG-to-PNG path that Word export uses.
+- [x] Move the plot panel's extra options into a small window; the strip under the plot is full.
 
 Done when: the P–M diagram of `rc_column_aci` has axis titles in kN and kN·m and labelled load cases,
 and looks the same on the page, in PDF, Word and HTML.
@@ -91,15 +90,15 @@ and looks the same on the page, in PDF, Word and HTML.
 The largest item: a new region type touches every place that handles regions (page, clipboard, search,
 Word, HTML, CLI server).
 
-- [ ] Model: `RegionKind::Table` with column widths, alignment per column, number of header rows,
+- [x] Model: `RegionKind::Table` with column widths, alignment per column, number of header rows,
       borders and cells. Formula cells run through `evaluate_one`, so units (`=M = kN*m`) and checks
       work without extra code.
-- [ ] Editing: click a cell, Tab / Enter / arrows to move, right-click to add or remove rows and
+- [x] Editing: click a cell, Tab / Enter / arrows to move, right-click to add or remove rows and
       columns, drag a border to resize. One undo step per cell edit.
-- [ ] Paste rows from Excel (tab-separated text) as a table.
-- [ ] Failed cells count in the errors and failed checks of the status bar.
-- [ ] Export: a real Word table with repeating header rows, and `<table>` in HTML.
-- [ ] CLI server / MCP: add, read and update tables.
+- [x] Paste rows from Excel (tab-separated text) as a table.
+- [x] Failed cells count in the errors and failed checks of the status bar.
+- [x] Export: a real Word table with repeating header rows, and `<table>` in HTML.
+- [x] CLI server / MCP: add, read and update tables.
 
 Done when: a load table with a text column, computed values and an OK / NOT OK column survives save and
 open, undo, copy and paste, and arrives in Word as an editable table.
@@ -147,9 +146,6 @@ release.
 Branch `v0.4` from 390f9eb, with at least one commit per phase.
 
 - Phase 0 → 1 → 4 is a fixed chain. Phases 2, 3, 5 and 6 depend only on phase 0.
-- If 0.4 has to be cut short, phases 0 to 4 still make a complete reports release. Phases 5 and 6 can
-  become 0.4.1.
+- v0.4.0 is released with all phases, 0 to 7.
 - After each phase: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --workspace` (146
   tests pass today) and the local screenshot check. Word output is also opened in Word.
-- `examples/rc_beam_smf.vnomen` has uncommitted layout changes from before this plan. Commit or discard
-  them before phase 7 edits that file.

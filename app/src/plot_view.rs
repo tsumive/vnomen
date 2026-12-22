@@ -311,6 +311,39 @@ impl VnomenApp {
         true
     }
 
+    /// Where a new plot or table goes: under the selected region, or at the end.
+    pub(crate) fn spot_below_selection(&self) -> Pos2 {
+        let grid = crate::canvas::GRID;
+        let selected = self
+            .selected
+            .and_then(|id| self.ws.regions.iter().find(|r| r.id == id));
+        match selected {
+            Some(r) => {
+                let bottom = self
+                    .region_rects
+                    .get(&r.id)
+                    .map_or(r.y + 30.0, |rc| rc.max.y);
+                pos2(r.x, (bottom / grid).ceil() * grid + 20.0)
+            }
+            None => {
+                let bottom = self.region_rects.values().map(|r| r.max.y + 20.0);
+                pos2(0.0, (bottom.fold(0.0, f32::max) / grid).ceil() * grid)
+            }
+        }
+    }
+
+    /// Make room for a new region in `spot`: when something is there, it and
+    /// everything below move down.
+    pub(crate) fn clear_spot(&mut self, spot: Rect) {
+        if self.region_rects.values().any(|r| r.intersects(spot)) {
+            for r in self.ws.regions.iter_mut() {
+                if r.y >= spot.min.y - 1.0 {
+                    r.y += spot.height();
+                }
+            }
+        }
+    }
+
     /// Insert → Plot: a new plot under the selected region (or at the end),
     /// plotting the selected function if it has one parameter.
     pub(crate) fn insert_plot(&mut self) {
@@ -328,39 +361,17 @@ impl VnomenApp {
             );
         self.stop_editing();
         self.prune_empty(None);
-        let anchor = self.selected.and_then(|id| {
-            let r = self.ws.regions.iter().find(|r| r.id == id)?;
-            Some((
-                r.x,
-                self.region_rects.get(&id).map_or(r.y + 30.0, |rc| rc.max.y),
-            ))
-        });
-        let (x, y) = match anchor {
-            Some((x, bottom)) => (
-                x,
-                (bottom / crate::canvas::GRID).ceil() * crate::canvas::GRID + 20.0,
-            ),
-            None => (
-                0.0,
-                self.region_rects
-                    .values()
-                    .map(|r| r.max.y + 20.0)
-                    .fold(0.0, f32::max),
-            ),
-        };
+        let at = self.spot_below_selection();
         let spec = PlotSpec {
             traces: trace.into_iter().collect(),
             ..PlotSpec::default()
         };
-        let spot = Rect::from_min_size(pos2(x, y), vec2(spec.width, spec.height + PANEL_H));
         let before = self.ws.clone();
-        if self.region_rects.values().any(|r| r.intersects(spot)) {
-            let shift = spec.height + PANEL_H;
-            for r in self.ws.regions.iter_mut().filter(|r| r.y >= y - 1.0) {
-                r.y += shift;
-            }
-        }
-        let id = self.ws.add_plot(x, y, spec);
+        self.clear_spot(Rect::from_min_size(
+            at,
+            vec2(spec.width, spec.height + PANEL_H),
+        ));
+        let id = self.ws.add_plot(at.x, at.y, spec);
         self.push_undo(before);
         self.start_plot_edit(id);
         self.focus_next = Some(id);

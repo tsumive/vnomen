@@ -24,7 +24,7 @@ pub(crate) const CONTENT_WIDTH: f32 = PAGE_WIDTH - 2.0 * PAGE_MARGIN;
 pub const GRID: f32 = 10.0;
 const DOT_SPACING: f32 = 20.0;
 const PAD: f32 = 4.0;
-const TEXT_FONT: f32 = 15.0;
+pub(crate) const TEXT_FONT: f32 = 15.0;
 /// Vertical room needed for a new one-line region.
 const NEW_REGION_HEIGHT: f32 = 30.0;
 
@@ -36,7 +36,7 @@ pub(crate) fn is_blank(kind: &RegionKind) -> bool {
     match kind {
         RegionKind::Math { source } => source.trim().is_empty(),
         RegionKind::Text { text, .. } => text.trim().is_empty(),
-        RegionKind::Plot(_) | RegionKind::Image(_) => false,
+        RegionKind::Plot(_) | RegionKind::Image(_) | RegionKind::Table(_) => false,
     }
 }
 
@@ -470,8 +470,24 @@ impl VnomenApp {
                 continue;
             }
 
-            if let RegionKind::Image(pic) = &region.kind {
-                let rect = self.picture_region_ui(ui, id, top_left, pic);
+            if matches!(region.kind, RegionKind::Image(_) | RegionKind::Table(_)) {
+                let rect = match &region.kind {
+                    RegionKind::Image(pic) => self.picture_region_ui(ui, id, top_left, pic),
+                    RegionKind::Table(t) => {
+                        let rect =
+                            self.table_region_ui(ui, id, top_left, t, result.as_ref(), &layout);
+                        if found.contains(&id) {
+                            painter.rect_stroke(
+                                rect.expand(2.0),
+                                3,
+                                Stroke::new(2.0, crate::palette::search_match()),
+                                StrokeKind::Outside,
+                            );
+                        }
+                        rect
+                    }
+                    _ => continue,
+                };
                 if let Some(at) = ghosts.get(&id) {
                     let g = rect.translate(*at - top_left);
                     painter.rect_filled(g, 3, weak.gamma_multiply(0.12));
@@ -569,7 +585,7 @@ impl VnomenApp {
                 RegionKind::Text { text, .. } => {
                     (layout.plain_text(text, TEXT_FONT * z), text_color)
                 }
-                RegionKind::Plot(_) | RegionKind::Image(_) => continue,
+                RegionKind::Plot(_) | RegionKind::Image(_) | RegionKind::Table(_) => continue,
             };
             let content = mbox.size().max(vec2(24.0, 20.0) * z);
             let mut rect = Rect::from_min_size(top_left, content + Vec2::splat(2.0 * pad));
@@ -878,16 +894,20 @@ impl VnomenApp {
                     continue;
                 };
                 let old = self.fsa_heights.get(&r.id);
-                let changed = old.is_some_and(|h| (rect.height() - h).abs() > 1.0);
+                // a table: only when the user changed it (not by zooming)
+                let table = matches!(r.kind, RegionKind::Table(_));
+                let follow = !table || self.tables.is_touched(r.id);
+                let changed = follow && old.is_some_and(|h| (rect.height() - h).abs() > 1.0);
                 if let Some(h) = old.filter(|_| changed) {
                     before.push((r.id, Rect::from_min_size(rect.min, vec2(rect.width(), *h))));
                 }
                 // switched off: followed until its new size shows
-                if r.fsa || (old.is_some() && !changed) {
+                if r.fsa || table || (old.is_some() && !changed) {
                     heights.insert(r.id, rect.height());
                 }
             }
             self.fsa_heights = heights;
+            self.tables.end_frame();
             if !before.is_empty() {
                 self.reflow_after_fsa(&before);
             }
@@ -1579,7 +1599,13 @@ impl VnomenApp {
             let mut taken = Vec::new();
             i.events.retain(|e| {
                 let take = match e {
-                    Event::Paste(t) if fresh && crate::clipboard::holds_regions(t) => false,
+                    Event::Paste(t)
+                        if fresh
+                            && (crate::clipboard::holds_regions(t)
+                                || engine::table::from_tsv(t).is_some()) =>
+                    {
+                        false
+                    }
                     Event::Text(_) | Event::Paste(_) | Event::Copy | Event::Cut => true,
                     Event::Key {
                         key: Key::A,
@@ -1872,6 +1898,10 @@ impl VnomenApp {
                 self.edit_snapshot = Some(self.ws.clone());
             }
             RegionKind::Plot(_) | RegionKind::Image(_) => {}
+            RegionKind::Table(_) => {
+                self.start_table_edit(id, 0, 0);
+                return;
+            }
             RegionKind::Text { .. } => {
                 let _ = ctx;
                 self.start_text_edit(id, cursor.map(|c| c.idx));
@@ -1906,6 +1936,7 @@ impl VnomenApp {
         self.editor = None;
         self.text_editor = None;
         self.editing = None;
+        self.tables.leave();
         if let Some(before) = self.edit_snapshot.take()
             && before.regions != self.ws.regions
         {
