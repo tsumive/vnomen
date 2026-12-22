@@ -307,6 +307,7 @@ fn op_symbol(op: BinOp) -> &'static str {
         BinOp::Gt => ">",
         BinOp::Ge => "≥",
         BinOp::Range => "..",
+        BinOp::And => "and",
     }
 }
 
@@ -599,11 +600,15 @@ impl<'a> MathLayout<'a> {
                 self.superscript(base, exp, size)
             }
             ExprKind::Binary { op, lhs, rhs } => {
-                let p = op.precedence();
-                let l = self.wrapped(lhs, prec(lhs) < p, size);
-                let r = self.wrapped(rhs, prec(rhs) <= p, size);
-                let space = if *op == BinOp::Mul { 0.08 } else { 0.22 };
-                Self::row([l, self.op(op_symbol(*op), size, space), r])
+                // a chain, `a < b < c`: the middle is written once
+                let (lhs, op, rhs, chained) = match e.chain_link() {
+                    Some((first, op, last)) => (first, op, last, true),
+                    None => (&**lhs, *op, &**rhs, false),
+                };
+                let l = self.wrapped(lhs, !chained && op.wraps_left(prec(lhs)), size);
+                let r = self.wrapped(rhs, prec(rhs) <= op.precedence(), size);
+                let space = if op == BinOp::Mul { 0.08 } else { 0.22 };
+                Self::row([l, self.op(op_symbol(op), size, space), r])
             }
             ExprKind::Call { name, args } => match (name.as_str(), args.as_slice()) {
                 ("sqrt", [x]) => self.radical(self.expr(x, size), None, size),
@@ -1379,6 +1384,10 @@ impl<'a> MathLayout<'a> {
             .map(|n| if let Node::Char(c) = n { *c } else { ' ' })
             .collect();
         if a > 0 && matches!(row.get(a - 1), Some(Node::Char('_'))) {
+            return false;
+        }
+        // `h_b`, `A_top`: a name with a subscript is a variable, not the unit h or A
+        if matches!(row.get(z + 1), Some(Node::Char('_'))) {
             return false;
         }
         let before = match a.checked_sub(1).and_then(|k| row.get(k)) {

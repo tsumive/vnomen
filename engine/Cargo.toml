@@ -9,3 +9,7 @@ description = "vNomen calculation engine (no GUI dependencies)"
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# local time (see date.rs)
+libc = "0.2"

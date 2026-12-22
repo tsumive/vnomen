@@ -113,6 +113,9 @@ impl Parser {
             ));
         }
         let mut lhs = self.parse_prefix()?;
+        // the last comparison's right side, for a chain `a < b < c` (without
+        // parentheses: `(a < b) == 1` compares the answer)
+        let mut chain: Option<Expr> = None;
         loop {
             let t = self.peek().clone();
             if t.tok == Tok::Bang {
@@ -162,6 +165,26 @@ impl Parser {
             self.bump();
             let rhs = self.parse_expr(rbp)?;
             let span = lhs.span.to(rhs.span);
+            if op.is_comparison() {
+                let next = rhs.clone();
+                if let Some(middle) = chain.replace(next) {
+                    let link_span = middle.span.to(rhs.span);
+                    let link = ExprKind::Binary {
+                        op,
+                        lhs: Box::new(middle),
+                        rhs: Box::new(rhs),
+                    };
+                    lhs = Expr::new(
+                        ExprKind::Binary {
+                            op: BinOp::And,
+                            lhs: Box::new(lhs),
+                            rhs: Box::new(Expr::new(link, link_span)),
+                        },
+                        span,
+                    );
+                    continue;
+                }
+            }
             lhs = Expr::new(
                 ExprKind::Binary {
                     op,

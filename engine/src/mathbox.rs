@@ -489,6 +489,11 @@ pub fn expr(e: &Expr) -> M {
             rhs,
         } => M::Frac(Box::new(row(expr(lhs))), Box::new(row(expr(rhs)))),
         ExprKind::Binary { op, lhs, rhs } => {
+            // a chain, `a < b < c`: the middle is written once
+            let (lhs, op, rhs, chained) = match e.chain_link() {
+                Some((first, op, last)) => (first, op, last, true),
+                None => (&**lhs, *op, &**rhs, false),
+            };
             let p = op.precedence();
             let sym = match op {
                 BinOp::Add => "+",
@@ -501,11 +506,13 @@ pub fn expr(e: &Expr) -> M {
                 BinOp::Gt => ">",
                 BinOp::Ge => "≥",
                 BinOp::Range => "..",
-                BinOp::Div | BinOp::Pow => unreachable!("handled above"),
+                BinOp::Div | BinOp::Pow | BinOp::And => unreachable!("handled above"),
             };
             // a − (b + c) needs parentheses; a + (b + c) and a·(b·c) do not
-            let right = prec(rhs) < p || (prec(rhs) == p && *op == BinOp::Sub);
-            M::Seq(vec![wrap(lhs, prec(lhs) < p), M::op(sym), wrap(rhs, right)])
+            let right =
+                prec(rhs) < p || (prec(rhs) == p && (op == BinOp::Sub || op.is_comparison()));
+            let left = !chained && op.wraps_left(prec(lhs));
+            M::Seq(vec![wrap(lhs, left), M::op(sym), wrap(rhs, right)])
         }
         ExprKind::Call { name, args } => match (name.as_str(), args.as_slice()) {
             ("sqrt", [x]) => M::Sqrt(Box::new(expr(x))),

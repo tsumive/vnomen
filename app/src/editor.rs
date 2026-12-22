@@ -1465,10 +1465,14 @@ fn push_expr(row: &mut Row, e: &Expr) {
             row.push(Node::Sup(expr_row(rhs)));
         }
         ExprKind::Binary { op, lhs, rhs } => {
-            let p = op.precedence();
-            push_wrapped(row, lhs, prec(lhs) < p);
+            // a chain, `a < b < c`: the middle is written once
+            let (lhs, op, rhs, chained) = match e.chain_link() {
+                Some((first, op, last)) => (first, op, last, true),
+                None => (&**lhs, *op, &**rhs, false),
+            };
+            push_wrapped(row, lhs, !chained && op.wraps_left(prec(lhs)));
             push_str(row, op.symbol().trim());
-            push_wrapped(row, rhs, prec(rhs) <= p);
+            push_wrapped(row, rhs, prec(rhs) <= op.precedence());
         }
         ExprKind::Call { name, args } => match (name.as_str(), args.as_slice()) {
             ("sqrt", [x]) => row.push(Node::Sqrt(expr_row(x))),

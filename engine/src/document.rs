@@ -10,8 +10,9 @@ use crate::worksheet::Worksheet;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-/// Bumped when a change would make older versions misread a file.
-pub const FILE_VERSION: u32 = 1;
+/// The newest file version this program reads. Bumped when a change would make
+/// older versions misread a file; [`version_of`] says what a worksheet needs.
+pub const FILE_VERSION: u32 = 2;
 pub const EXTENSION: &str = "vnomen";
 /// Extension of worksheets saved before the app was named vNomen (RustMath).
 pub const OLD_EXTENSION: &str = "rmath";
@@ -22,6 +23,12 @@ const OLD_APP: &str = "RustMath";
 pub fn is_sheet_file(path: &Path) -> bool {
     path.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION) || e.eq_ignore_ascii_case(OLD_EXTENSION))
+}
+
+/// The version `ws` is saved as: the oldest that shows it correctly, so that
+/// worksheets without newer features still open in older programs.
+pub fn version_of(_ws: &Worksheet) -> u32 {
+    1
 }
 
 #[derive(Serialize)]
@@ -44,7 +51,7 @@ struct Header {
 pub fn to_json(ws: &Worksheet) -> String {
     let out = FileOut {
         app: "vNomen",
-        file_version: FILE_VERSION,
+        file_version: version_of(ws),
         sheet: ws,
     };
     serde_json::to_string_pretty(&out).expect("a worksheet always serializes")

@@ -19,6 +19,9 @@ pub enum BinOp {
     Ge,
     /// `a..b`
     Range,
+    /// A chain, `a < b < c`, held as `a < b` and `b < c` (written by the parser only:
+    /// the right side is always a comparison that starts where the left side ends).
+    And,
 }
 
 impl BinOp {
@@ -26,6 +29,7 @@ impl BinOp {
     pub fn precedence(self) -> u8 {
         match self {
             BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => 1,
+            BinOp::And => 1,
             BinOp::Range => 2,
             BinOp::Add | BinOp::Sub => 3,
             BinOp::Mul | BinOp::Div => 5,
@@ -47,7 +51,22 @@ impl BinOp {
             BinOp::Gt => " > ",
             BinOp::Ge => " >= ",
             BinOp::Range => "..",
+            BinOp::And => " and ",
         }
+    }
+
+    /// `==`, `!=`, `<`, `<=`, `>` or `>=`.
+    pub fn is_comparison(self) -> bool {
+        matches!(
+            self,
+            BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
+        )
+    }
+
+    /// Does a left operand of precedence `lhs` need parentheses? A comparison
+    /// does inside another one: `(a < b) == 1` is not the chain `a < b == 1`.
+    pub fn wraps_left(self, lhs: u8) -> bool {
+        lhs < self.precedence() || (self.is_comparison() && lhs == self.precedence())
     }
 }
 
@@ -177,10 +196,49 @@ impl Expr {
         matches!(
             &self.kind,
             ExprKind::Binary {
-                op: BinOp::Eq | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge,
+                op: BinOp::Eq | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::And,
                 ..
             }
         )
+    }
+
+    /// The last link of a chain `a < b < c`: its operator and right side.
+    /// The rest of the chain is the left side of the `And`.
+    pub fn chain_link(&self) -> Option<(&Expr, BinOp, &Expr)> {
+        let ExprKind::Binary {
+            op: BinOp::And,
+            lhs,
+            rhs,
+        } = &self.kind
+        else {
+            return None;
+        };
+        match &rhs.kind {
+            ExprKind::Binary { op, rhs: last, .. } => Some((lhs, *op, last)),
+            _ => None,
+        }
+    }
+
+    /// The comparisons of a chain, `a < b` and `b < c` of `a < b < c`
+    /// (any other expression: itself).
+    pub fn links(&self) -> Vec<Expr> {
+        match &self.kind {
+            ExprKind::Binary {
+                op: BinOp::And,
+                lhs,
+                rhs,
+            } => {
+                let mut v = lhs.links();
+                v.push((**rhs).clone());
+                v
+            }
+            _ => vec![self.clone()],
+        }
+    }
+
+    /// A comparison or a chain of them: its value is a yes or a no.
+    pub fn is_check(&self) -> bool {
+        matches!(&self.kind, ExprKind::Binary { op, .. } if op.is_comparison() || *op == BinOp::And)
     }
 }
 
@@ -282,6 +340,10 @@ impl fmt::Display for Expr {
                 write!(f, "{lhs} {rhs}")
             }
             ExprKind::Binary { op, lhs, rhs } => {
+                if let Some((first, op, last)) = self.chain_link() {
+                    write!(f, "{first}{}", op.symbol())?;
+                    return write_child(f, last, last.precedence() <= 1);
+                }
                 let p = op.precedence();
                 let (lp, rp) = if *op == BinOp::Pow {
                     // right-associative: (a^b)^c needs parens on the left, -a needs them too
@@ -290,7 +352,7 @@ impl fmt::Display for Expr {
                     // "12 kN*5 m" reads back as a product of two quantities
                     (lhs.precedence() < p, false)
                 } else {
-                    (lhs.precedence() < p, rhs.precedence() <= p)
+                    (op.wraps_left(lhs.precedence()), rhs.precedence() <= p)
                 };
                 write_child(f, lhs, lp)?;
                 write!(f, "{}", op.symbol())?;

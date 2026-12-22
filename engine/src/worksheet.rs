@@ -201,6 +201,15 @@ impl Worksheet {
         Self::default()
     }
 
+    /// Would `other` be saved as the same file? (Everything a file holds.)
+    pub fn same_content(&self, other: &Self) -> bool {
+        self.regions == other.regions
+            && self.format == other.format
+            && self.sections == other.sections
+            && self.page == other.page
+            && self.text_default == other.text_default
+    }
+
     fn alloc_id(&mut self) -> u64 {
         self.next_id = self
             .next_id
@@ -1079,6 +1088,51 @@ celsius(212) =",
         assert!("x := 2 m = kN"[span.start..].starts_with("kN"), "{span:?}");
         let r = Worksheet::from_script("f(t) := t^2 =").recalculate();
         assert_eq!(r[0].kind, ResultKind::Error);
+    }
+
+    #[test]
+    fn chained_comparisons() {
+        let v = |src: &str| {
+            let r = Worksheet::from_script(src).recalculate();
+            let r = r.last().unwrap();
+            r.value.ok_or_else(|| r.error.clone().unwrap().message)
+        };
+        assert_eq!(v("x := 1; 0 < x < 2 ="), Ok(1.0));
+        assert_eq!(v("x := 5; 0 < x < 2 ="), Ok(0.0));
+        assert_eq!(v("x := -1; 0 < x < 2 ="), Ok(0.0));
+        assert_eq!(v("s := 100 mm; 25 mm <= s <= 150 mm ="), Ok(1.0));
+        assert_eq!(v("s := 200 mm; 25 mm <= s <= 150 mm ="), Ok(0.0));
+        assert_eq!(v("s := 20 mm; 25 mm <= s <= 150 mm < 1 m ="), Ok(0.0));
+        assert_eq!(v("1 < 2 < 3 < 4 ="), Ok(1.0));
+        assert_eq!(v("1 < 2 < 3 < 3 ="), Ok(0.0));
+        assert!(
+            v("s := 20 mm; 0 < s < 1 m =")
+                .unwrap_err()
+                .contains("units")
+        );
+        // in brackets the answer (0 or 1) is compared
+        assert_eq!(v("x := 5; (0 < x) == 1 ="), Ok(1.0));
+        assert_eq!(v("x := 5; (0 < x) < 2 ="), Ok(1.0));
+        // printed as typed
+        for s in [
+            "0 < x < 2",
+            "(0 < x) < 2",
+            "a <= b + 1 < c == d",
+            "x < (a < b)",
+        ] {
+            assert_eq!(parse_expression(s).unwrap().to_string(), s);
+        }
+        // and one condition of a solve block, or two
+        assert_eq!(v("x := 1; given; x^2 == 4; -5 < x < 0; find(x)"), Ok(-2.0));
+    }
+
+    #[test]
+    fn same_content_covers_the_page() {
+        let a = Worksheet::from_script("x := 1");
+        let mut b = a.clone();
+        assert!(a.same_content(&b));
+        b.page.landscape = true;
+        assert!(!a.same_content(&b));
     }
 
     #[test]

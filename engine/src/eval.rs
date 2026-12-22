@@ -1232,6 +1232,8 @@ impl Env {
         depth: usize,
     ) -> Result<Value> {
         let unknowns_span = names_span;
+        // `0 < x < 5` is two conditions
+        let eqs: Vec<Expr> = eqs.iter().flat_map(Expr::links).collect();
         if let Some(i) = (1..names.len()).find(|&i| names[..i].contains(&names[i])) {
             return Err(err(
                 format!("'{}' is listed twice", names[i]),
@@ -1518,6 +1520,8 @@ fn binary(op: BinOp, a: &Value, b: &Value, span: Span, rhs_span: Span) -> Result
         BinOp::Div => wrap(a.div(b)),
         BinOp::Pow => wrap(a.pow(b)),
         BinOp::Range => wrap(make_range(a, b, None)),
+        // both sides are comparisons (a chain `a < b < c`)
+        BinOp::And => Ok(Value::number(a.as_f64().min(b.as_f64()))),
         BinOp::Eq => match (a.scalar(), b.scalar()) {
             // complex numbers can be tested for equality, not ordered
             (Some(x), Some(y)) if !x.is_real() || !y.is_real() => {

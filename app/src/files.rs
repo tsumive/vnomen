@@ -4,7 +4,7 @@
 
 use crate::VnomenApp;
 use eframe::egui::{self, Align2, RichText, ViewportCommand};
-use engine::{FormatOptions, Region, Worksheet, document};
+use engine::{FormatOptions, Worksheet, document};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -158,19 +158,11 @@ pub enum Pending {
 
 /// The worksheet as it was last saved or opened (to tell whether it changed).
 #[derive(Debug, Clone, Default)]
-pub struct Saved {
-    regions: Vec<Region>,
-    format: FormatOptions,
-    sections: Vec<engine::Section>,
-}
+pub struct Saved(Worksheet);
 
 impl Saved {
     pub fn of(ws: &Worksheet) -> Self {
-        Self {
-            regions: ws.regions.clone(),
-            format: ws.format,
-            sections: ws.sections.clone(),
-        }
+        Self(ws.clone())
     }
 }
 
@@ -185,10 +177,7 @@ impl VnomenApp {
         let empty = self.ws.regions.iter().all(
             |r| matches!(&r.kind, engine::RegionKind::Math { source } if source.trim().is_empty()),
         );
-        (self.ws.regions != self.saved.regions
-            || self.ws.format != self.saved.format
-            || self.ws.sections != self.saved.sections)
-            && !(self.file.is_none() && empty)
+        !self.ws.same_content(&self.saved.0) && !(self.file.is_none() && empty)
     }
 
     /// Window title: `beam.vnomen* — vNomen`.
