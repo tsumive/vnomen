@@ -2,7 +2,7 @@
 //! evaluated top-to-bottom, then left-to-right, and each sees only the
 //! definitions made before it.
 
-use crate::ast::{Expr, ExprKind, Stmt, UnOp};
+use crate::ast::{BinOp, Expr, ExprKind, Stmt, UnOp};
 use crate::error::{MathError, Span};
 use crate::eval::{Env, Outcome};
 use crate::format::FormatOptions;
@@ -202,6 +202,15 @@ impl RegionResult {
             substituted: None,
             check: None,
             fix: None,
+        }
+    }
+
+    /// A failed check whose two sides look the same as shown (`1 ≤ 1`): say
+    /// what they are with enough digits to see the difference.
+    fn note_rounding(&mut self, env: &Env, expr: &Expr, fmt: &FormatOptions) {
+        if self.check == Some(false) && self.warning.is_none() {
+            self.warning = equal_when_rounded(env, expr, fmt)
+                .map(|(a, b)| format!("NOT OK because of digits that are not shown: {a} and {b}"));
         }
     }
 
@@ -905,6 +914,9 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
         );
         if is_check {
             r.set_check();
+            if let Ok(Some(Stmt::Assign { expr, .. })) = parse_statement(def) {
+                r.note_rounding(env, &expr, fmt);
+            }
         }
         r.text = Some(format!("{} = {}", def.trim(), value_text(&r)));
         return r;
@@ -983,8 +995,11 @@ pub fn evaluate_one(env: &mut Env, id: u64, source: &str, fmt: &FormatOptions) -
                 Some(u) => fill_value(&mut r, &value, u.factor, Some(u.text), fmt),
                 None => fill_auto(&mut r, &value, fmt),
             }
-            if matches!(&stmt, Stmt::Eval { expr, .. } if expr.is_check()) {
+            if let Stmt::Eval { expr, .. } = &stmt
+                && expr.is_check()
+            {
                 r.set_check();
+                r.note_rounding(env, expr, fmt);
             }
             let lhs = match &stmt {
                 Stmt::Eval { expr, .. } => expr.to_string(),
@@ -1057,6 +1072,34 @@ fn fill_auto(r: &mut RegionResult, value: &Value, fmt: &FormatOptions) {
         Some((text, factor)) => fill_value(r, value, factor, Some(text), fmt),
         None => fill_value(r, value, 1.0, value.unit_text(), fmt),
     }
+}
+
+/// The two sides of a comparison (or of one in a chain) that differ but are
+/// shown alike, written with the digits that tell them apart.
+fn equal_when_rounded(env: &Env, expr: &Expr, fmt: &FormatOptions) -> Option<(String, String)> {
+    let ExprKind::Binary { op, lhs, rhs } = &expr.kind else {
+        return None;
+    };
+    if *op == BinOp::And {
+        return equal_when_rounded(env, lhs, fmt).or_else(|| equal_when_rounded(env, rhs, fmt));
+    }
+    if !op.is_comparison() {
+        return None;
+    }
+    let (a, b) = (env.eval(lhs).ok()?, env.eval(rhs).ok()?);
+    let shown = |v: &Value, fmt: &FormatOptions| {
+        let mut r = RegionResult::empty(0, "");
+        fill_auto(&mut r, v, fmt);
+        r
+    };
+    let texts = |fmt: &FormatOptions| (value_text(&shown(&a, fmt)), value_text(&shown(&b, fmt)));
+    let (x, y) = texts(fmt);
+    if x != y || shown(&a, fmt).value? == shown(&b, fmt).value? {
+        return None;
+    }
+    (fmt.decimals + 1..=15)
+        .map(|decimals| texts(&FormatOptions { decimals, ..*fmt }))
+        .find(|(x, y)| x != y)
 }
 
 /// Fill the value fields of `r`, with numbers divided by `factor` (the display unit).
@@ -1246,6 +1289,38 @@ celsius(212) =",
         }
         // and one condition of a solve block, or two
         assert_eq!(v("x := 1; given; x^2 == 4; -5 < x < 0; find(x)"), Ok(-2.0));
+    }
+
+    #[test]
+    fn a_failed_check_that_looks_equal_says_why() {
+        let ws = Worksheet::from_script(
+            "η := 1.0000001; η <= 1 =; c := η <= 1 =; 0 < η <= 1 =; η <= 0.5 =; 1 < 1 =; η >= 1 =",
+        );
+        let r = ws.recalculate();
+        let note = Some("NOT OK because of digits that are not shown: 1.0000001 and 1");
+        for r in &r[1..=3] {
+            assert_eq!(r.warning.as_deref(), note, "{:?}", r.text);
+        }
+        for r in &r[4..=6] {
+            assert_eq!(r.warning, None, "{:?}", r.text);
+        }
+        // with units, as they are shown
+        let ws = Worksheet::from_script("M := 15.0000001 kN*m; M <= 15 kN*m =");
+        assert_eq!(ws.recalculate()[1].check, Some(false));
+    }
+
+    #[test]
+    fn tan_has_no_value_at_a_right_angle() {
+        let ws = Worksheet::from_script(
+            "tan(90 deg) =; tan(270 deg) =; tan(-pi/2) =; tan(89.999 deg) =; tan(45 deg) =; tan(0) =; tan(pi) =",
+        );
+        let r = ws.recalculate();
+        for r in &r[..3] {
+            assert!(r.error.is_some(), "{:?}", r.text);
+        }
+        for r in &r[3..] {
+            assert!(r.error.is_none(), "{:?}", r.error);
+        }
     }
 
     #[test]

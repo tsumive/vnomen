@@ -15,11 +15,7 @@ static LAST_REPORT: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 /// Where crash reports and rescued worksheets go.
 pub(crate) fn dir() -> Option<PathBuf> {
-    let base = std::env::var_os("APPDATA")
-        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    let dir = base.join("vNomen").join("crashes");
+    let dir = crate::files::settings_dir()?.join("crashes");
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir)
 }
@@ -52,7 +48,7 @@ pub(crate) fn install_hook() {
         let mut report = String::new();
         let _ = writeln!(
             report,
-            "vNomen {} crashed at {} UTC",
+            "vNomen {} crashed at {}",
             env!("CARGO_PKG_VERSION"),
             timestamp()
         );

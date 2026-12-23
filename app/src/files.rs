@@ -4,6 +4,7 @@
 
 use crate::VnomenApp;
 use eframe::egui::{self, Align2, RichText, ViewportCommand};
+use engine::include::{self, Stamp};
 use engine::{FormatOptions, Worksheet, document};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -91,16 +92,26 @@ fn renamed(path: &Path) -> PathBuf {
         .unwrap_or_else(|| path.to_path_buf())
 }
 
-/// `%APPDATA%\vNomen`: settings, autosaved copies, templates.
+/// Where programs keep their settings: `%APPDATA%` on Windows,
+/// `~/Library/Application Support` on macOS, `~/.config` on Linux.
+fn config_base() -> Option<PathBuf> {
+    let home = || std::env::var_os("HOME").map(PathBuf::from);
+    if cfg!(target_os = "macos") {
+        return home().map(|h| h.join("Library").join("Application Support"));
+    }
+    std::env::var_os("APPDATA")
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
+        .map(PathBuf::from)
+        .or_else(|| home().map(|h| h.join(".config")))
+}
+
+/// `%APPDATA%\vNomen`: settings, autosaved copies, templates, crash reports.
 pub(crate) fn settings_dir() -> Option<PathBuf> {
-    prefs_path().and_then(|p| p.parent().map(Path::to_path_buf))
+    config_base().map(|b| b.join("vNomen"))
 }
 
 fn prefs_path() -> Option<PathBuf> {
-    let base = std::env::var_os("APPDATA")
-        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    let base = config_base()?;
     let path = base.join("vNomen").join("settings.json");
     // settings from before the rename (RustMath) carry over once
     let old = base.join("RustMath").join("settings.json");
@@ -150,6 +161,22 @@ impl Prefs {
         self.recent.insert(0, path);
         self.recent.truncate(MAX_RECENT);
     }
+}
+
+/// Was the file changed by another program since it was opened or saved here?
+/// `disk` is its stamp from then, `saved` what it held. A newer date alone
+/// (a sync program touched it) does not count. A deleted file does not either:
+/// saving brings it back.
+fn changed_elsewhere(path: &Path, disk: Stamp, saved: &Worksheet) -> bool {
+    let now = include::stamp(path);
+    now.is_some() && now != disk && !document::load(path).is_ok_and(|ws| ws.same_content(saved))
+}
+
+/// A Save that stopped because the file was changed by another program.
+pub struct Conflict {
+    path: PathBuf,
+    /// What was to follow the save (closing, opening another file…).
+    then: Option<Pending>,
 }
 
 /// Something that would throw away unsaved changes, waiting for the user's answer.
@@ -265,7 +292,11 @@ impl VnomenApp {
         self.ws.path = file.clone();
         self.last_error_at = None;
         self.enter_ready = None;
+        self.disk = file.as_deref().and_then(include::stamp);
         self.file = file;
+        // another untitled worksheet: its auto-saved copy gets a file of its own
+        self.autosave_path = None;
+        self.autosave_due = None;
         self.undo.clear();
         self.redo.clear();
         self.selected = None;
@@ -284,6 +315,8 @@ impl VnomenApp {
     }
 
     pub(crate) fn open_path(&mut self, path: &Path) {
+        // taken before reading, so that a change right after it is noticed
+        let stamp = include::stamp(path);
         match document::load(path) {
             Ok(ws) => {
                 let is_script = !document::is_sheet_file(path);
@@ -291,6 +324,8 @@ impl VnomenApp {
                 self.load_sheet(ws, (!is_script).then(|| path.to_path_buf()));
                 if is_script {
                     self.saved = Saved::default();
+                } else {
+                    self.disk = stamp;
                 }
                 self.prefs.add_recent(path);
                 self.prefs.save();
@@ -307,6 +342,13 @@ impl VnomenApp {
     pub(crate) fn save(&mut self, save_as: bool) -> bool {
         self.stop_editing();
         let path = match (&self.file, save_as) {
+            (Some(p), false) if changed_elsewhere(p, self.disk, &self.saved.0) => {
+                self.conflict = Some(Conflict {
+                    path: p.clone(),
+                    then: None,
+                });
+                return false;
+            }
             (Some(p), false) => p.clone(),
             _ => {
                 let name = format!(
@@ -331,9 +373,16 @@ impl VnomenApp {
                 }
             }
         };
+        self.save_to(path)
+    }
+
+    /// Write the worksheet to `path`, which becomes its file.
+    fn save_to(&mut self, path: PathBuf) -> bool {
         match document::save(&path, &self.ws) {
             Ok(()) => {
                 self.saved = Saved::of(&self.ws);
+                self.disk = include::stamp(&path);
+                self.autosave_path = None;
                 self.status = format!("Saved {}", display_name(Some(&path)));
                 self.prefs.add_recent(&path);
                 self.prefs.save();
@@ -442,10 +491,16 @@ impl VnomenApp {
         }
         self.autosave_due = None;
         let (path, own_file) = match &self.file {
+            Some(p) if changed_elsewhere(p, self.disk, &self.saved.0) => {
+                self.status = format!(
+                    "Not auto-saved: {} was changed by another program — save it to choose which to keep",
+                    display_name(Some(p))
+                );
+                return;
+            }
             Some(p) => (p.clone(), true),
             None => {
-                let Some(dir) = prefs_path().and_then(|p| p.parent().map(|d| d.join("autosave")))
-                else {
+                let Some(dir) = settings_dir().map(|d| d.join("autosave")) else {
                     return;
                 };
                 if std::fs::create_dir_all(&dir).is_err() {
@@ -465,6 +520,7 @@ impl VnomenApp {
             Ok(()) => {
                 if own_file {
                     self.saved = Saved::of(&self.ws);
+                    self.disk = include::stamp(&path);
                     self.status = format!("Auto-saved {}", display_name(Some(&path)));
                 } else {
                     self.prefs.add_recent(&path);
@@ -554,6 +610,8 @@ impl VnomenApp {
                     self.confirm = None;
                     if self.save(false) {
                         self.proceed(ctx, p);
+                    } else if let Some(c) = &mut self.conflict {
+                        c.then = Some(p);
                     }
                 }
                 Some(2) => {
@@ -564,6 +622,7 @@ impl VnomenApp {
                 None => {}
             }
         }
+        self.conflict_dialog(ctx);
         if let Some(msg) = self.error.clone() {
             let mut close = false;
             egui::Window::new("vNomen")
@@ -582,6 +641,75 @@ impl VnomenApp {
         }
     }
 
+    /// The question when another program changed the file being saved.
+    fn conflict_dialog(&mut self, ctx: &egui::Context) {
+        #[derive(PartialEq)]
+        enum Answer {
+            Replace,
+            SaveAs,
+            Cancel,
+        }
+        let Some(conflict) = &self.conflict else {
+            return;
+        };
+        let mut answer = None;
+        egui::Window::new("The file has changed")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.label(format!(
+                    "{} was changed by another program or window since you opened it.\n\
+                     Replacing it loses those changes.",
+                    display_name(Some(&conflict.path))
+                ));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button(RichText::new("Save as…").strong()).clicked() {
+                        answer = Some(Answer::SaveAs);
+                    }
+                    if ui.button("Replace it").clicked() {
+                        answer = Some(Answer::Replace);
+                    }
+                    if ui.button("Cancel").clicked()
+                        || ui.input(|i| i.key_pressed(egui::Key::Escape))
+                    {
+                        answer = Some(Answer::Cancel);
+                    }
+                });
+            });
+        let Some(answer) = answer else { return };
+        let Some(Conflict { path, then }) = self.conflict.take() else {
+            return;
+        };
+        let saved = match answer {
+            Answer::Replace => self.save_to(path),
+            Answer::SaveAs => self.save(true),
+            Answer::Cancel => false,
+        };
+        if saved && let Some(p) = then {
+            self.proceed(ctx, p);
+        }
+    }
+
+    /// A worksheet dropped on the window opens (pictures go on the page, see
+    /// pictures.rs).
+    pub(crate) fn dropped_worksheet(&mut self, ctx: &egui::Context) {
+        let dropped = ctx.input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path().to_path_buf())
+                .find(|p| document::is_sheet_file(p))
+        });
+        let Some(path) = dropped else { return };
+        if self.start_open {
+            self.proceed(ctx, Pending::Open(Some(path)));
+        } else {
+            self.request(ctx, Pending::Open(Some(path)));
+        }
+    }
+
     /// Closing the window with unsaved changes asks first.
     pub(crate) fn handle_close(&mut self, ctx: &egui::Context) {
         if ctx.input(|i| i.viewport().close_requested())
@@ -593,5 +721,32 @@ impl VnomenApp {
             self.stop_editing();
             self.confirm = Some(Pending::Close);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_changed_elsewhere_is_noticed() {
+        let dir = std::env::temp_dir().join(format!("vnomen-conflict-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("beam.vnomen");
+        let ours = Worksheet::from_script("a := 1");
+        document::save(&path, &ours).unwrap();
+        let disk = include::stamp(&path);
+        assert!(!changed_elsewhere(&path, disk, &ours));
+        // another date, the same worksheet
+        assert!(!changed_elsewhere(&path, None, &ours));
+        // another worksheet (of another size, whatever the clock's resolution)
+        document::save(&path, &Worksheet::from_script("a := 1\nb := 22")).unwrap();
+        assert!(changed_elsewhere(&path, disk, &ours));
+        // damaged by the other program: also not ours to replace silently
+        std::fs::write(&path, "{").unwrap();
+        assert!(changed_elsewhere(&path, disk, &ours));
+        // gone: saving brings it back
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(!changed_elsewhere(&path, disk, &ours));
     }
 }

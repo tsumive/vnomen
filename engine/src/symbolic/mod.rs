@@ -176,7 +176,7 @@ impl Converter<'_> {
             ExprKind::Call { name, args } => self.call(name, args, locals, depth, e.span)?,
             ExprKind::Matrix { .. } | ExprKind::Index { .. } => {
                 return Err(err(
-                    "matrices are not supported by '→' yet — use '='",
+                    "a matrix cannot be used here with '→' (sums, products, powers, ^T, det, inverse and trace work) — use '='",
                     e.span,
                 ));
             }

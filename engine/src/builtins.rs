@@ -883,6 +883,10 @@ fn call_numeric(name: &str, a: &[f64]) -> Option<Result<f64, String>> {
         Ok(match (name, a) {
             ("sin", [x]) => x.sin(),
             ("cos", [x]) => x.cos(),
+            // 90°, 270°, …: not exact in binary, so tan gives a huge number there
+            ("tan", [x]) if x.cos().abs() <= f64::EPSILON * x.abs() => {
+                return Err("tan has no value at 90° (π/2) and every 180° from there".into());
+            }
             ("tan", [x]) => x.tan(),
             ("asin", [x]) => {
                 domain(

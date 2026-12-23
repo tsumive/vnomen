@@ -3,6 +3,21 @@
 All notable changes to vNomen. Downloads for each version are on the
 [Releases page](https://github.com/tsumive/vnomen/releases).
 
+## 0.5.0 (not released)
+
+### New
+- A worksheet dropped on the window opens.
+
+### Changed
+- `tan(90 deg)` is an error instead of a very large number.
+- A failed check whose two sides look the same after rounding (`1 ≤ 1`) shows the digits that differ.
+- Clearer message when `→` cannot use a matrix.
+
+### Fixed
+- Auto-save: a second untitled worksheet no longer overwrites the saved copy of the first one.
+- Saving a file that another program or window has changed asks first, and auto-save leaves it alone.
+- Crash reports no longer call the local time UTC.
+
 ## 0.4.0
 
 Reports: what a checker sees at a glance. Checks that say OK or NOT OK, tables, headers and footers,

@@ -40,9 +40,9 @@ and is listed in the release notes as untested.
 
 ## Phase 0: groundwork (S)
 
-- [ ] **One place for the settings folder.** `files.rs` and `crash.rs` each work it out. Merge them, with
+- [x] **One place for the settings folder.** `files.rs` and `crash.rs` each work it out. Merge them, with
       `~/Library/Application Support/vNomen` on macOS (today it would be `~/.config`).
-- [ ] **Crash reports label local time as UTC** (`install_hook` in `crash.rs`). Drop the "UTC".
+- [x] **Crash reports label local time as UTC** (`install_hook` in `crash.rs`). Drop the "UTC".
 
 ## Phase 1: edge cases (M)
 
@@ -50,19 +50,19 @@ Found on 2026-12-23 by reading the source and trying odd inputs in `vnomen-cli`.
 
 Can lose work, so first:
 
-- [ ] **A second untitled worksheet overwrites the auto-saved copy of the first.** `autosave_path` in
+- [x] **A second untitled worksheet overwrites the auto-saved copy of the first.** `autosave_path` in
       `files.rs` is chosen once per session and never cleared. After New, Open or Save, choose a new one.
-- [ ] **Changes made elsewhere are overwritten without a word.** Save and auto-save do not look whether the
+- [x] **Changes made elsewhere are overwritten without a word.** Save and auto-save do not look whether the
       file changed on disk since it was opened: a second vNomen window, a synced folder, or an AI assistant
       through `vnomen-cli`. Ask before Save, and let auto-save stop and say why.
 
 Misleading:
 
-- [ ] **A check can read `1 ≤ 1` and NOT OK.** The value is 1.0000001, rounded for display. The verdict is
-      right, but it looks like an error: show more digits when a failed check would look equal.
-- [ ] `tan(90 deg)` gives 1.63·10¹⁶ where it has no value. Make it an error, as `1/0` is.
-- [ ] A worksheet dropped on the window is ignored, because only pictures are accepted. Open it.
-- [ ] "matrices are not supported by '→' yet" still exists in the source although 0.3 added them. Find what
+- [x] **A check can read `1 ≤ 1` and NOT OK.** The value is 1.0000001, rounded for display. The verdict is
+      right, but it looks like an error: a note below shows both sides with the digits that differ.
+- [x] `tan(90 deg)` gives 1.63·10¹⁶ where it has no value. Make it an error, as `1/0` is.
+- [x] A worksheet dropped on the window is ignored, because only pictures are accepted. Open it.
+- [x] "matrices are not supported by '→' yet" still exists in the source although 0.3 added them. Find what
       triggers it, and say what does work.
 
 Then look for more, in a fixed list so it ends: an empty worksheet and one with 1,000 regions in every
@@ -87,7 +87,7 @@ Done when: the items you chose are fixed and the screenshot check covers them.
 
 The first real answer, so it comes before any Mac-specific feature.
 
-- [ ] macOS in the `check` job of `ci.yml`: clippy and all tests.
+- [x] macOS in the `check` job of `ci.yml`: clippy and all tests.
 - [ ] Fix what does not compile or fails.
 - [ ] Start the app on the CI machine, take screenshots of the start page and both RC examples, and keep them
       as downloads of the run. Look at them: fonts, math, plots, ribbon.

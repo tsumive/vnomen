@@ -230,6 +230,10 @@ pub struct VnomenApp {
     pub(crate) file: Option<std::path::PathBuf>,
     /// The worksheet as last saved, to tell whether it changed.
     pub(crate) saved: files::Saved,
+    /// Date and size of the file when it was last read or written here.
+    pub(crate) disk: engine::include::Stamp,
+    /// Asking what to do: another program changed the file being saved.
+    pub(crate) conflict: Option<files::Conflict>,
     pub(crate) prefs: files::Prefs,
     /// Waiting for "save changes?" before doing this.
     pub(crate) confirm: Option<files::Pending>,
@@ -385,6 +389,8 @@ impl VnomenApp {
             view_width: 0.0,
             enter_ready: None,
             last_error_at: None,
+            disk: None,
+            conflict: None,
             autosave_due: None,
             autosave_path: None,
             last_overlap_at: None,
@@ -1123,6 +1129,7 @@ impl VnomenApp {
         }
         self.print_frame(&ctx);
         self.busy_tick(&ctx);
+        self.dropped_worksheet(&ctx);
         if self.start_open {
             // nothing to lose yet: New and Open go ahead without asking to save
             match self.start_ui(ui) {
