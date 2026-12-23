@@ -41,6 +41,11 @@ clipboard-win = "5"
 # which graphics card drives the screens (already built for wgpu and accesskit)
 windows = { version = "0.62", features = ["Win32_Graphics_Dxgi"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# files from Finder and Quit (macos.rs); both are already built for eframe
+winit = { version = "0.30", default-features = false }
+objc2 = "0.6"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 # the clipboard of Wayland desktops that let programs use it directly (KDE, Sway…)
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }

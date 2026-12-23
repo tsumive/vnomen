@@ -63,7 +63,7 @@ impl VnomenApp {
             ("Save as…", "", Action::SaveAs),
             ("Save as template…", "", Action::SaveAsTemplate),
         ] {
-            if nav_item(&mut nav, label, key, false).clicked() {
+            if nav_item(&mut nav, label, &crate::keys(key), false).clicked() {
                 action = Some(a);
             }
         }
@@ -251,7 +251,7 @@ fn export_page(ui: &mut Ui) -> Option<Action> {
     for (title, what, a) in [
         (
             "PDF…",
-            "Pages as they print, with searchable text.  Ctrl+P",
+            crate::keys("Pages as they print, with searchable text.  Ctrl+P").as_str(),
             Action::Print,
         ),
         (

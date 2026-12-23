@@ -1762,7 +1762,12 @@ mod tests {
         assert!(msg("y + 1").contains("'y' is not defined"));
         assert!(msg("foo(1)").contains("not defined"));
         assert!(msg("f(x) := x; f(1, 2)").contains("takes 1 argument"));
-        assert!(msg("f(n) := f(n+1); f(1)").contains("too many nested calls"));
+        // on the stack the programs give it: that of a test thread is too small on macOS
+        let deep = std::thread::Builder::new()
+            .stack_size(16 << 20)
+            .spawn(|| run("f(n) := f(n+1); f(1)").unwrap_err().message)
+            .unwrap();
+        assert!(deep.join().unwrap().contains("too many nested calls"));
         assert!(msg("sin").contains("is a function"));
         assert!(msg("x := 2; x(3)").contains("is a variable"));
         assert!(msg("10^400").contains("overflow"));

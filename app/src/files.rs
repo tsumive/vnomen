@@ -702,7 +702,31 @@ impl VnomenApp {
                 .map(|f| f.path().to_path_buf())
                 .find(|p| document::is_sheet_file(p))
         });
-        let Some(path) = dropped else { return };
+        if let Some(path) = dropped {
+            self.open_from_outside(ctx, path);
+        }
+    }
+
+    /// What macOS asked for since the last frame: files opened in Finder, Quit.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn mac_requests(&mut self, ctx: &egui::Context) {
+        let mut files = crate::macos::files_to_open().into_iter();
+        if let Some(path) = files.next() {
+            self.open_from_outside(ctx, path);
+        }
+        // several at once: a window for each
+        for path in files {
+            self.open_in_new_window(&path);
+        }
+        crate::macos::set_unsaved(self.modified() && self.shot.is_none());
+        if crate::macos::take_quit() {
+            // as when the window is closed: handle_close asks
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+        }
+    }
+
+    /// Open a file that did not come from the Open dialog.
+    fn open_from_outside(&mut self, ctx: &egui::Context, path: PathBuf) {
         if self.start_open {
             self.proceed(ctx, Pending::Open(Some(path)));
         } else {

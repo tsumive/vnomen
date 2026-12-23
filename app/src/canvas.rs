@@ -2211,7 +2211,7 @@ pub fn help_ui(ui: &mut Ui) {
     egui::Grid::new("syntax").striped(true).show(ui, |ui| {
         for (code, what) in rows {
             ui.code(code);
-            ui.label(what);
+            ui.label(crate::keys(what));
             ui.end_row();
         }
     });
@@ -2242,8 +2242,8 @@ pub fn help_ui(ui: &mut Ui) {
         ("Shift+F1", "this panel; F1: the user guide"),
     ] {
         ui.horizontal(|ui| {
-            ui.strong(k);
-            ui.label(what);
+            ui.strong(crate::keys(k));
+            ui.label(crate::keys(what));
         });
     }
 
@@ -2317,10 +2317,10 @@ impl VnomenApp {
         self.relayout = true;
         self.recalculate();
         let n = fixes.len();
-        self.status = format!(
+        self.status = crate::keys(&format!(
             "Fixed {n} unit{} shown alone (Ctrl+Z undoes it)",
             if n == 1 { "" } else { "s" }
-        );
+        ));
     }
 }
 

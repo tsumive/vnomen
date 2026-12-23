@@ -82,6 +82,12 @@ jobs:
           shot beam VNOMEN_OPEN=examples/rc_beam_smf.vnomen
           shot column VNOMEN_OPEN=examples/rc_column_aci.vnomen
           shot column_dark VNOMEN_OPEN=examples/rc_column_aci.vnomen VNOMEN_DARK=1
+          shot file_page VNOMEN_TAB=file
+      - name: vNomen.app
+        run: packaging/macos/build-app.sh target/debug target/app
+      - name: Files from Finder, and Quit
+        timeout-minutes: 5
+        run: tools/mac_check.sh target/app/vNomen.app shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

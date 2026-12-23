@@ -104,9 +104,9 @@ be released.
       "save changes?" question listens only for the window closing (`handle_close` in `files.rs`).
 - [ ] **Opening a `.vnomen` file from Finder.** macOS sends it as an event, not as an argument, and winit does
       not pass it on. An open worksheet with changes must ask first.
-- [ ] **Delete key.** The Mac's Delete key is Backspace to egui, so it does not delete selected regions
+- [x] **Delete key.** The Mac's Delete key is Backspace to egui, so it does not delete selected regions
       (`main.rs` listens for `Key::Delete` only).
-- [ ] **Labels:** ⌘ instead of Ctrl in menus, tooltips, the shortcut list and the status bar. The shortcuts
+- [x] **Labels:** Cmd (the interface fonts have no ⌘) instead of Ctrl in menus, tooltips, the shortcut list and the status bar. The shortcuts
       themselves already use ⌘.
 - [ ] F1, F3 and F9 need the fn key on most Macs. All three commands must also be on the ribbon.
 - [ ] Texts that name Windows, such as the display scale and the auto-save folder.

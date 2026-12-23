@@ -15,6 +15,8 @@ mod files;
 mod fonts;
 mod icons;
 mod includes;
+#[cfg(target_os = "macos")]
+mod macos;
 mod math_render;
 mod names;
 mod pages;
@@ -67,11 +69,25 @@ fn main() -> eframe::Result {
         wgpu_options: low_power_gpu(),
         ..Default::default()
     };
-    eframe::run_native(
-        "vNomen",
-        options,
-        Box::new(|cc| Ok(Box::new(VnomenApp::new(cc)))),
-    )
+    let app: eframe::AppCreator<'_> = Box::new(|cc| {
+        #[cfg(target_os = "macos")]
+        macos::set_context(&cc.egui_ctx);
+        Ok(Box::new(VnomenApp::new(cc)))
+    });
+    #[cfg(target_os = "macos")]
+    return macos::run(options, app);
+    #[cfg(not(target_os = "macos"))]
+    eframe::run_native("vNomen", options, app)
+}
+
+/// A shortcut as this computer's keyboard has it: on a Mac, `Ctrl+S` is Cmd+S
+/// (in words: the interface fonts have no ⌘).
+pub(crate) fn keys(text: &str) -> String {
+    if cfg!(target_os = "macos") {
+        text.replace("Ctrl", "Cmd")
+    } else {
+        text.to_string()
+    }
 }
 
 /// Draw on the graphics card that drives the screens. A frame drawn on the
@@ -643,7 +659,7 @@ impl VnomenApp {
         let pct = format!("{:.0} %", self.canvas_zoom * 100.0);
         let label = ui
             .add_sized([42.0, 18.0], egui::Button::new(pct).frame(false))
-            .on_hover_text("Page zoom — click for 100 % (Ctrl + 0)");
+            .on_hover_text(keys("Page zoom — click for 100 % (Ctrl + 0)"));
         if label.clicked() {
             action = Some(Action::ZoomReset);
         }
@@ -653,7 +669,7 @@ impl VnomenApp {
                 egui::Button::new(egui::RichText::new(text).size(15.0).strong())
                     .min_size(egui::vec2(22.0, 18.0)),
             )
-            .on_hover_text(tip)
+            .on_hover_text(keys(tip))
             .clicked()
         };
         if step(
@@ -676,7 +692,7 @@ impl VnomenApp {
             .show_value(false);
         let resp = ui
             .add(slider)
-            .on_hover_text("Page zoom, 50–150 % (Ctrl + mouse wheel)");
+            .on_hover_text(keys("Page zoom, 50–150 % (Ctrl + mouse wheel)"));
         let by_user = resp.dragged() || resp.clicked() || resp.has_focus();
         if by_user && pct != current && action.is_none() {
             action = Some(Action::SetZoom(pct as f32 / 100.0));
@@ -1019,7 +1035,11 @@ impl VnomenApp {
                 {
                     return Some(Action::Redo);
                 }
-                if !math_editing && sc(Modifiers::NONE, Key::Delete) {
+                // the Delete key of a Mac is Backspace to egui
+                if !math_editing
+                    && (sc(Modifiers::NONE, Key::Delete)
+                        || (cfg!(target_os = "macos") && sc(Modifiers::NONE, Key::Backspace)))
+                {
                     return Some(Action::Delete);
                 }
             }
@@ -1130,6 +1150,8 @@ impl VnomenApp {
         self.print_frame(&ctx);
         self.busy_tick(&ctx);
         self.dropped_worksheet(&ctx);
+        #[cfg(target_os = "macos")]
+        self.mac_requests(&ctx);
         if self.start_open {
             // nothing to lose yet: New and Open go ahead without asking to save
             match self.start_ui(ui) {
@@ -1259,11 +1281,11 @@ impl VnomenApp {
                         ui.separator();
                         let text = format!("Fix {fixable} unit{} shown alone", if fixable == 1 { "" } else { "s" });
                         if status_link(ui, text, ui.visuals().warn_fg_color)
-                            .on_hover_text(
+                            .on_hover_text(keys(
                                 "Since vNomen 0.2.0, a region such as A = asks for a variable A, so a unit on its own \
                                  is \"not defined\". Click to write these regions as 1 A =, which shows the unit. \
                                  Ctrl+Z undoes it.",
-                            )
+                            ))
                             .clicked()
                         {
                             actions.push(Action::FixUnits);
@@ -1464,7 +1486,7 @@ fn welcome_sheet() -> Worksheet {
     ws.add_text(
         0.0,
         1250.0,
-        "Symbolic algebra — end a line with → (type -> or press Ctrl+.)",
+        keys("Symbolic algebra — end a line with → (type -> or press Ctrl+.)"),
     );
     ws.add_text(
         0.0,

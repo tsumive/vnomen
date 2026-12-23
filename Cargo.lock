@@ -198,6 +198,7 @@ dependencies = [
  "fontique",
  "image",
  "miniz_oxide 0.8.9",
+ "objc2 0.6.5",
  "pulldown-cmark",
  "resvg",
  "rfd",
@@ -206,6 +207,7 @@ dependencies = [
  "skrifa",
  "tiny-skia",
  "windows",
+ "winit",
  "winresource",
 ]
 

@@ -103,9 +103,14 @@ impl VnomenApp {
                 return;
             }
         };
+        self.open_in_new_window(&path);
+    }
+
+    /// Start vNomen once more, with this worksheet.
+    pub(crate) fn open_in_new_window(&mut self, path: &Path) {
         let opened = std::env::current_exe().and_then(|exe| {
             let mut window = std::process::Command::new(exe);
-            window.arg(&path);
+            window.arg(path);
             // a scripted run (shot.rs) must not run its script in there again
             for (name, _) in std::env::vars_os() {
                 if name.to_string_lossy().starts_with("VNOMEN_") {
@@ -117,7 +122,7 @@ impl VnomenApp {
         self.status = match opened {
             Ok(_) => format!(
                 "Opened {} in a new window",
-                crate::files::display_name(Some(&path))
+                crate::files::display_name(Some(path))
             ),
             Err(e) => format!("Could not open a window for {}: {e}", path.display()),
         };

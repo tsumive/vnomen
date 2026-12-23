@@ -261,7 +261,7 @@ impl Ribbon {
                     "Collapse the ribbon"
                 };
                 if chevron_button(ui, self.collapsed)
-                    .on_hover_text(tip)
+                    .on_hover_text(crate::keys(tip))
                     .clicked()
                 {
                     self.collapsed = !self.collapsed;
@@ -425,7 +425,7 @@ fn format_toggle(
         Sense::hover()
     };
     let (rect, resp) = ui.allocate_exact_size(vec2(SMALL_H + 3.0, SMALL_H), sense);
-    let resp = resp.on_hover_text(tip);
+    let resp = resp.on_hover_text(crate::keys(tip));
     if ui.is_rect_visible(rect) {
         if on {
             ui.painter().rect(
@@ -604,7 +604,7 @@ fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCo
                         }
                     })
                     .response
-                    .on_hover_text("Line spacing (Ctrl+1, Ctrl+5 = 1.5, Ctrl+2)");
+                    .on_hover_text(crate::keys("Line spacing (Ctrl+1, Ctrl+5 = 1.5, Ctrl+2)"));
             });
         });
     });
@@ -1807,7 +1807,7 @@ fn big_button(
         Sense::hover()
     };
     let (rect, resp) = ui.allocate_exact_size(size, sense);
-    let resp = resp.on_hover_text(tip);
+    let resp = resp.on_hover_text(crate::keys(tip));
     if ui.is_rect_visible(rect) {
         if enabled {
             paint_hover(ui, rect, &resp);
@@ -1913,7 +1913,7 @@ fn small_button(
         Sense::hover()
     };
     let (rect, resp) = ui.allocate_exact_size(size, sense);
-    let resp = resp.on_hover_text(tip);
+    let resp = resp.on_hover_text(crate::keys(tip));
     if ui.is_rect_visible(rect) {
         if enabled {
             paint_hover(ui, rect, &resp);
