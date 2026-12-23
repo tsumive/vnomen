@@ -88,10 +88,10 @@ Done when: the items you chose are fixed and the screenshot check covers them.
 The first real answer, so it comes before any Mac-specific feature.
 
 - [x] macOS in the `check` job of `ci.yml`: clippy and all tests.
-- [ ] Fix what does not compile or fails.
-- [ ] Start the app on the CI machine, take screenshots of the start page and both RC examples, and keep them
+- [x] Fix what does not compile or fails.
+- [x] Start the app on the CI machine, take screenshots of the start page and both RC examples, and keep them
       as downloads of the run. Look at them: fonts, math, plots, ribbon.
-- [ ] Find out whether `open` and a scripted Quit work there.
+- [x] Find out whether `open` and a scripted Quit work there.
 
 Done when: CI is green on macOS and the screenshots look like those from Windows.
 
@@ -100,9 +100,9 @@ be released.
 
 ## Phase 4: behaving like a Mac program (L)
 
-- [ ] **Cmd+Q must not lose work.** The Quit menu that winit adds ends the program directly, while the
+- [x] **Cmd+Q must not lose work.** The Quit menu that winit adds ends the program directly, while the
       "save changes?" question listens only for the window closing (`handle_close` in `files.rs`).
-- [ ] **Opening a `.vnomen` file from Finder.** macOS sends it as an event, not as an argument, and winit does
+- [x] **Opening a `.vnomen` file from Finder.** macOS sends it as an event, not as an argument, and winit does
       not pass it on. An open worksheet with changes must ask first.
 - [x] **Delete key.** The Mac's Delete key is Backspace to egui, so it does not delete selected regions
       (`main.rs` listens for `Key::Delete` only).
