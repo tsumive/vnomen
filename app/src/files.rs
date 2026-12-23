@@ -295,6 +295,7 @@ impl VnomenApp {
         self.fsa_heights.clear();
         self.motion.new_sheet();
         self.equals.clear();
+        self.bare_sizes.clear();
         self.stop_editing();
         self.saved = Saved::of(&ws);
         self.ws = ws;

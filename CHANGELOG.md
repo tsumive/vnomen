@@ -34,6 +34,8 @@ Polish and motion. There is no 0.5.0 release: its changes are in this one.
 - New icons for the plot grid, legend and line styles.
 
 ### Fixed
+- Page view: a region near the right margin jumped to the left edge while it was being typed, because of the error
+  message under it. It now stays until you finish, and messages under a region no longer move it or others.
 - Auto-save: a second untitled worksheet no longer overwrites the saved copy of the first one.
 - Saving a file that another program or window has changed asks first, and auto-save leaves it alone.
 - The Syntax panel was cut off at its left side.

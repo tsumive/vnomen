@@ -323,6 +323,8 @@ pub struct VnomenApp {
     pub(crate) plot_wheel: bool,
     /// Last-frame bounds of every region, relative to the page content origin.
     pub(crate) region_rects: HashMap<u64, Rect>,
+    /// Size of each math region without the notes under it (page points).
+    pub(crate) bare_sizes: HashMap<u64, egui::Vec2>,
     /// Where the `=` of each math region is, from its left edge (page points).
     pub(crate) equals: HashMap<u64, f32>,
     /// Worksheet before the current drag-move started (for undo).
@@ -460,6 +462,7 @@ impl VnomenApp {
             plot_text: None,
             plot_pan: false,
             region_rects: HashMap::new(),
+            bare_sizes: HashMap::new(),
             equals: HashMap::new(),
             drag_snapshot: None,
             caret_mark: None,

@@ -264,7 +264,16 @@ impl VnomenApp {
             .ws
             .regions
             .iter()
-            .filter_map(|r| self.region_rects.get(&r.id).map(|rect| (r.id, *rect)))
+            .filter_map(|r| {
+                let rect = *self.region_rects.get(&r.id)?;
+                // an error or a hint under a region comes and goes while typing:
+                // it must not move the region (in the PDF it has to fit)
+                let bare = self.bare_sizes.get(&r.id).filter(|_| !self.printing);
+                Some((
+                    r.id,
+                    bare.map_or(rect, |s| Rect::from_min_size(rect.min, *s)),
+                ))
+            })
             .collect();
         let mut changed = false;
         for _ in 0..500 {
@@ -323,18 +332,28 @@ impl VnomenApp {
         if changed {
             self.dirty = true;
             for (id, r) in rects {
-                self.region_rects.insert(id, r);
+                if let Some(full) = self.region_rects.get_mut(&id) {
+                    *full = full.translate(r.min - full.min);
+                }
             }
         }
     }
 
-    fn misplaced(&self, _id: u64, r: &Rect, g: &PageGeom) -> bool {
+    fn misplaced(&self, id: u64, r: &Rect, g: &PageGeom) -> bool {
+        let (k, in_margin) = g.sheet_of(r.min.y);
+        // being typed in: it stays under the caret and is placed when that is
+        // done (long text at the left edge does wrap meanwhile)
+        let typing = !self.printing
+            && (self.editing == Some(id)
+                || self.text_editor.as_ref().is_some_and(|e| e.region == id));
+        if typing && !(r.min.x <= 0.5 && self.is_wrappable(id)) {
+            return in_margin;
+        }
         if r.max.x > g.content_w + 0.5
-            && (r.min.x > 0.5 || r.width() <= g.content_w + 0.5 || self.is_wrappable(_id))
+            && (r.min.x > 0.5 || r.width() <= g.content_w + 0.5 || self.is_wrappable(id))
         {
             return true;
         }
-        let (k, in_margin) = g.sheet_of(r.min.y);
         let end = k as f32 * g.pitch + g.content_h;
         in_margin || (r.max.y > end + 0.5 && r.height() <= g.content_h)
     }

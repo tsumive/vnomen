@@ -58,6 +58,10 @@ CASES = {
     "names": {"VNOMEN_OPEN": "tests/shots/report.vnomen", "VNOMEN_KEYS": "{!names}", "VNOMEN_SHOT_FRAME": "60"},
     "small_file": {"VNOMEN_OPEN": "examples/beam.vnomen", "VNOMEN_TAB": "file", "VNOMEN_FILE_PAGE": "settings", "VNOMEN_ZOOM": "2.0"},
     "small_pdf": {"VNOMEN_OPEN": "examples/beam.vnomen", "VNOMEN_PRINT": "1", "VNOMEN_ZOOM": "2.0", "VNOMEN_SHOT_FRAME": "60"},
+    # page view, half typed near the right margin: neither the region being typed nor
+    # the one that has an error because of it may move (their notes reach past the margin)
+    "page_typing": {"VNOMEN_OPEN": "tests/shots/page_edge.vnomen", "VNOMEN_PAGES": "1", "VNOMEN_STEPS": "1", "VNOMEN_SHOT_FRAME": "110",
+        "VNOMEN_KEYS": "{dclick:277,210}{end}+zz_name{esc}{esc}{new:600,120}long_name+3{wait}{wait}"},
     # right-click menus: five regions selected, and a table with a submenu open
     "menu_align": {"VNOMEN_OPEN": "tests/shots/report.vnomen", "VNOMEN_STEPS": "1", "VNOMEN_SHOT_FRAME": "75",
         "VNOMEN_KEYS": "{move:212,185}{press:212,185}{move:300,350}{move:500,470}{release:500,470}{wait}{rclick:260,340}{wait}{wait}"},

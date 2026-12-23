@@ -668,6 +668,9 @@ impl VnomenApp {
             };
             let content = mbox.size().max(vec2(24.0, 20.0) * z);
             let mut rect = Rect::from_min_size(top_left, content + Vec2::splat(2.0 * pad));
+            if !self.printing {
+                self.bare_sizes.insert(id, rect.size() / z);
+            }
             let has_error = error_msg.is_some();
             // lines under the region: an error, a warning, the "= became :=" note
             let warn_color = ui.visuals().warn_fg_color;
