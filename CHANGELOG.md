@@ -3,6 +3,36 @@
 All notable changes to vNomen. Downloads for each version are on the
 [Releases page](https://github.com/tsumive/vnomen/releases).
 
+## 0.6.0
+
+A ribbon in order, 3-D plots, Σ and Π as you write them, and an introduction for new users. A worksheet with a
+surface or contour plot needs 0.6.0 or newer; all others keep their format.
+
+### New
+- **Introduction:** the first start of a new version opens a worksheet that shows how to use vNomen, with things to
+  try and their shortcuts. It is always at Help → Introduction.
+- **Surfaces and contour lines** of a function of x and y, or of a matrix of heights: Insert → Plot. Drag a surface to
+  turn it. Units, titles, own contour heights and a colour scale; in PDF, Word and web pages too, and in `vnomen-cli
+  plot --surface` and `--contour`.
+- **Σ and Π** look as they are written: `\sum` or `\prod`, then the index, both bounds and the term, each typed where it
+  stands. Worksheets that use `sum(f, k, a, b)` show it at once.
+- **Shift+click** adds a region to the selection, or takes it out.
+- **Regions beside the page:** with page view off the page grows to the right to hold them, so they can be selected
+  and moved back.
+- **Two more examples:** a 3-storey concrete frame in an earthquake (ASCE 7-16) and a cantilever retaining wall
+  (ACI 318-19), under File → New from template.
+- **Ctrl+T** inserts a table and **Ctrl+G** a plot, of the selected function if there is one. **Ctrl+A** selects all
+  regions.
+
+### Changed
+- **The ribbon is in order.** Every command has one place, and every tab fits a 1200-point window. A **Page** tab has the
+  paper, margins, header and footer; **Plot** and **Table** tabs show while one is selected. The user guide lists what
+  moved (Getting started → Where commands moved in 0.6).
+- Page view has a button in the status bar.
+
+### Fixed
+- The name of a section can be typed again: a click into the field closed the menu. Renaming is one step for Undo.
+
 ## 0.5.1
 
 Polish and motion: animation throughout the program, aligned regions, and many small fixes. There is no 0.5.0

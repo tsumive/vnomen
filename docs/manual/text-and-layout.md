@@ -20,7 +20,7 @@ The text font, Plus Jakarta Sans, is built into vNomen, so a worksheet looks the
 
 ## Lining regions up
 
-Select regions with a box (drag on the empty page), right-click one of them and choose under **Align**
+Select regions with a box (drag on the empty page) or with Shift+click, right-click one of them and choose under **Align**
 (or use Home → **Align**):
 
 | | Several regions | One region |
@@ -35,7 +35,7 @@ Ctrl+Z takes it back.
 
 ## Tables
 
-Insert → **Table** adds a table of 3 × 3 cells. You can also copy rows in Excel and paste them on the page.
+Insert → **Table** (Ctrl+T) adds a table of 3 × 3 cells. You can also copy rows in Excel and paste them on the page.
 
 A cell holds text, or a formula that begins with `=` and uses the names defined above the table:
 

@@ -21,6 +21,19 @@
 - **The page:** a sheet with a dot grid, where your regions sit.
 - **Status bar:** messages, the number of regions, errors and overlaps (click them to jump there), calculation time and page zoom.
 
+### Where commands moved in 0.6
+
+| Command | Was on | Now on |
+|---|---|---|
+| Header, footer, project details | Header & Footer | **Page** |
+| Page setup: paper, margins | View, Header & Footer | **Page** → Paper |
+| Programming (`if`, loops), complex numbers | Solve | **Math** |
+| `lsolve` | Matrix | **Solve** → Equations |
+| *Evaluate* and *Show in unit* | Math, Units | **Math**, one button: `=` |
+| Formula – Substitution – Answer (FSA) | Math | **Home** → Calculate |
+| Math font | Math | **Home** → Font |
+| Plot tools | Plot, always there | **Plot**, while a plot is selected |
+
 ## Your first calculation
 
 ![Defining values and showing a result](img/first-calculation.gif)

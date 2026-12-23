@@ -71,6 +71,15 @@
       <Component Id="ExRcColumn" Guid="*">
         <File Id="rc_column_aci.vnomen" Source="$(var.Root)\examples\rc_column_aci.vnomen" KeyPath="yes" />
       </Component>
+      <Component Id="ExIntroduction" Guid="*">
+        <File Id="introduction.vnomen" Source="$(var.Root)\examples\introduction.vnomen" KeyPath="yes" />
+      </Component>
+      <Component Id="ExFrameSeismic" Guid="*">
+        <File Id="frame_seismic.vnomen" Source="$(var.Root)\examples\frame_seismic.vnomen" KeyPath="yes" />
+      </Component>
+      <Component Id="ExRetainingWall" Guid="*">
+        <File Id="retaining_wall.vnomen" Source="$(var.Root)\examples\retaining_wall.vnomen" KeyPath="yes" />
+      </Component>
     </DirectoryRef>
 
     <Feature Id="Main" Title="vNomen" Level="1">
@@ -82,6 +91,9 @@
       <ComponentRef Id="ExBeam" />
       <ComponentRef Id="ExRcBeam" />
       <ComponentRef Id="ExRcColumn" />
+      <ComponentRef Id="ExIntroduction" />
+      <ComponentRef Id="ExFrameSeismic" />
+      <ComponentRef Id="ExRetainingWall" />
     </Feature>
 
     <!-- Welcome → choose folder → install (no licence page) -->

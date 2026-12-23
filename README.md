@@ -37,7 +37,7 @@ matrices, symbolic algebra and plotting are all part of this project.
 - **Symbolic math.** `diff(x^3, x) →` gives `3·x^2`; also simplify, expand, exact roots up to degree 4,
   linear systems, and matrices of symbols (`det([a, b; c, d]) →`).
 - **Plots** of functions and points, with zoom and pan, axis titles and units, log axes and a second
-  y-axis.
+  y-axis; and of two variables, as a **3-D surface** you turn with the mouse or as **contour lines**.
 - **Tables** of text, results and checks; rows copied in Excel paste as a table.
 - **Text and pictures** between the math, with fonts, bold/italic, sub/superscript and alignment.
 - **Sections** that fold away or are left out of the calculation, page view with paper size and
@@ -66,11 +66,16 @@ Download the latest build from the
      upgrades it in place; uninstall from Settings → Apps.
    - `vnomen-<version>-windows-x64.zip`, the **portable** build: unzip it anywhere and run
      `vnomen.exe`. There is nothing to install.
-2. Click **New**, or open one of the examples in the `examples` folder:
+2. The first start opens an **introduction** to try things in (later: Help → Introduction). Ctrl+N makes a
+   new worksheet. File → New from template has the examples of the `examples` folder:
    - `rc_beam_smf.vnomen`: a reinforced-concrete beam of a special moment frame (ACI 318-19), from
      flexure to hoop spacing, with drawings;
    - `rc_column_aci.vnomen`: a reinforced-concrete column (ACI 318-19) with its P–M interaction
-     diagram and the load cases checked against it.
+     diagram and the load cases checked against it;
+   - `frame_seismic.vnomen`: a 3-storey concrete frame in an earthquake (ASCE 7-16): vibration modes,
+     response spectrum, drift checks and the movement over time;
+   - `retaining_wall.vnomen`: a cantilever retaining wall: earth pressure, stability, the width of the
+     base and the reinforcement of the stem (ACI 318-19).
 
 Windows SmartScreen may warn about an unknown publisher, because the build is not code-signed.
 Choose *More info → Run anyway*.

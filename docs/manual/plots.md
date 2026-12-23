@@ -4,8 +4,8 @@
 
 ## Inserting a plot
 
-Select a math region that defines a function, such as `f(x) := sin(x)*x`, and use Insert → **Plot** → **Curve**.
-A plot of that function appears below the region. On an empty selection you
+Select a math region that defines a function, such as `f(x) := sin(x)*x`, and use Insert → **Plot** → **Curve**
+or **Ctrl+G**. A plot of that function appears below the region. On an empty selection you
 get an empty plot: click it and type what to draw.
 
 ## What a plot can draw
@@ -50,6 +50,8 @@ Right-click the plot and choose **Plot options…** (or **Options…** in the st
 **Copy as picture** puts the plot on the clipboard for Word, PowerPoint or an e-mail.
 
 ## Surfaces and contours
+
+![A surface, turned, and as contour lines](img/surface.gif)
 
 Insert → **Plot** → **Surface (3-D)** or **Contour** draws one function of `x` and `y`:
 

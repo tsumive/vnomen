@@ -24,6 +24,7 @@
 | Alt+drag | copy a region |
 | Shift+click | add a region to the selection, or take it out |
 | Drag on empty space | select the regions in the rectangle (Shift: add to the selection) |
+| Ctrl+A | select all regions (in a formula: all of it) |
 | Ctrl+T | new table |
 | Ctrl+G | new plot (graph), of the selected function if there is one |
 | Ctrl+F | find |

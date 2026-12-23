@@ -32,6 +32,8 @@ CLIPS = {
         (40, 190, 1000, 900)),
     "fsa": ("examples/beam.vnomen", 1.2, "{wait}{wait}{!fsa}{wait}{wait}{wait}{!fsa}{wait}", (40, 190, 1100, 1000)),
     "plot": (None, 1.3, "{new:30,30}f(x)=sin(x)*x{wait}{!plot}{wait}{wait}{esc}{wait}", (40, 190, 1100, 1000)),
+    "surface": (None, 1.3, "{new:30,30}w(x,y)=sin(x)*cos(y){wait}{!surface}{wait}{wait}{esc}{wait}"
+        "{press:450,420}{move:480,425}{move:510,430}{move:540,435}{move:570,440}{move:600,445}{move:630,450}{release:630,450}{wait}{esc}{wait}{click:360,360}{esc}{wait}{click:573,18}{click:158,60}{wait}{wait}", (40, 190, 1100, 1000)),
     "text": (None, 1.4, "{new:30,30}\"Beam design: loads{esc}{wait}{new:30,90}q=8 kN/m{esc}{wait}", (40, 190, 1000, 600)),
     "search": ("examples/rc_beam_smf.vnomen", 1.0, "{wait}{ctrl+f}{wait}η{wait}{enter}{wait}{enter}{wait}{esc}{wait}", (0, 180, 1800, 1180)),
 }
