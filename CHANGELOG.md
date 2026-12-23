@@ -3,9 +3,10 @@
 All notable changes to vNomen. Downloads for each version are on the
 [Releases page](https://github.com/tsumive/vnomen/releases).
 
-## 0.5.1 (not released)
+## 0.5.1
 
-Polish and motion. There is no 0.5.0 release: its changes are in this one.
+Polish and motion: animation throughout the program, aligned regions, and many small fixes. There is no 0.5.0
+release; its changes are in this one. Worksheets keep their format.
 
 ### New
 - **Animation:** regions glide when others make room, on undo and redo, and when dropped; new ones appear and
@@ -15,8 +16,9 @@ Polish and motion. There is no 0.5.0 release: its changes are in this one.
 - **Align regions:** select one or more, right-click, and line them up left, on their `=`, in the middle or right.
   A single region lines up on the page.
 - **File → Settings → Animation:** on, off, or as the system says (Windows: Accessibility → Visual effects).
-- **macOS, as a preview** (nobody has tried it on a real Mac, and not every change is tested there): worksheets open from Finder, and Quit asks
-  about unsaved changes.
+- **macOS, as a preview, to build from source** (see the README; there is no download): worksheets open from
+  Finder, and Quit asks about unsaved changes. Nobody has tried it on a real Mac, and the later changes of this
+  version have not been built there.
 - A worksheet dropped on the window opens.
 
 ### Changed

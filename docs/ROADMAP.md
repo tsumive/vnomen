@@ -126,7 +126,7 @@ What a checker sees: page furniture, tables and pass/fail at a glance.
       shared materials sheet), recalculated when it changes.
 - [x] **Templates** (L, S): File → New from template, with the bundled RC examples as the first ones.
 
-## v0.5.1: polish, motion and macOS preview
+## v0.5.1: polish, motion and macOS preview — shipped 2026-12-23
 
 There is no v0.5.0 release: its work comes out together with the animations (decided 2026-12-23). The
 calculation engine gets no new features here.
@@ -137,8 +137,8 @@ Build plan: [PLAN-0.5.md](PLAN-0.5.md).
       changed by another program), then misleading results and messages.
 - [x] **Polish** (M, M): go through every window, tab and message on all three systems, and fix what looks or
       behaves unevenly.
-- [ ] **macOS build, preview** (H, L): universal binary and `.dmg`, plus a rich clipboard for macOS. Marked as a
-      preview, because nobody has tried it by hand on a real Mac. Since 2026-12-23 it is not part of the
+- [ ] **macOS build, preview** (H, L): it builds from source; the universal binary, the `.dmg` and a rich
+      clipboard for macOS are still open. Marked as a preview, because nobody has tried it by hand on a real Mac. Since 2026-12-23 it is not part of the
       automatic checks either.
       Out of scope in SRS 1.2; the scope change was decided on 2026-12-23.
 

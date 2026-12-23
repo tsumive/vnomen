@@ -168,10 +168,12 @@ Done when: the checks pass and you have tried it by hand.
 
 - [ ] README: installing on a Mac, the first-start warning step by step, and what is untested.
 - [x] macOS in the bug form (`bug.yml`), in "Report a problem" (`about.rs`) and its test.
-- [ ] Run `tools/third_party.py` again if dependencies changed.
-- [ ] User guide (shortcuts, settings folder), release notes, CHANGELOG, roadmap boxes, and SRS 1.2.
-- [ ] Windows and Linux: the local screenshot check, because phases 1, 2 and 4 touch shared code.
-- [ ] Release as usual: CI green on the pushed branch, fast-forward `main`, tag `v0.5.1`.
+- [x] Run `tools/third_party.py` again if dependencies changed.
+- [x] User guide, release notes, CHANGELOG and roadmap boxes.
+- [x] The local screenshot check, because phases 1, 2 and 4 touch shared code.
+- [x] Release as usual: CI green on the pushed branch, fast-forward `main`, tag `v0.5.1`.
+
+Released without phases 5 and 6: macOS has no download yet and is built from source.
 
 "Preview" comes off when someone has worked through the right-hand column of the testing table on a real Mac.
 
