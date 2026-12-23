@@ -27,6 +27,11 @@ pub const NEW: ImageSource<'static> = include_image!("../assets/icons/new.svg");
 pub const OPEN: ImageSource<'static> = include_image!("../assets/icons/open.svg");
 pub const PI: ImageSource<'static> = include_image!("../assets/icons/pi.svg");
 pub const PLOT: ImageSource<'static> = include_image!("../assets/icons/plot.svg");
+pub const PLOT_GRID: ImageSource<'static> = include_image!("../assets/icons/plot_grid.svg");
+pub const PLOT_LINE: ImageSource<'static> = include_image!("../assets/icons/plot_line.svg");
+pub const PLOT_LINE_DOTS: ImageSource<'static> =
+    include_image!("../assets/icons/plot_line_dots.svg");
+pub const LEGEND: ImageSource<'static> = include_image!("../assets/icons/legend.svg");
 pub const POWER: ImageSource<'static> = include_image!("../assets/icons/power.svg");
 pub const RECALC: ImageSource<'static> = include_image!("../assets/icons/recalc.svg");
 pub const REDO: ImageSource<'static> = include_image!("../assets/icons/redo.svg");

@@ -5,6 +5,7 @@
 use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, RichText, Sense, Ui, vec2};
 
 use crate::VnomenApp;
+use crate::dialogs::Ticks as _;
 use crate::ribbon::Action;
 
 /// Width of the command column.
@@ -191,6 +192,9 @@ impl VnomenApp {
                     }
                 },
             );
+            ui.add_space(6.0);
+            ui.separator();
+            ui.add_space(6.0);
             setting(
                 ui,
                 "Units of results",
@@ -220,7 +224,7 @@ impl VnomenApp {
             };
             setting(ui, "Keep := when copying", note, |ui| {
                 let mut on = keep;
-                if ui.checkbox(&mut on, "").changed() {
+                if ui.tick(&mut on, "").changed() {
                     self.prefs.copy_define = on;
                     self.prefs.save();
                 }
@@ -236,7 +240,7 @@ impl VnomenApp {
             };
             setting(ui, "Strict names", note, |ui| {
                 let mut on = strict;
-                if ui.checkbox(&mut on, "").changed() {
+                if ui.tick(&mut on, "").changed() {
                     action = Some(Action::ToggleStrictNames);
                 }
             });

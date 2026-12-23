@@ -14,10 +14,19 @@ All notable changes to vNomen. Downloads for each version are on the
 - `tan(90 deg)` is an error instead of a very large number.
 - A failed check whose two sides look the same after rounding (`1 ≤ 1`) shows the digits that differ.
 - Clearer message when `→` cannot use a matrix.
+- **Dialogs** keep the page behind them still, open clear of the ribbon, close with Esc and accept with Enter.
+  Esc also closes Variables & units, Unit conversion and Plot options.
+- **Narrow windows:** a ribbon tab that does not fit scrolls (arrows at its ends, or the mouse wheel), and the
+  zoom slider no longer covers the status bar.
+- Notes, captions and the dark theme's texts are easier to read; empty check boxes have an outline.
+- Variables & units shows values as you typed them (28 MPa, not 28000000 Pa) and names with subscripts.
+- Messages about files say what went wrong and what to do about it.
+- New icons for the plot grid, legend and line styles.
 
 ### Fixed
 - Auto-save: a second untitled worksheet no longer overwrites the saved copy of the first one.
 - Saving a file that another program or window has changed asks first, and auto-save leaves it alone.
+- The Syntax panel was cut off at its left side.
 - Crash reports no longer call the local time UTC.
 
 ## 0.4.0

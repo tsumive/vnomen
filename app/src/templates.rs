@@ -9,6 +9,7 @@ use eframe::egui::{self, RichText, Ui};
 use engine::document;
 
 use crate::VnomenApp;
+use crate::dialogs::Problem;
 use crate::files::{self, Pending};
 use crate::ribbon::Action;
 
@@ -92,6 +93,8 @@ impl Template {
     }
 }
 
+const NOT_SAVED: &str = "The template could not be saved";
+
 impl VnomenApp {
     /// Start a new, untitled worksheet from `t`.
     pub(crate) fn open_template(&mut self, t: &Template) {
@@ -100,7 +103,7 @@ impl VnomenApp {
                 self.load_sheet(ws, None);
                 self.status = format!("New worksheet from the template {}", t.name());
             }
-            Err(e) => self.error = Some(e),
+            Err(e) => self.error = Some(Problem::new("The template could not be opened", e)),
         }
     }
 
@@ -108,11 +111,17 @@ impl VnomenApp {
     pub(crate) fn save_as_template(&mut self) {
         self.stop_editing();
         let Some(dir) = folder() else {
-            self.error = Some("There is no settings folder to keep templates in".into());
+            self.error = Some(Problem::new(
+                NOT_SAVED,
+                "There is no settings folder to keep templates in",
+            ));
             return;
         };
         if let Err(e) = std::fs::create_dir_all(&dir) {
-            self.error = Some(format!("cannot make the folder {}: {e}", dir.display()));
+            self.error = Some(Problem::new(
+                NOT_SAVED,
+                format!("cannot make the folder {}: {e}", dir.display()),
+            ));
             return;
         }
         let stem = self
@@ -144,7 +153,7 @@ impl VnomenApp {
                     dir.display()
                 );
             }
-            Err(e) => self.error = Some(e),
+            Err(e) => self.error = Some(Problem::with_file(NOT_SAVED, &path, &e)),
         }
     }
 

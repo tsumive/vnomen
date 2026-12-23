@@ -2,6 +2,7 @@
 //! tab's groups of large and small icon buttons. Double-click a tab (or use the
 //! chevron on the right) to collapse the ribbon.
 
+use crate::dialogs::Ticks as _;
 use crate::icons;
 use eframe::egui::{
     self, Align2, Color32, FontId, ImageSource, Pos2, Rect, RichText, Sense, Stroke, StrokeKind,
@@ -216,6 +217,17 @@ pub struct RibbonContext {
 pub struct Ribbon {
     pub tab: Tab,
     pub collapsed: bool,
+    /// Scrolled sideways, when the window is too narrow for the tab.
+    scroll: SideScroll,
+}
+
+#[derive(Default)]
+struct SideScroll {
+    /// The tab it belongs to: another one starts at its left end.
+    tab: Option<Tab>,
+    offset: f32,
+    /// Width of the tab's groups, from the last frame.
+    content: f32,
 }
 
 impl Default for Ribbon {
@@ -223,6 +235,7 @@ impl Default for Ribbon {
         Self {
             tab: Tab::Home,
             collapsed: false,
+            scroll: SideScroll::default(),
         }
     }
 }
@@ -234,7 +247,7 @@ impl Ribbon {
         // ── Tab strip ───────────────────────────────────────────────
         ui.horizontal(|ui| {
             let file = egui::Button::new(RichText::new("  File  ").color(Color32::WHITE).strong())
-                .fill(crate::palette::accent())
+                .fill(crate::palette::main_button())
                 .corner_radius(3);
             if ui.add(file).on_hover_text("New, export, about").clicked() {
                 action = Some(Action::ToggleBackstage);
@@ -260,9 +273,16 @@ impl Ribbon {
                 } else {
                     "Collapse the ribbon"
                 };
-                if chevron_button(ui, self.collapsed)
-                    .on_hover_text(crate::keys(tip))
-                    .clicked()
+                if arrow_button(
+                    ui,
+                    if self.collapsed {
+                        Arrow::Down
+                    } else {
+                        Arrow::Up
+                    },
+                )
+                .on_hover_text(crate::keys(tip))
+                .clicked()
                 {
                     self.collapsed = !self.collapsed;
                 }
@@ -280,9 +300,31 @@ impl Ribbon {
             vec2(ui.available_width(), RIBBON_HEIGHT + 18.0),
             Sense::hover(),
         );
+        if self.scroll.tab != Some(self.tab) {
+            self.scroll = SideScroll {
+                tab: Some(self.tab),
+                ..SideScroll::default()
+            };
+        }
+        let hidden = (self.scroll.content - body.width()).max(0.0);
+        if hidden > 0.0 && ui.rect_contains_pointer(body) {
+            let wheel = ui.input(|i| i.smooth_scroll_delta);
+            self.scroll.offset -= wheel.x + wheel.y;
+        }
+        self.scroll.offset = self.scroll.offset.clamp(0.0, hidden);
+        let offset = ui
+            .ctx()
+            .animate_value_with_time(
+                ui.scope_id().with(("ribbon-scroll", self.tab.label())),
+                self.scroll.offset,
+                0.12,
+            )
+            .min(hidden);
+        // as wide as it needs to be: what does not fit is reached with the arrows
+        let start = pos2(body.min.x - offset, body.min.y);
         let mut inner = ui.new_child(
             egui::UiBuilder::new()
-                .max_rect(body)
+                .max_rect(Rect::from_min_size(start, vec2(10_000.0, body.height())))
                 .layout(egui::Layout::left_to_right(egui::Align::Min)),
         );
         inner.set_clip_rect(body.intersect(ui.clip_rect()));
@@ -304,8 +346,37 @@ impl Ribbon {
                 action = a;
             }
         }
+        self.scroll.content = inner.min_rect().max.x - start.x;
+        let step = body.width() * 0.6;
+        if offset > 0.5 && ribbon_end(ui, body, Arrow::Left) {
+            self.scroll.offset -= step;
+        }
+        if offset < hidden - 0.5 && ribbon_end(ui, body, Arrow::Right) {
+            self.scroll.offset += step;
+        }
         action
     }
+}
+
+/// The arrow over the left or right end of a tab that does not fit.
+fn ribbon_end(ui: &mut Ui, body: Rect, arrow: Arrow) -> bool {
+    let mut rect = body;
+    if arrow == Arrow::Left {
+        rect.max.x = rect.min.x + 24.0;
+    } else {
+        rect.min.x = rect.max.x - 24.0;
+    }
+    ui.painter().rect_filled(rect, 0, ui.visuals().panel_fill);
+    let resp = ui
+        .interact(
+            rect,
+            ui.scope_id().with(("ribbon-end", arrow == Arrow::Left)),
+            Sense::click(),
+        )
+        .on_hover_text("More commands (or the mouse wheel)");
+    paint_hover(ui, rect, &resp);
+    paint_arrow(ui, rect.center(), arrow);
+    resp.clicked()
 }
 
 fn home_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
@@ -355,7 +426,7 @@ fn home_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
                 icons::DELETE,
                 "Delete",
                 c.has_selection,
-                "Delete the selected region",
+                "Delete the selected regions (Delete)",
             ) {
                 a = Some(Action::Delete);
             }
@@ -394,7 +465,7 @@ fn home_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         ui.vertical(|ui| {
             let mut auto = c.auto_calc;
             if ui
-                .checkbox(&mut auto, "Automatic")
+                .tick(&mut auto, "Automatic")
                 .on_hover_text("Recalculate after every edit")
                 .changed()
             {
@@ -1096,7 +1167,13 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             ) {
                 a = Some(Action::PlotZoom(0.8));
             }
-            if small_button(ui, icons::ZOOM_OUT, "Zoom out", on, "Zoom out") {
+            if small_button(
+                ui,
+                icons::ZOOM_OUT,
+                "Zoom out",
+                on,
+                "Zoom out (or the mouse wheel on a selected plot)",
+            ) {
                 a = Some(Action::PlotZoom(1.25));
             }
             if small_button(
@@ -1119,10 +1196,10 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             ) {
                 a = Some(Action::PlotReset);
             }
-            if small_button(ui, icons::PLOT, "Grid", on, "Show or hide the grid") {
+            if small_button(ui, icons::PLOT_GRID, "Grid", on, "Show or hide the grid") {
                 a = Some(Action::PlotToggle { grid: true });
             }
-            if small_button(ui, icons::TEXT, "Legend", on, "Show or hide the legend") {
+            if small_button(ui, icons::LEGEND, "Legend", on, "Show or hide the legend") {
                 a = Some(Action::PlotToggle { grid: false });
             }
         });
@@ -1130,7 +1207,13 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     group(ui, "Style", |ui| {
         use engine::TraceStyle;
         ui.vertical(|ui| {
-            if small_button(ui, icons::PLOT, "Lines", on, "Draw every trace as a line") {
+            if small_button(
+                ui,
+                icons::PLOT_LINE,
+                "Lines",
+                on,
+                "Draw every trace as a line",
+            ) {
                 a = Some(Action::PlotStyle(None, TraceStyle::Line));
             }
             if small_button(
@@ -1144,7 +1227,7 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             }
             if small_button(
                 ui,
-                icons::NATURAL,
+                icons::PLOT_LINE_DOTS,
                 "Lines and dots",
                 on,
                 "Draw every trace as a line with a dot at each point",
@@ -1158,7 +1241,7 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
                     for (k, (label, style)) in c.plot_traces.iter().enumerate() {
                         ui.menu_button(format!("{label}  —  {}", style.label()), |ui| {
                             for s in TraceStyle::ALL {
-                                if ui.radio(*style == s, s.label()).clicked() {
+                                if ui.dot(*style == s, s.label()).clicked() {
                                     a = Some(Action::PlotStyle(Some(k), s));
                                     ui.close();
                                 }
@@ -1524,7 +1607,7 @@ fn header_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             row_label(ui, 90.0, "Date");
             let mut today = r.date.is_none();
             if ui
-                .checkbox(&mut today, "Today")
+                .tick(&mut today, "Today")
                 .on_hover_text("The day the page is shown, printed or exported")
                 .changed()
             {
@@ -1544,7 +1627,7 @@ fn header_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         ui.vertical(|ui| {
             let mut paged = c.page_view;
             if ui
-                .checkbox(&mut paged, "Page view")
+                .tick(&mut paged, "Page view")
                 .on_hover_text("Show the worksheet as sheets of paper, with the header and footer on each")
                 .changed()
             {
@@ -1620,7 +1703,7 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     group(ui, "Interface size", |ui| {
         ui.vertical(|ui| {
             ui.add_space(6.0);
-            let name = |s: f32| if (s - 1.0).abs() < 1e-3 { "100 % (as Windows)".to_string() } else { format!("{:.0} %", s * 100.0) };
+            let name = |s: f32| if (s - 1.0).abs() < 1e-3 { "100 % (as the system)".to_string() } else { format!("{:.0} %", s * 100.0) };
             egui::ComboBox::from_id_salt("vnomen-ui-scale")
                 .selected_text(name(c.ui_scale))
                 .width(150.0)
@@ -1634,7 +1717,7 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
                 .response
                 .on_hover_text("Size of the ribbon, menus and panels. The page has its own zoom (bottom right).");
             ui.add_space(4.0);
-            ui.weak(format!("Windows display scale: {:.0} %", c.os_scale * 100.0));
+            ui.weak(format!("System display scale: {:.0} %", c.os_scale * 100.0));
         });
     });
     group(ui, "Show", |ui| {
@@ -1951,16 +2034,34 @@ fn text_button(ui: &mut Ui, text: &str, width: f32) -> bool {
     resp.clicked()
 }
 
-/// Chevron drawn with line segments (no bitmap, no icon font needed).
-fn chevron_button(ui: &mut Ui, pointing_down: bool) -> egui::Response {
+/// Which way an arrow points.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Arrow {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+/// A small button with an arrow on it.
+pub(crate) fn arrow_button(ui: &mut Ui, arrow: Arrow) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::click());
     paint_hover(ui, rect, &resp);
-    let c = rect.center();
-    let (dy, s) = (if pointing_down { 2.5 } else { -2.5 }, 4.5);
-    let stroke = Stroke::new(1.6, ui.visuals().text_color());
-    ui.painter()
-        .line_segment([pos2(c.x - s, c.y - dy), pos2(c.x, c.y + dy)], stroke);
-    ui.painter()
-        .line_segment([pos2(c.x, c.y + dy), pos2(c.x + s, c.y - dy)], stroke);
+    paint_arrow(ui, rect.center(), arrow);
     resp
+}
+
+/// An arrowhead of line segments (no bitmap, no icon font needed).
+fn paint_arrow(ui: &Ui, c: Pos2, arrow: Arrow) {
+    let (long, short) = (4.5, 2.5);
+    let (tip, side) = match arrow {
+        Arrow::Up => (vec2(0.0, -short), vec2(long, 0.0)),
+        Arrow::Down => (vec2(0.0, short), vec2(long, 0.0)),
+        Arrow::Left => (vec2(-short, 0.0), vec2(0.0, long)),
+        Arrow::Right => (vec2(short, 0.0), vec2(0.0, long)),
+    };
+    let stroke = Stroke::new(1.6, ui.visuals().text_color());
+    for end in [c - tip - side, c - tip + side] {
+        ui.painter().line_segment([end, c + tip], stroke);
+    }
 }

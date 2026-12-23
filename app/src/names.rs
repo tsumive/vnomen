@@ -63,6 +63,10 @@ impl VnomenApp {
                 // "x := …", and "σ := F/A = MPa" (defined and shown, in its unit)
                 (ResultKind::Define | ResultKind::Eval, Some(name)) => {
                     let value = match (&r.display, &r.unit) {
+                        // 28 MPa as it was typed, not 28000000 Pa
+                        _ if typed_quantity(&r.input).is_some() => {
+                            typed_quantity(&r.input).unwrap_or_default().to_string()
+                        }
                         (Some(d), Some(u)) => format!("{d} {u}"),
                         (Some(d), None) => d.clone(),
                         _ => r
@@ -104,7 +108,7 @@ impl VnomenApp {
                 }
             }
         }
-        egui::Window::new("Variables & units")
+        crate::dialogs::tool_window(ctx, self.canvas_rect, "Variables & units", 460.0)
             .open(&mut open)
             .default_size([460.0, 520.0])
             .resizable(true)
@@ -140,12 +144,17 @@ impl VnomenApp {
                                         continue;
                                     }
                                     any = true;
-                                    let label = if engine::is_unit(name) && !function { format!("{name}  (also a unit)") } else { name.clone() };
+                                    let mut label = name_job(ui, name);
+                                    if engine::is_unit(name) && !function {
+                                        let font = egui::TextStyle::Body.resolve(ui.style());
+                                        label.append("  (also a unit)", 0.0, egui::TextFormat::simple(font, egui::Color32::PLACEHOLDER));
+                                    }
                                     small_badge(ui, if *function { crate::complete::Kind::Func } else { crate::complete::Kind::Var });
                                     if ui.link(label).on_hover_text("Go to this definition").clicked() {
                                         goto = Some((*id, *y));
                                     }
                                     // a long value (a big matrix) is cut short; all of it on hover
+                                    let value = &if *function { value.clone() } else { pretty_units(value) };
                                     let short = shorten(value, 80);
                                     let text = if *function { RichText::new(&short).italics() } else { RichText::new(&short) };
                                     let shown = ui.label(text);
@@ -217,6 +226,77 @@ impl VnomenApp {
     }
 }
 
+/// The right side of `f_c := 28 MPa` when it is a number, with or without a
+/// unit: `28 MPa`. `None` when there is something to calculate.
+fn typed_quantity(input: &str) -> Option<&str> {
+    let value = input.split_once(":=")?.1.trim();
+    let digits = value.trim_start_matches(['-', '+']);
+    let end = digits
+        .find(|c: char| !c.is_ascii_digit() && c != '.')
+        .unwrap_or(digits.len());
+    if end == 0 {
+        return None;
+    }
+    let mut unit = digits[end..].trim();
+    // powers of ten: 2e5 N
+    if let Some(rest) = unit.strip_prefix(['e', 'E']) {
+        let exp = rest.trim_start_matches(['-', '+']);
+        let n = exp.len() - exp.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        if n > 0 {
+            unit = exp[n..].trim();
+        }
+    }
+    let known = unit.is_empty()
+        || unit.split(['*', '/', '·']).all(|part| {
+            let name = part.trim().trim_matches(['(', ')']);
+            let (name, power) = name.split_once('^').unwrap_or((name, "1"));
+            engine::is_unit(name.trim()) && power.trim().parse::<i32>().is_ok()
+        });
+    known.then_some(value)
+}
+
+/// `kN*m/m^2` → `kN·m/m²`, as on the page.
+pub(crate) fn pretty_units(value: &str) -> String {
+    value
+        .replace('*', "·")
+        .replace("^2", "²")
+        .replace("^3", "³")
+}
+
+/// `f_c(x)` with the c lowered, as on the page.
+fn name_job(ui: &egui::Ui, name: &str) -> egui::text::LayoutJob {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let normal = egui::TextFormat::simple(font.clone(), egui::Color32::PLACEHOLDER);
+    let low = egui::TextFormat {
+        font_id: egui::FontId::new(font.size * 0.75, font.family),
+        valign: egui::Align::BOTTOM,
+        ..normal.clone()
+    };
+    let mut job = egui::text::LayoutJob::default();
+    for (text, lowered) in name_parts(name) {
+        let format = if lowered { &low } else { &normal };
+        job.append(text, 0.0, format.clone());
+    }
+    job
+}
+
+/// `f_c(x)` → `f`, `c` (lowered), `(x)`.
+fn name_parts(name: &str) -> Vec<(&str, bool)> {
+    let mut parts = Vec::new();
+    let mut rest = name;
+    while let Some((before, after)) = rest.split_once('_') {
+        let end = after
+            .find(|c: char| !c.is_alphanumeric() && c != '_')
+            .unwrap_or(after.len());
+        parts.push((before, false));
+        parts.push((&after[..end], true));
+        rest = &after[end..];
+    }
+    parts.push((rest, false));
+    parts.retain(|(t, _)| !t.is_empty());
+    parts
+}
+
 /// `text` cut to `max` characters, with "…" when it was longer.
 fn shorten(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
@@ -266,4 +346,43 @@ pub(crate) fn quantity(dim: &engine::units::Dim) -> String {
 fn small_badge(ui: &mut egui::Ui, kind: crate::complete::Kind) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(34.0, 18.0), egui::Sense::hover());
     crate::complete::badge(ui, rect, kind);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn values_are_shown_as_typed_when_there_is_nothing_to_calculate() {
+        assert_eq!(typed_quantity("f_c := 28 MPa"), Some("28 MPa"));
+        assert_eq!(typed_quantity("M := -320 kN*m"), Some("-320 kN*m"));
+        assert_eq!(typed_quantity("E := 2e5 N/mm^2"), Some("2e5 N/mm^2"));
+        assert_eq!(typed_quantity("n := 2"), Some("2"));
+        for calculated in [
+            "a := 2*b",
+            "a := b",
+            "a := 2 m*3",
+            "a := 2 + 3",
+            "a := (1+2) m",
+        ] {
+            assert_eq!(typed_quantity(calculated), None, "{calculated}");
+        }
+        assert_eq!(pretty_units("35 kN*m/m^2"), "35 kN·m/m²");
+    }
+
+    #[test]
+    fn subscripts_of_names_are_lowered() {
+        assert_eq!(name_parts("f_c"), [("f", false), ("c", true)]);
+        assert_eq!(name_parts("L"), [("L", false)]);
+        assert_eq!(
+            name_parts("M_u(x_1)"),
+            [
+                ("M", false),
+                ("u", true),
+                ("(x", false),
+                ("1", true),
+                (")", false)
+            ]
+        );
+    }
 }

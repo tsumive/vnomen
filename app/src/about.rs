@@ -6,6 +6,7 @@ use eframe::egui::{self, RichText};
 use serde::Deserialize;
 
 use crate::VnomenApp;
+use crate::dialogs::{self, Dialog};
 
 const REPO: &str = "https://github.com/tsumive/vnomen";
 const LICENSE: &str = include_str!("../../LICENSE");
@@ -54,11 +55,10 @@ impl VnomenApp {
         if !self.about.open {
             return;
         }
-        let mut open = true;
+        let mut open = self.dialog_answer(ctx, Dialog::About).is_none();
         let mut status = None;
-        egui::Window::new("About vNomen")
+        let shown = dialogs::dialog(ctx, "About vNomen", egui::vec2(600.0, 620.0))
             .open(&mut open)
-            .default_size([600.0, 620.0])
             .max_width(720.0)
             .resizable(true)
             .show(ctx, |ui| {
@@ -153,6 +153,7 @@ impl VnomenApp {
                     });
                 });
             });
+        dialogs::block_behind(ctx, shown);
         self.about.open = open;
         if let Some(s) = status {
             self.status = s;

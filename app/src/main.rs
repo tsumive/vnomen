@@ -10,6 +10,7 @@ mod clipboard;
 mod complete;
 mod conversion;
 mod crash;
+mod dialogs;
 mod editor;
 mod files;
 mod fonts;
@@ -256,7 +257,9 @@ pub struct VnomenApp {
     /// The user agreed to close (after saving or discarding).
     pub(crate) allow_close: bool,
     /// A message to show in a small window (failed open/save).
-    pub(crate) error: Option<String>,
+    pub(crate) error: Option<dialogs::Problem>,
+    /// The dialog in front when this frame began (see dialogs.rs).
+    pub(crate) dialog: Option<dialogs::Dialog>,
     pub(crate) last_export: Option<std::path::PathBuf>,
     /// Settings changed; written when the pointer is released (not every frame of a drag).
     pub(crate) prefs_changed: bool,
@@ -369,6 +372,9 @@ impl VnomenApp {
         cc.egui_ctx.set_visuals(egui::Visuals::light());
         cc.egui_ctx.all_styles_mut(|s| {
             s.spacing.button_padding = egui::vec2(6.0, 3.0);
+            // notes under a setting or in a window (egui: 9)
+            s.text_styles
+                .insert(egui::TextStyle::Small, egui::FontId::proportional(11.5));
         });
 
         let prefs = files::Prefs::load();
@@ -379,6 +385,7 @@ impl VnomenApp {
             saved,
             prefs: prefs.clone(),
             confirm: None,
+            dialog: None,
             allow_close: false,
             error: None,
             last_export: None,
@@ -822,7 +829,10 @@ impl VnomenApp {
                     Some(n) => match self.font_library.load(n) {
                         Some(d) => Some(d),
                         None => {
-                            self.error = Some(format!("Could not load the font '{n}'."));
+                            self.error = Some(dialogs::Problem::new(
+                                "The math font was not changed",
+                                format!("Could not load the font '{n}'"),
+                            ));
                             return;
                         }
                     },
@@ -1061,7 +1071,7 @@ impl eframe::App for VnomenApp {
     /// to the ribbon. Taken out here, before egui handles focus.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         raw_input.events.append(&mut self.scripted_mouse);
-        if self.editor.is_none() || ctx.memory(|m| m.focused().is_some()) {
+        if self.editor.is_none() || self.dialog.is_some() || ctx.memory(|m| m.focused().is_some()) {
             return;
         }
         raw_input.events.retain(|e| match e {
@@ -1147,6 +1157,7 @@ impl VnomenApp {
                 shot::Step::Action(name) => scripted.extend(script_action(&name)),
             }
         }
+        let keys_held = self.hold_keys(&ctx);
         self.print_frame(&ctx);
         self.busy_tick(&ctx);
         self.dropped_worksheet(&ctx);
@@ -1164,6 +1175,7 @@ impl VnomenApp {
                 _ => {}
             }
             self.handle_close(&ctx);
+            dialogs::give_keys_back(&ctx, keys_held);
             self.dialogs_ui(&ctx);
             self.update_title(&ctx);
             if let Some(shot) = &mut self.shot {
@@ -1171,6 +1183,13 @@ impl VnomenApp {
             }
             return;
         }
+        // Esc ends the first of these; a window beside the page closes only after them
+        let esc_taken = self.backstage_open
+            || self.search.is_some()
+            || self.editor.is_some()
+            || self.text_editor.is_some()
+            || self.editing.is_some()
+            || self.enter_ready.is_some();
         self.editor_keyboard(&ctx);
         self.text_keyboard(&ctx);
         let mut actions: Vec<Action> = self.handle_shortcuts(&ctx).into_iter().collect();
@@ -1239,14 +1258,23 @@ impl VnomenApp {
             });
 
         egui::Panel::bottom("status").show(ui, |ui| {
-            ui.horizontal(|ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                // the zoom first: the rest gets the room that is left, and never lies under it
+                actions.extend(self.zoom_control(ui));
+                if !self.auto_calc {
+                    ui.colored_label(ui.visuals().warn_fg_color, "Manual calculation (F9)");
+                }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.set_clip_rect(ui.clip_rect().intersect(ui.max_rect()));
                 let errors = self.results.values().filter(|r| r.kind == ResultKind::Error).count();
                 // a fixed slot, so the buttons after it stay put while the message changes
                 let loading = self.busy();
                 let msg = loading.clone().unwrap_or_else(|| self.status_text(ui.ctx()));
                 let h = ui.spacing().interact_size.y;
-                ui.allocate_ui_with_layout(egui::vec2(360.0, h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    ui.set_min_width(360.0);
+                // narrower in a narrow window, where the counts matter more
+                let slot = (ui.available_width() - 440.0).clamp(90.0, 360.0);
+                ui.allocate_ui_with_layout(egui::vec2(slot, h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.set_min_width(slot);
                     if loading.is_some() {
                         // what is loading, and a bar that only shows it is busy
                         busy::loading_bar(ui);
@@ -1255,11 +1283,11 @@ impl VnomenApp {
                     ui.add(egui::Label::new(msg.clone()).truncate()).on_hover_text(msg);
                 });
                 ui.separator();
-                ui.label(format!("{} regions", self.ws.regions.len()));
+                ui.label(dialogs::count(self.ws.regions.len(), "region"));
                 if !self.overlapping.is_empty() {
                     ui.separator();
                     let n = self.overlapping.len();
-                    if status_link(ui, format!("{n} regions overlap"), ui.visuals().warn_fg_color)
+                    if status_link(ui, if n == 1 { "1 region overlaps".into() } else { format!("{n} regions overlap") }, ui.visuals().warn_fg_color)
                         .on_hover_text("Go to the next overlapping region (top to bottom; click again for the one after). They are outlined in orange.")
                         .clicked()
                     {
@@ -1314,26 +1342,27 @@ impl VnomenApp {
                         if checks == 1 { "1 check OK".to_string() } else { format!("all {checks} checks OK") },
                     );
                 }
-                ui.separator();
-                if self.calc_job.is_some() {
-                    ui.label("calc …");
-                } else {
-                    ui.label(format!("calc {:.2} ms", self.calc_time_ms));
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    actions.extend(self.zoom_control(ui));
-                    if !self.auto_calc {
-                        ui.colored_label(ui.visuals().warn_fg_color, "Manual calculation (F9)");
+                // the least important: left out rather than cut in half
+                if ui.available_width() > 120.0 {
+                    ui.separator();
+                    if self.calc_job.is_some() {
+                        ui.label("calc …");
+                    } else {
+                        ui.label(format!("calc {:.2} ms", self.calc_time_ms));
                     }
+                }
                 });
             });
         });
 
         if self.help_open {
             egui::Panel::right("help")
-                .default_size(320.0)
+                .default_size(380.0)
+                .size_range(300.0..=600.0)
                 .show(ui, |ui| {
-                    egui::ScrollArea::vertical().show(ui, canvas::help_ui);
+                    egui::ScrollArea::vertical()
+                        .auto_shrink(false)
+                        .show(ui, canvas::help_ui);
                 });
         }
 
@@ -1352,11 +1381,13 @@ impl VnomenApp {
 
         actions.extend(self.conversion_window(&ctx));
         actions.extend(self.names_window(&ctx));
-        self.about_window(&ctx);
-        self.completion_popup(&ctx);
-        self.page_setup_window(&ctx);
         self.plot_options_window(&ctx);
+        self.completion_popup(&ctx);
+        self.close_tool_window(&ctx, esc_taken);
+        dialogs::give_keys_back(&ctx, keys_held);
+        self.about_window(&ctx);
         self.print_dialog(&ctx);
+        self.page_setup_window(&ctx); // over the print dialog, which opens it
         for a in actions {
             self.apply(&ctx, a);
         }
@@ -1401,6 +1432,8 @@ fn script_action(name: &str) -> Option<Action> {
         "find" => Action::Find,
         "text" => Action::AddText,
         "names" => Action::NamesWindow,
+        "help" => Action::ToggleHelp,
+        "conversion" => Action::ConversionTable,
         "plotoptions" => Action::PlotOptions,
         "plotcopy" => Action::PlotCopy,
         "pagesetup" => Action::PageSetup,

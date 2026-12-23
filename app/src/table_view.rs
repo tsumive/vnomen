@@ -6,6 +6,7 @@
 
 use crate::VnomenApp;
 use crate::canvas::{GRID, TEXT_FONT, snap};
+use crate::dialogs::Ticks as _;
 use crate::math_render::{BASE_SIZE, MathBox, MathLayout, ResultView};
 use eframe::egui::{
     self, Color32, CursorIcon, FontId, Id, Key, Modifiers, Pos2, Rect, Sense, Stroke, StrokeKind,
@@ -600,7 +601,7 @@ impl VnomenApp {
         ui.separator();
         ui.menu_button("Align column", |ui| {
             for (a, name) in CellAlign::ALL.iter().zip(["Left", "Centre", "Right"]) {
-                if ui.radio(spec.columns[col].align == *a, name).clicked() {
+                if ui.dot(spec.columns[col].align == *a, name).clicked() {
                     let a = *a;
                     change = Some(Box::new(move |t| t.columns[col].align = a));
                     ui.close();
@@ -610,14 +611,14 @@ impl VnomenApp {
         ui.menu_button("Heading rows", |ui| {
             for n in 0..=spec.rows().min(3) {
                 let name = if n == 0 { "None".into() } else { n.to_string() };
-                if ui.radio(spec.header_rows == n, name).clicked() {
+                if ui.dot(spec.header_rows == n, name).clicked() {
                     change = Some(Box::new(move |t| t.header_rows = n));
                     ui.close();
                 }
             }
         });
         let mut borders = spec.borders;
-        if ui.checkbox(&mut borders, "Borders").clicked() {
+        if ui.tick(&mut borders, "Borders").clicked() {
             change = Some(Box::new(move |t| t.borders = borders));
             ui.close();
         }

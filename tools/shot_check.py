@@ -51,6 +51,10 @@ CASES = {
     "include": {"VNOMEN_OPEN": "tests/shots/include.vnomen"},
     # the status bar's "Fix 2 units shown alone", clicked
     "lone_unit_fixed": {"VNOMEN_OPEN": "tests/shots/lone_unit.vnomen", "VNOMEN_KEYS": "{!fixunits}"},
+    # a dialog in front of the page, a window beside it, a tab too wide for the window
+    "page_setup": {"VNOMEN_OPEN": "tests/shots/report.vnomen", "VNOMEN_KEYS": "{!pagesetup}", "VNOMEN_SHOT_FRAME": "60"},
+    "names": {"VNOMEN_OPEN": "tests/shots/report.vnomen", "VNOMEN_KEYS": "{!names}", "VNOMEN_SHOT_FRAME": "60"},
+    "narrow": {"VNOMEN_OPEN": "examples/beam.vnomen", "VNOMEN_TAB": "units", "VNOMEN_ZOOM": "1.5"},
 }
 
 BOX_TOLERANCE = 1.0  # points

@@ -4,6 +4,7 @@
 //! region below. Regions show as 2-D math when not being edited.
 
 use crate::VnomenApp;
+use crate::dialogs::Ticks as _;
 use crate::editor::{self, Cursor, Editor};
 use crate::math_render::{BASE_SIZE, CaretSpot, MathBox, MathLayout, ResultView};
 use crate::sections::SectionView;
@@ -214,6 +215,7 @@ impl VnomenApp {
             let pinch = ui.input(|i| i.zoom_delta());
             if (pinch - 1.0).abs() > 1e-4
                 && !self.plot_wheel
+                && self.dialog.is_none()
                 && let Some(p) = ui
                     .input(|i| i.pointer.hover_pos())
                     .filter(|p| view.contains(*p))
@@ -846,7 +848,7 @@ impl VnomenApp {
                     let ids = if self.group.contains(&id) { self.group.clone() } else { vec![id] };
                     let label = if ids.len() > 1 { format!("Formula – Substitution – Answer ({} regions)", ids.len()) } else { "Formula – Substitution – Answer".into() };
                     if ui
-                        .checkbox(&mut on, label)
+                        .tick(&mut on, label)
                         .on_hover_text("Show the calculation as formula, then the values put in, then the answer, one under the other with the = signs lined up")
                         .changed()
                     {
@@ -2184,6 +2186,21 @@ fn nearest_caret(spots: &[CaretSpot], p: Vec2) -> Option<Cursor> {
 }
 
 /// Syntax reference shown in the Help side panel.
+/// What to type or press, and what it does: two columns that fit the panel.
+fn help_row(ui: &mut Ui, what: egui::RichText, does: &str) {
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(
+            vec2(150.0, 18.0),
+            egui::Layout::top_down(egui::Align::Min),
+            |ui| {
+                ui.set_width(150.0);
+                ui.add(egui::Label::new(what).wrap());
+            },
+        );
+        ui.add(egui::Label::new(crate::keys(does)).wrap());
+    });
+}
+
 pub fn help_ui(ui: &mut Ui) {
     ui.heading("Syntax");
     let rows = [
@@ -2208,13 +2225,10 @@ pub fn help_ui(ui: &mut Ui) {
         ),
         ("Insert → Plot", "plot sin(x); x^2; f; a matrix of points"),
     ];
-    egui::Grid::new("syntax").striped(true).show(ui, |ui| {
-        for (code, what) in rows {
-            ui.code(code);
-            ui.label(crate::keys(what));
-            ui.end_row();
-        }
-    });
+    for (code, what) in rows {
+        help_row(ui, egui::RichText::new(code).code(), what);
+    }
+    ui.add_space(4.0);
     ui.label(
         "Regions are evaluated top to bottom; a value must be defined above where it is used.",
     );
@@ -2241,16 +2255,13 @@ pub fn help_ui(ui: &mut Ui) {
         ),
         ("Shift+F1", "this panel; F1: the user guide"),
     ] {
-        ui.horizontal(|ui| {
-            ui.strong(crate::keys(k));
-            ui.label(crate::keys(what));
-        });
+        help_row(ui, egui::RichText::new(crate::keys(k)).strong(), what);
     }
 
     ui.add_space(12.0);
     ui.heading("Built-in functions");
     for b in engine::builtins::BUILTINS {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.code(b.signature);
             ui.weak(b.description);
         });

@@ -9,6 +9,7 @@
 
 use crate::VnomenApp;
 use crate::canvas::{GRID, snap};
+use crate::dialogs::Ticks as _;
 use eframe::egui::{
     self, Color32, CursorIcon, FontId, Id, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2,
 };
@@ -548,10 +549,7 @@ impl VnomenApp {
         });
         ui.separator();
         let mut included = !s.excluded;
-        if ui
-            .checkbox(&mut included, "Include in calculation")
-            .changed()
-        {
+        if ui.tick(&mut included, "Include in calculation").changed() {
             *action = Some(SectionAction::Exclude(i, !included));
             ui.close();
         }

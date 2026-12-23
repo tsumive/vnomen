@@ -74,12 +74,12 @@ Done when: every item above is fixed with a test, or listed as a known limit.
 
 ## Phase 2: polish (M)
 
-- [ ] Take screenshots of every ribbon tab, window and dialog, light and dark, and list what is uneven: spacing,
+- [x] Take screenshots of every ribbon tab, window and dialog, light and dark, and list what is uneven: spacing,
       wording, icons, colours, cut-off text.
-- [ ] Error messages: each says what is wrong and what to do about it.
-- [ ] Keyboard: every dialog closes with Esc, accepts with Enter, and blocks the page behind it.
-- [ ] Every command has a tooltip, and its shortcut where it has one.
-- [ ] Show you the list before fixing, so that you choose what matters.
+- [x] Error messages: each says what is wrong and what to do about it.
+- [x] Keyboard: every dialog closes with Esc, accepts with Enter, and blocks the page behind it.
+- [x] Every command has a tooltip, and its shortcut where it has one.
+- [x] Show you the list before fixing, so that you choose what matters.
 
 Done when: the items you chose are fixed and the screenshot check covers them.
 

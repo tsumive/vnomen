@@ -5,6 +5,7 @@ use eframe::egui::{self, RichText, Ui};
 use engine::units::format_factor;
 
 use crate::VnomenApp;
+use crate::names::pretty_units;
 use crate::ribbon::Action;
 
 #[derive(Default)]
@@ -26,9 +27,9 @@ impl VnomenApp {
         let mut action = None;
         let mut open = true;
         let table = engine::conversions();
-        egui::Window::new("Unit conversion — metric ↔ US customary")
+        crate::dialogs::tool_window(ctx, self.canvas_rect, "Unit conversion: metric and US customary", 660.0)
             .open(&mut open)
-            .default_size([560.0, 560.0])
+            .default_size([660.0, 540.0])
             .resizable(true)
             .show(ctx, |ui| {
                 let w = &mut self.conversion;
@@ -86,14 +87,14 @@ impl VnomenApp {
                             ui.label(if c.quantity != last { c.quantity } else { "" });
                             last = c.quantity;
                             let mut unit = |ui: &mut Ui, u: &str| {
-                                if ui.link(format!("1 {u}")).on_hover_text("Insert this unit").clicked() {
+                                if ui.link(format!("1 {}", pretty_units(u))).on_hover_text("Insert this unit").clicked() {
                                     action = Some(Action::InsertUnit(u.to_string()));
                                 }
                             };
                             unit(ui, c.metric);
-                            ui.label(format!("= {} {}", format_factor(c.factor), c.us));
+                            ui.label(format!("= {} {}", format_factor(c.factor), pretty_units(c.us)));
                             unit(ui, c.us);
-                            ui.label(format!("= {} {}", format_factor(1.0 / c.factor), c.metric));
+                            ui.label(format!("= {} {}", format_factor(1.0 / c.factor), pretty_units(c.metric)));
                             if ui.small_button("convert").on_hover_text("Use this row in the converter above").clicked() {
                                 w.row = i;
                             }

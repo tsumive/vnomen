@@ -5,6 +5,7 @@
 //! edited, a strip under it holds its traces and ranges.
 
 use crate::VnomenApp;
+use crate::dialogs::Ticks as _;
 use crate::math_render::MathLayout;
 use eframe::egui::epaint::TextShape;
 use eframe::egui::{
@@ -652,7 +653,7 @@ impl VnomenApp {
                 }
                 ui.separator();
                 let mut auto = new.y_min.is_none() && new.y_max.is_none();
-                if ui.checkbox(&mut auto, "auto y").on_hover_text("Fit y to the curves (double-click the plot)").changed() {
+                if ui.tick(&mut auto, "auto y").on_hover_text("Fit y to the curves (double-click the plot)").changed() {
                     if auto {
                         new.fit();
                     } else {
@@ -716,11 +717,9 @@ impl VnomenApp {
             .map(|e| e.message.clone());
         let mut copy = false;
         let mut new = plot.as_ref().map(|p| p.1.clone());
-        egui::Window::new("Plot options")
+        crate::dialogs::tool_window(ctx, self.canvas_rect, "Plot options", 560.0)
             .open(&mut open)
-            .default_width(560.0)
             .resizable(false)
-            .collapsible(false)
             .show(ctx, |ui| {
                 let (Some(spec), Some(axes)) = (&mut new, axes) else {
                     ui.weak("Select a plot to change it.");
@@ -739,8 +738,8 @@ impl VnomenApp {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ui.checkbox(&mut spec.grid, "Grid");
-                    ui.checkbox(&mut spec.legend, "Legend");
+                    ui.tick(&mut spec.grid, "Grid");
+                    ui.tick(&mut spec.legend, "Legend");
                     copy = ui
                         .button("Copy as picture")
                         .on_hover_text("For Word, PowerPoint, e-mail and other programs")
@@ -798,7 +797,7 @@ fn axes_ui(ui: &mut Ui, s: &mut PlotSpec, axes: &Axes) {
             ui.label("x");
             text(ui, &mut s.x_title, 170.0, "");
             text(ui, &mut s.x_unit, 70.0, "e.g. m");
-            if ui.checkbox(&mut s.x_log, "log").changed() && s.x_log && s.x_min <= 0.0 {
+            if ui.tick(&mut s.x_log, "log").changed() && s.x_log && s.x_min <= 0.0 {
                 // a log scale starts above zero
                 s.x_max = if s.x_max > 0.0 { s.x_max } else { 100.0 };
                 s.x_min = s.x_max / 1000.0;
@@ -840,14 +839,14 @@ fn axes_ui(ui: &mut Ui, s: &mut PlotSpec, axes: &Axes) {
                 ui.label(name);
                 text(ui, title, 170.0, "");
                 text(ui, unit, 70.0, "e.g. kN*m");
-                if ui.checkbox(log, "log").changed() {
+                if ui.tick(log, "log").changed() {
                     (*lo, *hi) = (None, None);
                 }
                 ui.horizontal(|ui| {
                     let mut auto = lo.is_none() || hi.is_none();
                     let shown = axis.map_or([-1.0, 1.0], |a| [a.min, a.max]);
                     if ui
-                        .checkbox(&mut auto, "auto")
+                        .tick(&mut auto, "auto")
                         .on_hover_text("Fit to the curves")
                         .changed()
                     {
@@ -909,7 +908,7 @@ fn traces_ui(ui: &mut Ui, s: &mut PlotSpec) {
                         }
                         let mut right = s.is_right(k);
                         if ui
-                            .checkbox(&mut right, "right")
+                            .tick(&mut right, "right")
                             .on_hover_text("Read this trace on a second y-axis at the right")
                             .changed()
                         {

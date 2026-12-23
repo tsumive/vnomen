@@ -3,7 +3,8 @@
 //! the settings kept between sessions (theme, recent files).
 
 use crate::VnomenApp;
-use eframe::egui::{self, Align2, RichText, ViewportCommand};
+use crate::dialogs::{self, Dialog, Problem};
+use eframe::egui::{self, ViewportCommand};
 use engine::include::{self, Stamp};
 use engine::{FormatOptions, Worksheet, document};
 use serde::{Deserialize, Serialize};
@@ -333,7 +334,11 @@ impl VnomenApp {
             }
             Err(e) => {
                 self.prefs.recent.retain(|p| p != path || path.exists());
-                self.error = Some(e);
+                self.error = Some(Problem::with_file(
+                    "The worksheet could not be opened",
+                    path,
+                    &e,
+                ));
             }
         }
     }
@@ -393,7 +398,11 @@ impl VnomenApp {
                 true
             }
             Err(e) => {
-                self.error = Some(e);
+                self.error = Some(Problem::with_file(
+                    "The worksheet could not be saved",
+                    &path,
+                    &e,
+                ));
                 false
             }
         }
@@ -433,7 +442,13 @@ impl VnomenApp {
                         );
                         app.last_export = Some(path);
                     }
-                    Err(e) => app.error = Some(e),
+                    Err(e) => {
+                        app.error = Some(Problem::with_file(
+                            "The Word document could not be saved",
+                            &path,
+                            &e,
+                        ))
+                    }
                 }
             },
             ctx,
@@ -468,7 +483,13 @@ impl VnomenApp {
                 );
                 self.last_export = Some(path);
             }
-            Err(e) => self.error = Some(e),
+            Err(e) => {
+                self.error = Some(Problem::with_file(
+                    "The web page could not be saved",
+                    &path,
+                    &e,
+                ))
+            }
         }
     }
 
@@ -580,31 +601,29 @@ impl VnomenApp {
     /// The "save changes?" question and error messages, as small windows.
     pub(crate) fn dialogs_ui(&mut self, ctx: &egui::Context) {
         if let Some(p) = self.confirm.clone() {
-            let mut answer = None;
-            egui::Window::new("Unsaved changes")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
-                .show(ctx, |ui| {
-                    ui.label(format!(
-                        "Save the changes to {}?",
-                        display_name(self.file.as_deref())
-                    ));
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        if ui.button(RichText::new("Save").strong()).clicked() {
-                            answer = Some(1);
-                        }
-                        if ui.button("Don't save").clicked() {
-                            answer = Some(2);
-                        }
-                        if ui.button("Cancel").clicked()
-                            || ui.input(|i| i.key_pressed(egui::Key::Escape))
-                        {
-                            answer = Some(0);
-                        }
-                    });
+            let mut answer = self.dialog_answer(ctx, Dialog::Confirm).map(|a| match a {
+                dialogs::Answer::Accept => 1,
+                dialogs::Answer::Close => 0,
+            });
+            let shown = dialogs::question(ctx, "Unsaved changes").show(ctx, |ui| {
+                ui.label(format!(
+                    "Save the changes to {}?",
+                    display_name(self.file.as_deref())
+                ));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.add(dialogs::main_button("Save")).clicked() {
+                        answer = Some(1);
+                    }
+                    if ui.button("Don't save").clicked() {
+                        answer = Some(2);
+                    }
+                    if ui.button("Cancel").clicked() {
+                        answer = Some(0);
+                    }
                 });
+            });
+            dialogs::block_behind(ctx, shown);
             match answer {
                 Some(1) => {
                     self.confirm = None;
@@ -623,22 +642,7 @@ impl VnomenApp {
             }
         }
         self.conflict_dialog(ctx);
-        if let Some(msg) = self.error.clone() {
-            let mut close = false;
-            egui::Window::new("vNomen")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
-                .show(ctx, |ui| {
-                    ui.label(RichText::new(format!("⚠ {msg}")).color(ui.visuals().error_fg_color));
-                    ui.add_space(6.0);
-                    close =
-                        ui.button("OK").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter));
-                });
-            if close {
-                self.error = None;
-            }
-        }
+        self.error_window(ctx);
     }
 
     /// The question when another program changed the file being saved.
@@ -652,32 +656,30 @@ impl VnomenApp {
         let Some(conflict) = &self.conflict else {
             return;
         };
-        let mut answer = None;
-        egui::Window::new("The file has changed")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                ui.label(format!(
-                    "{} was changed by another program or window since you opened it.\n\
+        let mut answer = self.dialog_answer(ctx, Dialog::Conflict).map(|a| match a {
+            dialogs::Answer::Accept => Answer::SaveAs,
+            dialogs::Answer::Close => Answer::Cancel,
+        });
+        let shown = dialogs::question(ctx, "The file has changed").show(ctx, |ui| {
+            ui.label(format!(
+                "{} was changed by another program or window since you opened it.\n\
                      Replacing it loses those changes.",
-                    display_name(Some(&conflict.path))
-                ));
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ui.button(RichText::new("Save as…").strong()).clicked() {
-                        answer = Some(Answer::SaveAs);
-                    }
-                    if ui.button("Replace it").clicked() {
-                        answer = Some(Answer::Replace);
-                    }
-                    if ui.button("Cancel").clicked()
-                        || ui.input(|i| i.key_pressed(egui::Key::Escape))
-                    {
-                        answer = Some(Answer::Cancel);
-                    }
-                });
+                display_name(Some(&conflict.path))
+            ));
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.add(dialogs::main_button("Save as…")).clicked() {
+                    answer = Some(Answer::SaveAs);
+                }
+                if ui.button("Replace it").clicked() {
+                    answer = Some(Answer::Replace);
+                }
+                if ui.button("Cancel").clicked() {
+                    answer = Some(Answer::Cancel);
+                }
             });
+        });
+        dialogs::block_behind(ctx, shown);
         let Some(answer) = answer else { return };
         let Some(Conflict { path, then }) = self.conflict.take() else {
             return;

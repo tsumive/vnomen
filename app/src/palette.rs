@@ -107,6 +107,10 @@ pub fn tone(hue: Hue, light: u16, dark_level: u16) -> Color32 {
 pub fn accent() -> Color32 {
     tone(Hue::Azure, 600, 500)
 }
+/// The main button of a dialog and File: white text on it reads well (over 5:1).
+pub fn main_button() -> Color32 {
+    level(Hue::Azure, 700)
+}
 /// Units on the page (`5 kN`).
 pub fn unit() -> Color32 {
     tone(Hue::Turquoise, 700, 400)
@@ -168,12 +172,19 @@ pub fn apply(v: &mut eframe::egui::Visuals) -> bool {
         v.hyperlink_color,
         v.selection.bg_fill,
         v.selection.stroke.color,
+        v.weak_text_color,
+        v.widgets.noninteractive.fg_stroke.color,
     );
     v.error_fg_color = pick(Hue::Red, 600, 500);
     v.warn_fg_color = pick(Hue::Mustard, 600, 400);
     v.hyperlink_color = pick(Hue::Azure, 600, 400);
     v.selection.bg_fill = pick(Hue::Azure, 200, 800);
     v.selection.stroke.color = pick(Hue::Azure, 800, 200);
+    // notes and captions: at least 4.5:1 on the window, still quieter than the text
+    v.weak_text_color = Some(Color32::from_gray(if dark { 152 } else { 104 }));
+    if dark {
+        v.widgets.noninteractive.fg_stroke.color = Color32::from_gray(200);
+    }
     before
         != (
             v.error_fg_color,
@@ -181,5 +192,7 @@ pub fn apply(v: &mut eframe::egui::Visuals) -> bool {
             v.hyperlink_color,
             v.selection.bg_fill,
             v.selection.stroke.color,
+            v.weak_text_color,
+            v.widgets.noninteractive.fg_stroke.color,
         )
 }

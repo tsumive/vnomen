@@ -15,8 +15,11 @@ use eframe::egui::{
 use engine::Paper;
 
 use crate::VnomenApp;
+use crate::dialogs::Ticks as _;
+use crate::dialogs::{self, Answer, Dialog, Problem};
 use crate::pages::PageGeom;
 use crate::pdf::{self, PdfImage, PdfPage, PdfText, Placement};
+use crate::ribbon::{Arrow, arrow_button};
 
 /// Points (1/72 in) per page point (1/96 in).
 const PT: f32 = 72.0 / 96.0;
@@ -617,7 +620,13 @@ impl VnomenApp {
                     open_file(&path);
                 }
             }
-            Err(e) => self.error = Some(format!("Could not save {}: {e}", path.display())),
+            Err(e) => {
+                self.error = Some(Problem::with_file(
+                    "The PDF could not be saved",
+                    &path,
+                    &format!("cannot write {}: {e}", path.display()),
+                ))
+            }
         }
     }
 
@@ -626,7 +635,8 @@ impl VnomenApp {
         if !self.print.open {
             return;
         }
-        let mut open = true;
+        let answer = self.dialog_answer(ctx, Dialog::Print);
+        let mut open = answer != Some(Answer::Close);
         let current = self.current_sheet();
         let count = self.print.page_count.max(1);
         let stem = self
@@ -643,11 +653,9 @@ impl VnomenApp {
             .filter(|r| r.kind == engine::ResultKind::Error)
             .count();
         let overlaps = self.overlapping.len();
-        egui::Window::new("Save as PDF")
+        let shown = dialogs::dialog(ctx, "Save as PDF", egui::vec2(880.0, 600.0))
             .open(&mut open)
-            .default_size([880.0, 600.0])
             .resizable(true)
-            .collapsible(false)
             .show(ctx, |ui| {
                 let p = &mut self.print;
                 let sheets = layout(&p.settings, &p.preview_sizes, current, &stem);
@@ -677,12 +685,14 @@ impl VnomenApp {
                                 Flagged::Unmarked => "they are in the PDF without an outline",
                                 Flagged::LeaveOut => "they are left out of the PDF",
                             };
-                            ui.colored_label(warn, format!("⚠ {overlaps} regions overlap: {what}."));
+                            ui.colored_label(warn, format!("⚠ {} overlap{}: {what}.", dialogs::count(overlaps, "region"), if overlaps == 1 { "s" } else { "" }));
                         }
                         ui.add_space(10.0);
                         ui.horizontal(|ui| {
-                            let save = egui::Button::new(egui::RichText::new("  Save PDF…  ").strong()).fill(crate::palette::accent().gamma_multiply(0.85));
-                            if ui.add_enabled(!sheets.is_empty(), save).on_hover_text("Write the sheets to a PDF file, to print from any PDF viewer").clicked() {
+                            let save = dialogs::main_button("Save PDF…");
+                            if ui.add_enabled(!sheets.is_empty(), save).on_hover_text("Write the sheets to a PDF file, to print from any PDF viewer (Enter)").clicked()
+                                || (answer == Some(Answer::Accept) && !sheets.is_empty())
+                            {
                                 p.save_requested = true;
                             }
                             if ui.button("Cancel").clicked() {
@@ -696,6 +706,7 @@ impl VnomenApp {
                     });
                 });
             });
+        dialogs::block_behind(ctx, shown);
         if page_setup {
             self.page_setup.open = true;
         }
@@ -1244,7 +1255,7 @@ fn settings_ui(
             );
             ui.end_row();
             ui.label("Colour");
-            ui.checkbox(&mut s.grayscale, "Grayscale");
+            ui.tick(&mut s.grayscale, "Grayscale");
             ui.end_row();
             ui.label("Paper");
             ui.horizontal(|ui| {
@@ -1270,14 +1281,14 @@ fn settings_ui(
     ui.group(|ui| {
         ui.set_width(ui.available_width());
         ui.strong("Pages to print");
-        ui.radio_value(&mut s.range, Range::All, format!("All ({count})"));
-        ui.radio_value(
+        ui.dot_value(&mut s.range, Range::All, format!("All ({count})"));
+        ui.dot_value(
             &mut s.range,
             Range::Current,
             format!("Current page ({})", current.min(count - 1) + 1),
         );
         ui.horizontal(|ui| {
-            ui.radio_value(&mut s.range, Range::Pages, "Pages");
+            ui.dot_value(&mut s.range, Range::Pages, "Pages");
             let r = ui.add(
                 egui::TextEdit::singleline(&mut s.pages)
                     .hint_text("e.g. 1-3, 5")
@@ -1298,10 +1309,10 @@ fn settings_ui(
                 ui.horizontal(|ui| {
                     ui.label("Resolution");
                     for d in [150, 200, 300] {
-                        ui.radio_value(&mut s.dpi, d, format!("{d} dpi"));
+                        ui.dot_value(&mut s.dpi, d, format!("{d} dpi"));
                     }
                 });
-                ui.checkbox(&mut s.open_after, "Open the PDF after saving");
+                ui.tick(&mut s.open_after, "Open the PDF after saving");
             });
     });
     ui.add_space(6.0);
@@ -1323,12 +1334,12 @@ fn settings_ui(
         match s.mode {
             Mode::Size => {
                 ui.horizontal(|ui| {
-                    ui.radio_value(&mut s.size_mode, SizeMode::Fit, "Fit");
-                    ui.radio_value(&mut s.size_mode, SizeMode::Actual, "Actual size");
-                    ui.radio_value(&mut s.size_mode, SizeMode::Shrink, "Shrink oversized pages");
+                    ui.dot_value(&mut s.size_mode, SizeMode::Fit, "Fit");
+                    ui.dot_value(&mut s.size_mode, SizeMode::Actual, "Actual size");
+                    ui.dot_value(&mut s.size_mode, SizeMode::Shrink, "Shrink oversized pages");
                 });
                 ui.horizontal(|ui| {
-                    ui.radio_value(&mut s.size_mode, SizeMode::Custom, "Custom scale:");
+                    ui.dot_value(&mut s.size_mode, SizeMode::Custom, "Custom scale:");
                     let r = ui.add(
                         egui::DragValue::new(&mut s.scale)
                             .range(10.0..=400.0)
@@ -1356,8 +1367,8 @@ fn settings_ui(
                     );
                 });
                 ui.horizontal(|ui| {
-                    ui.checkbox(&mut s.cut_marks, "Cut marks");
-                    ui.checkbox(&mut s.tile_labels, "Labels");
+                    ui.tick(&mut s.cut_marks, "Cut marks");
+                    ui.tick(&mut s.tile_labels, "Labels");
                 });
             }
             Mode::Multiple => {
@@ -1394,7 +1405,7 @@ fn settings_ui(
                             );
                         });
                 });
-                ui.checkbox(&mut s.borders, "Page border");
+                ui.tick(&mut s.borders, "Page border");
             }
             Mode::Booklet => {
                 ui.horizontal(|ui| {
@@ -1419,16 +1430,16 @@ fn settings_ui(
                             );
                         });
                     ui.label("Binding");
-                    ui.radio_value(&mut s.bind_right, false, "Left");
-                    ui.radio_value(&mut s.bind_right, true, "Right");
+                    ui.dot_value(&mut s.bind_right, false, "Left");
+                    ui.dot_value(&mut s.bind_right, true, "Right");
                 });
             }
             Mode::Labels => {
                 ui.label("Print along the bottom of each sheet of paper:");
                 ui.horizontal(|ui| {
-                    ui.checkbox(&mut s.label_numbers, "Page numbers");
-                    ui.checkbox(&mut s.label_name, "File name");
-                    ui.checkbox(&mut s.label_date, "Date");
+                    ui.tick(&mut s.label_numbers, "Page numbers");
+                    ui.tick(&mut s.label_name, "File name");
+                    ui.tick(&mut s.label_date, "Date");
                 });
                 ui.weak(
                     "For a header and footer on the pages themselves, use the Header & Footer tab.",
@@ -1440,9 +1451,9 @@ fn settings_ui(
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 ui.label("Orientation");
-                ui.radio_value(&mut s.orient, Orient::Auto, "Auto");
-                ui.radio_value(&mut s.orient, Orient::Portrait, "Portrait");
-                ui.radio_value(&mut s.orient, Orient::Landscape, "Landscape");
+                ui.dot_value(&mut s.orient, Orient::Auto, "Auto");
+                ui.dot_value(&mut s.orient, Orient::Portrait, "Portrait");
+                ui.dot_value(&mut s.orient, Orient::Landscape, "Landscape");
             });
         }
     });
@@ -1533,7 +1544,9 @@ fn preview_ui(ui: &mut Ui, p: &mut PrintDialog, sheets: &[OutSheet]) {
     }
     ui.horizontal(|ui| {
         if ui
-            .add_enabled(p.shown > 0, egui::Button::new("◀"))
+            .add_enabled_ui(p.shown > 0, |ui| arrow_button(ui, Arrow::Left))
+            .inner
+            .on_hover_text("Previous sheet")
             .clicked()
         {
             p.shown -= 1;
@@ -1544,7 +1557,9 @@ fn preview_ui(ui: &mut Ui, p: &mut PrintDialog, sheets: &[OutSheet]) {
             n
         ));
         if ui
-            .add_enabled(p.shown + 1 < n, egui::Button::new("▶"))
+            .add_enabled_ui(p.shown + 1 < n, |ui| arrow_button(ui, Arrow::Right))
+            .inner
+            .on_hover_text("Next sheet")
             .clicked()
         {
             p.shown += 1;

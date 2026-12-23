@@ -8,6 +8,10 @@
 //! `{enter}` `{esc}` `{tab}`, `{ctrl+f}`, `{shift+enter}`); `{wheel:x,y,dy}` turns the
 //! mouse wheel at a screen point (dy < 0 scrolls the page down).
 //!
+//! `VNOMEN_STEPS=1`: one step (a character or a `{…}` token) every few frames, as
+//! a person would, instead of all of them in one frame and commands last. Start
+//! with `{new:x,y}` to type math. Needs a late `VNOMEN_SHOT_FRAME`.
+//!
 //! `VNOMEN_GIF=dir`: record instead of one screenshot. The keys are typed one
 //! step at a time (a character or a `{…}` token) and the window is saved as
 //! `dir/f0000.png`, `f0001.png`, … after each step; `tools/make_gifs.py` turns
@@ -106,6 +110,18 @@ impl ShotRequest {
 
     /// The scripted steps for this frame (see the module notes).
     pub fn take_steps(&mut self) -> Vec<Step> {
+        if self.gif.is_none() && std::env::var_os("VNOMEN_STEPS").is_some() {
+            if self.frame == 4 {
+                let keys = self.keys.take().unwrap_or_default();
+                self.steps = parse(&keys).into();
+            }
+            let due = self.frame.is_multiple_of(SETTLE);
+            return due
+                .then(|| self.steps.pop_front())
+                .flatten()
+                .into_iter()
+                .collect();
+        }
         if self.gif.is_none() {
             // all at once on frame 4, typed into a new region
             if self.frame != 4 {

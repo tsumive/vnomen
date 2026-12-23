@@ -8,6 +8,8 @@ use engine::{Margins, PageSetup, Paper, RegionKind, Report, page::PX_PER_MM};
 
 use crate::VnomenApp;
 use crate::canvas::{CONTENT_WIDTH, PAGE_MARGIN, PAGE_WIDTH};
+use crate::dialogs::Ticks as _;
+use crate::dialogs::{self, Dialog};
 use crate::sections::SectionView;
 
 /// Gap between sheets on screen (× zoom).
@@ -429,14 +431,12 @@ impl VnomenApp {
         if !self.page_setup.open {
             return;
         }
-        let mut open = true;
+        let mut open = self.dialog_answer(ctx, Dialog::PageSetup).is_none();
         let before = self.ws.page;
         let mut setup = self.ws.page;
-        egui::Window::new("Page setup")
+        let shown = dialogs::dialog(ctx, "Page setup", egui::vec2(500.0, 240.0))
             .open(&mut open)
-            .default_width(500.0)
             .resizable(false)
-            .collapsible(false)
             .show(ctx, |ui| {
                 page_setup_ui(ui, &mut setup);
                 ui.add_space(8.0);
@@ -451,6 +451,7 @@ impl VnomenApp {
                     }
                 });
             });
+        dialogs::block_behind(ctx, shown);
         if setup != before {
             self.page_undo(ctx);
             self.dirty = true;
@@ -522,8 +523,8 @@ pub(crate) fn page_setup_ui(ui: &mut Ui, setup: &mut PageSetup) {
             ui.end_row();
             ui.label("Orientation");
             ui.horizontal(|ui| {
-                ui.radio_value(&mut setup.landscape, false, "Portrait");
-                ui.radio_value(&mut setup.landscape, true, "Landscape");
+                ui.dot_value(&mut setup.landscape, false, "Portrait");
+                ui.dot_value(&mut setup.landscape, true, "Landscape");
             });
             ui.end_row();
             ui.label("Margins (mm)");
