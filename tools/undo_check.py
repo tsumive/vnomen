@@ -77,12 +77,22 @@ CASES = {
         True,
     ),
     "beyond, select all": ("{ctrl+A}{wait}{del}", 1, True),
+    # a drag turns a surface, a double-click goes back (the wheel runs on the clock: not here)
+    "surface, turn": ("{move:400,380}{press:400,380}{move:420,380}{move:460,350}{release:460,350}{wait}", 1, True),
+    "surface, usual view": (
+        "{move:400,380}{press:400,380}{move:420,380}{move:460,350}{release:460,350}{wait}"
+        "{click:400,380}{wait}{dclick:400,380}{wait}{esc}{esc}",
+        2,
+        False,
+    ),
+    "surface to contours": ("{click:400,380}{esc}{wait}{click:573,18}{wait}{click:158,60}{wait}{esc}{wait}", 1, True),
+    "surface, contour moved": ("{move:800,380}{press:800,380}{move:780,380}{move:740,360}{release:740,360}{wait}", 1, True),
     "new worksheet": ("{!new}{wait}a:=1{esc}{esc}", 1, True),
 }
 
 
 # worksheets other than report.vnomen
-SHEETS = {n: ROOT / f"tests/shots/{w}.vnomen" for w in ("sections", "beyond") for n in CASES if n.startswith(w.rstrip("s"))}
+SHEETS = {n: ROOT / f"tests/shots/{w}.vnomen" for w in ("sections", "beyond", "surfaces") for n in CASES if n.startswith(w.rstrip("s"))}
 
 
 def play(script: str, out: Path, sheet: Path):

@@ -8,6 +8,7 @@ use crate::eval::{Env, Outcome};
 use crate::format::FormatOptions;
 use crate::parser::{parse_expression, parse_statement};
 use crate::plot::{self, PlotData, PlotSpec};
+use crate::surface::PlotForm;
 use crate::value::{Scalar, Value, cell_text};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -450,21 +451,35 @@ impl Worksheet {
         for line in text.lines() {
             let trimmed = line.trim();
             // `@plot …` takes the rest of the line (it may follow other statements)
-            let (line, plot) = match line.find("@plot") {
-                Some(at) if !trimmed.starts_with('#') && !trimmed.starts_with("//") => {
-                    (&line[..at], Some(&line[at + 5..]))
+            let mark = [
+                ("@plot", PlotForm::Curve),
+                ("@surface", PlotForm::Surface),
+                ("@contour", PlotForm::Contour),
+            ]
+            .into_iter()
+            .find_map(|(word, form)| Some((line.find(word)?, word.len(), form)));
+            let (line, plot) = match mark {
+                Some((at, long, form))
+                    if !trimmed.starts_with('#') && !trimmed.starts_with("//") =>
+                {
+                    (&line[..at], Some((&line[at + long..], form)))
                 }
                 _ => (line, None),
             };
             let trimmed = line.trim();
-            if let Some(rest) = plot {
+            if let Some((rest, form)) = plot {
                 for stmt in split_statements(line) {
                     if !stmt.trim().is_empty() {
                         ws.add_math(0.0, row as f32 * LINE_HEIGHT, stmt.trim());
                         row += 1;
                     }
                 }
-                let spec = parse_plot_line(rest);
+                let mut spec = parse_plot_line(rest);
+                let (y0, y1) = (spec.y_min, spec.y_max);
+                spec.set_form(form);
+                if y0.is_some() {
+                    (spec.y_min, spec.y_max) = (y0, y1);
+                }
                 let h = spec.height;
                 ws.add_plot(0.0, row as f32 * LINE_HEIGHT, spec);
                 row += (h / LINE_HEIGHT).ceil() as usize + 1;
@@ -680,6 +695,21 @@ pub fn parse_plot_line(line: &str) -> PlotSpec {
     spec
 }
 
+/// `plot of sin(x) for x in [0, 5]`; `surface of x*y for x in [0, 5], y in [0, 2]`.
+fn plot_text(spec: &PlotSpec, data: &PlotData) -> String {
+    let what = match spec.form {
+        PlotForm::Curve => "plot",
+        PlotForm::Surface => "surface",
+        PlotForm::Contour => "contours",
+    };
+    let ([a, b], [c, d]) = (data.x_range, data.y_range);
+    let mut text = format!("{what} of {} for x in [{a}, {b}]", spec.traces.join(", "));
+    if !spec.form.is_curve() {
+        text += &format!(", y in [{c}, {d}]");
+    }
+    text
+}
+
 fn plot_result(env: &Env, id: u64, spec: &PlotSpec) -> RegionResult {
     let data = plot::compute(env, spec);
     let errors: Vec<String> = data
@@ -704,12 +734,7 @@ fn plot_result(env: &Env, id: u64, spec: &PlotSpec) -> RegionResult {
         matrix: None,
         symbolic: None,
         unit: None,
-        text: Some(format!(
-            "plot of {} for x in [{}, {}]",
-            spec.traces.join(", "),
-            data.x_range[0],
-            data.x_range[1]
-        )),
+        text: Some(plot_text(spec, &data)),
         error: (!errors.is_empty()).then(|| MathError {
             message: errors.join("; "),
             span: None,

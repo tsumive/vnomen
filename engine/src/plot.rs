@@ -4,14 +4,16 @@
 //! gaps where it is undefined or jumps); [`to_svg`] draws the result.
 
 use crate::ast::{Expr, ExprKind};
-use crate::axis::{Align, Axes, Axis, Frame, LineKind, NUMBER_SIZE, TITLE_SIZE};
+use crate::axis::{Align, Axes, Axis, Frame, Label, LineKind, NUMBER_SIZE, TITLE_SIZE};
 use crate::eval::Env;
 use crate::parser::parse_expression;
+use crate::surface::{self, Mesh, PlotForm, SurfaceOptions};
 use crate::units::Quantity;
 use crate::value::{Matrix, Scalar, Value, unit_name};
 use crate::worksheet::split_statements;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlotSpec {
@@ -73,6 +75,12 @@ pub struct PlotSpec {
     /// `traces`: `LC1; LC2; LC3`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<String>,
+    /// Curves, a surface or its contours.
+    #[serde(default, skip_serializing_if = "PlotForm::is_curve")]
+    pub form: PlotForm,
+    /// Heights, view and lines of a surface or contour plot.
+    #[serde(default, skip_serializing_if = "SurfaceOptions::is_default")]
+    pub surface: SurfaceOptions,
 }
 
 /// Follows the name of a trace on the second y-axis in the legend.
@@ -149,6 +157,8 @@ impl Default for PlotSpec {
             y2_max: None,
             right: Vec::new(),
             labels: Vec::new(),
+            form: PlotForm::Curve,
+            surface: SurfaceOptions::default(),
         }
     }
 }
@@ -161,6 +171,19 @@ fn set_entry<T: Clone + Default + PartialEq>(list: &mut Vec<T>, k: usize, value:
     list[k] = value;
     while list.last().is_some_and(|v| *v == T::default()) {
         list.pop();
+    }
+}
+
+fn caption(title: &str, unit: &str) -> String {
+    let title = title.trim();
+    let mut unit = unit.trim().replace('*', "·");
+    for (from, to) in [("^2", "²"), ("^3", "³"), ("^4", "⁴")] {
+        unit = unit.replace(from, to);
+    }
+    match (title.is_empty(), unit.is_empty()) {
+        (_, true) => title.to_string(),
+        (true, _) => format!("[{unit}]"),
+        _ => format!("{title} [{unit}]"),
     }
 }
 
@@ -190,22 +213,33 @@ impl PlotSpec {
             (&self.y_title, &self.y_unit),
             (&self.y2_title, &self.y2_unit),
         ]
-        .map(|(title, unit)| {
-            let title = title.trim();
-            let mut unit = unit.trim().replace('*', "·");
-            for (from, to) in [("^2", "²"), ("^3", "³"), ("^4", "⁴")] {
-                unit = unit.replace(from, to);
-            }
-            match (title.is_empty(), unit.is_empty()) {
-                (_, true) => title.to_string(),
-                (true, _) => format!("[{unit}]"),
-                _ => format!("{title} [{unit}]"),
-            }
-        })
+        .map(|(title, unit)| caption(title, unit))
     }
 
-    /// Fit both y-axes to the curves.
+    /// The title of the heights of a surface, with their unit.
+    pub fn z_caption(&self) -> String {
+        caption(&self.surface.z_title, &self.surface.z_unit)
+    }
+
+    /// Change what is drawn. A surface starts with a y range like that of x.
+    pub fn set_form(&mut self, form: PlotForm) {
+        if form.is_curve() != self.form.is_curve() {
+            (self.y_min, self.y_max) = if form.is_curve() {
+                (None, None)
+            } else {
+                (Some(self.x_min), Some(self.x_max))
+            };
+        }
+        self.form = form;
+    }
+
+    /// Fit both y-axes to the curves; for a surface, the heights, seen from the usual side.
     pub fn fit(&mut self) {
+        if !self.form.is_curve() {
+            (self.surface.z_min, self.surface.z_max) = (None, None);
+            self.surface.reset_view();
+            return;
+        }
         (self.y_min, self.y_max, self.y2_min, self.y2_max) = (None, None, None, None);
     }
 
@@ -305,6 +339,9 @@ pub struct PlotData {
     /// The second y-axis, when a trace uses it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub y2_range: Option<[f64; 2]>,
+    /// The calculated surface of a surface or contour plot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mesh: Option<Arc<Mesh>>,
     /// What is wrong with the axes (a unknown unit, a log axis from zero).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
@@ -328,6 +365,11 @@ pub fn compute(env: &Env, spec: &PlotSpec) -> PlotData {
     };
     let ux = unit(&spec.x_unit, "x-axis");
     let uy = unit(&spec.y_unit, "y-axis");
+    if !spec.form.is_curve() {
+        let mut data = surface::compute(env, spec, [ux, uy], &mut errors);
+        data.error = (!errors.is_empty()).then(|| errors.join("; "));
+        return data;
+    }
     let uy2 = unit(&spec.y2_unit, "right axis");
     // a fixed range that a log scale cannot show
     for (log, lo, hi, axis) in [
@@ -390,6 +432,7 @@ pub fn compute(env: &Env, spec: &PlotSpec) -> PlotData {
         x_range: [x_axis.min, x_axis.max],
         y_range,
         y2_range,
+        mesh: None,
         error: (!errors.is_empty()).then(|| errors.join("; ")),
     }
 }
@@ -405,9 +448,21 @@ struct View<'a> {
     names: &'a str,
 }
 
+/// The number `x` on an axis in `unit`, as a formula gets it.
+pub(crate) fn value_in(x: f64, unit: Option<Quantity>) -> Value {
+    match unit {
+        None => Value::number(x),
+        Some(u) => Value::Scalar(Scalar {
+            re: x * u.value,
+            im: 0.0,
+            dim: u.dim,
+        }),
+    }
+}
+
 /// `s` as a number on an axis in `unit` (without one: its base SI value).
 /// A plain 0 fits every unit.
-fn on_axis(s: &Scalar, unit: Option<Quantity>, axis: &str) -> Result<f64, String> {
+pub(crate) fn on_axis(s: &Scalar, unit: Option<Quantity>, axis: &str) -> Result<f64, String> {
     match unit {
         None => Ok(s.re),
         Some(_) if s.re == 0.0 && s.is_dimensionless() => Ok(0.0),
@@ -426,7 +481,7 @@ fn on_axis(s: &Scalar, unit: Option<Quantity>, axis: &str) -> Result<f64, String
     }
 }
 
-fn error_trace(label: &str, msg: impl Into<String>) -> Trace {
+pub(crate) fn error_trace(label: &str, msg: impl Into<String>) -> Trace {
     Trace {
         label: label.to_string(),
         segments: Vec::new(),
@@ -462,14 +517,7 @@ fn trace(env: &Env, src: &str, view: &View) -> Trace {
         _ => expr,
     };
     // x as the trace sees it: with the unit of the axis
-    let x_value = |x: f64| match view.x_unit {
-        None => Value::number(x),
-        Some(u) => Value::Scalar(Scalar {
-            re: x * u.value,
-            im: 0.0,
-            dim: u.dim,
-        }),
-    };
+    let x_value = |x: f64| value_in(x, view.x_unit);
     // sampled along the scale: evenly in the logarithm on a log axis
     let (from, to) = if view.x.log {
         (view.x.min.log10(), view.x.max.log10())
@@ -810,11 +858,6 @@ pub fn to_svg_with_id(spec: &PlotSpec, data: &PlotData, id: &str) -> String {
     let frame = Frame::new(spec, Some(data), w, h);
     let [left, top, right, bottom] = frame.area;
     let (pw, ph) = (right - left, bottom - top);
-    let esc = |t: &str| {
-        t.replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-    };
     let mut s = String::new();
     let _ = writeln!(
         s,
@@ -837,10 +880,19 @@ pub fn to_svg_with_id(spec: &PlotSpec, data: &PlotData, id: &str) -> String {
             a[0], a[1], b[0], b[1]
         );
     }
-    let _ = writeln!(
-        s,
-        r##"<rect x="{left}" y="{top}" width="{pw}" height="{ph}" fill="none" stroke="#888"/>"##
-    );
+    let picture = surface::draw(spec, Some(data), &frame);
+    if !spec.form.is_curve() {
+        let _ = writeln!(s, r#"<g clip-path="url(#{id})">"#);
+        surface::svg(&picture.inside, &mut s);
+        let _ = writeln!(s, "</g>");
+        surface::svg(&picture.scale, &mut s);
+    }
+    if spec.form != PlotForm::Surface {
+        let _ = writeln!(
+            s,
+            r##"<rect x="{left}" y="{top}" width="{pw}" height="{ph}" fill="none" stroke="#888"/>"##
+        );
+    }
     let _ = writeln!(
         s,
         r#"<g clip-path="url(#{id})" fill="none" stroke-width="1.6" stroke-linejoin="round">"#
@@ -877,43 +929,33 @@ pub fn to_svg_with_id(spec: &PlotSpec, data: &PlotData, id: &str) -> String {
     }
     let _ = writeln!(s, "</g>");
     for l in &frame.labels {
-        let (x, y) = (l.at[0], l.at[1]);
-        let anchor = match l.align {
-            Align::Start => "start",
-            Align::Middle => "middle",
-            Align::End => "end",
-        };
-        let color = l.trace.map_or("#444".to_string(), rgb);
-        let size = if l.title { TITLE_SIZE } else { NUMBER_SIZE };
-        let turn = if l.upright {
-            format!(r#" transform="rotate(-90 {x:.2} {y:.2})""#)
-        } else {
-            String::new()
-        };
-        // from the middle of the text to its baseline: a third of its size
-        let _ = writeln!(
-            s,
-            r#"<text x="{x:.2}" y="{:.2}" text-anchor="{anchor}" font-size="{size}" fill="{color}"{turn}>{}</text>"#,
-            y + size / 3.0,
-            esc(&l.text)
-        );
+        svg_label(&mut s, l, &l.trace.map_or("#444".to_string(), rgb));
     }
     if spec.legend {
         for (k, t) in data.traces.iter().enumerate() {
             let color = rgb(k);
             let y = top + 14.0 + 15.0 * k as f64;
             let x = left + 10.0;
-            let label = esc(&t.label);
+            let label = match &t.error {
+                // the picture is empty: say why
+                Some(e) if !spec.form.is_curve() => format!("{}: {e}", t.label),
+                _ => t.label.clone(),
+            };
+            let long = label.chars().count();
+            let label = esc(&label);
             let side = if t.right { RIGHT_AXIS } else { "" };
             // readable over a curve
-            let long = (t.label.chars().count() + side.len()) as f64 * 6.0 + 26.0;
+            let long = (long + side.len()) as f64 * 6.0 + 26.0;
             let _ = writeln!(
                 s,
                 r#"<rect x="{}" y="{}" width="{long}" height="15" fill="white" fill-opacity="0.85"/>"#,
                 x - 3.0,
                 y - 11.5
             );
-            if t.line {
+            let x = if spec.form.is_curve() { x } else { x - 21.0 };
+            if !spec.form.is_curve() {
+                // the colours are on the scale
+            } else if t.line {
                 let _ = writeln!(
                     s,
                     r#"<line x1="{x}" y1="{0}" x2="{1}" y2="{0}" stroke="{color}" stroke-width="2"/>"#,
@@ -937,6 +979,35 @@ pub fn to_svg_with_id(spec: &PlotSpec, data: &PlotData, id: &str) -> String {
     }
     s.push_str("</svg>\n");
     s
+}
+
+fn esc(t: &str) -> String {
+    t.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+/// A piece of text of the frame as SVG.
+pub(crate) fn svg_label(s: &mut String, l: &Label, color: &str) {
+    let (x, y) = (l.at[0], l.at[1]);
+    let anchor = match l.align {
+        Align::Start => "start",
+        Align::Middle => "middle",
+        Align::End => "end",
+    };
+    let size = if l.title { TITLE_SIZE } else { NUMBER_SIZE };
+    let turn = if l.upright {
+        format!(r#" transform="rotate(-90 {x:.2} {y:.2})""#)
+    } else {
+        String::new()
+    };
+    // from the middle of the text to its baseline: a third of its size
+    let _ = writeln!(
+        s,
+        r#"<text x="{x:.2}" y="{:.2}" text-anchor="{anchor}" font-size="{size}" fill="{color}"{turn}>{}</text>"#,
+        y + size / 3.0,
+        esc(&l.text)
+    );
 }
 
 #[cfg(test)]

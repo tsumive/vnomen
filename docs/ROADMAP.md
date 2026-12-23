@@ -229,7 +229,7 @@ Rules, also for commands added later:
 
 ### Added on 2026-12-24
 
-- [ ] **Surface and contour plots** (H, L): of a function of x and y or a matrix of heights, in every export too.
+- [x] **Surface and contour plots** (H, L): of a function of x and y or a matrix of heights, in every export too.
 - [x] **Σ and Π in natural notation** (H, M): index, bounds and term are typed where they stand.
 - [ ] **Introduction worksheet** (H, M): how to use vNomen, with the shortcuts; shown at the first start of a new version.
 - [x] **Regions right of the page** (H, M): with page view off the page grows to hold them, so they can be selected and

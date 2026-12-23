@@ -604,6 +604,14 @@ impl Env {
         self.with_var(body, var, value, &mut Frame::new(), 0)
     }
 
+    /// The same with several local variables (`x` and `y` of a surface).
+    pub fn eval_with_all(&self, body: &Expr, vars: &[(&str, Value)]) -> Result<Value> {
+        let mut frame: Frame = (vars.iter())
+            .map(|(name, v)| (name.to_string(), v.clone()))
+            .collect();
+        self.eval_in(body, &mut frame, 0, false)
+    }
+
     fn indices(&self, indices: &[Expr], frame: &mut Frame, depth: usize) -> Result<Vec<usize>> {
         indices
             .iter()

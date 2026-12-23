@@ -70,6 +70,7 @@ CASES = {
         "VNOMEN_KEYS": "{rclick:330,271}{wait}{wait}{move:389,391}{wait}{wait}{wait}"},
     # the page grown to the right, and what is there
     "beyond": {"VNOMEN_OPEN": "tests/shots/beyond.vnomen", "VNOMEN_CANVAS_ZOOM": "0.5"},
+    "surfaces": {"VNOMEN_OPEN": "tests/shots/surfaces.vnomen"},
     "sums": {"VNOMEN_OPEN": "tests/shots/sums.vnomen"},
     "narrow": {"VNOMEN_OPEN": "examples/beam.vnomen", "VNOMEN_TAB": "units", "VNOMEN_ZOOM": "1.5"},
 }

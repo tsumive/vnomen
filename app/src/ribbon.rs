@@ -10,6 +10,7 @@ use eframe::egui::{
     self, Align2, Color32, FontId, ImageSource, Pos2, Rect, RichText, Sense, Stroke, StrokeKind,
     Ui, Vec2, pos2, vec2,
 };
+use engine::PlotForm;
 
 const RIBBON_HEIGHT: f32 = 66.0;
 const BIG_H: f32 = 66.0;
@@ -162,8 +163,12 @@ pub enum Action {
         row: bool,
         add: bool,
     },
-    /// Insert a 2-D plot under the selected region.
-    InsertPlot,
+    /// Insert a plot under the selected region.
+    InsertPlot(PlotForm),
+    /// Show the selected plot as curves, a surface or its contours.
+    PlotForm(PlotForm),
+    /// Show or leave out a part of the selected surface or contour plot.
+    PlotPart(PlotPart),
     /// `include` of a worksheet picked in a dialog.
     InsertInclude,
     /// A 3 × 3 table of text and formula cells.
@@ -230,6 +235,8 @@ pub struct RibbonContext {
     pub table: Option<TableContext>,
     /// Regions selected, and how many of them have an “=” to line up on.
     pub to_align: (usize, usize),
+    /// What the selected plot draws, and how a surface is drawn.
+    pub plot_form: (PlotForm, engine::SurfaceOptions),
     /// The selected plot's traces and how each is drawn.
     pub plot_traces: Vec<(String, engine::TraceStyle)>,
     /// Interface size chosen on the View tab (1.0 = as Windows).
@@ -917,15 +924,24 @@ fn insert_tab(ui: &mut Ui) -> Option<Action> {
         if big_button(ui, icons::TEXT, "Text", true, "Insert a text region (\")") {
             a = Some(Action::AddText);
         }
-        if big_button(
+        big_menu(
             ui,
             icons::PLOT,
             "Plot",
             true,
-            "Insert a 2-D plot (of the selected function, if any)",
-        ) {
-            a = Some(Action::InsertPlot);
-        }
+            "Insert a plot, of the selected function if there is one",
+            |ui| {
+                for (form, name) in [
+                    (PlotForm::Curve, "Curve"),
+                    (PlotForm::Surface, "Surface (3-D)"),
+                    (PlotForm::Contour, "Contour"),
+                ] {
+                    if pressed(&menu::item(ui, form_icon(form), name, "")) {
+                        a = Some(Action::InsertPlot(form));
+                    }
+                }
+            },
+        );
         if big_button(
             ui,
             icons::TABLE,
@@ -1226,9 +1242,54 @@ fn matrix_tab(ui: &mut Ui) -> Option<Action> {
     a
 }
 
+/// The parts of a surface or contour plot that can be left out.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PlotPart {
+    Mesh,
+    Floor,
+    Filled,
+    Heights,
+    Scale,
+}
+
+impl PlotPart {
+    pub fn toggle(self, o: &mut engine::SurfaceOptions) {
+        let part = match self {
+            PlotPart::Mesh => &mut o.mesh,
+            PlotPart::Floor => &mut o.floor,
+            PlotPart::Filled => &mut o.filled,
+            PlotPart::Heights => &mut o.labels,
+            PlotPart::Scale => &mut o.scale,
+        };
+        *part = !*part;
+    }
+}
+
+fn form_icon(form: PlotForm) -> ImageSource<'static> {
+    match form {
+        PlotForm::Curve => icons::PLOT,
+        PlotForm::Surface => icons::SURFACE,
+        PlotForm::Contour => icons::CONTOUR,
+    }
+}
+
 fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     let mut a = None;
     let on = c.plot_selected;
+    let form = c.plot_form.0;
+    let curve = form.is_curve();
+    group(ui, "Type", |ui| {
+        for f in PlotForm::ALL {
+            let tip = match f {
+                PlotForm::Curve => "Functions of x, and lists of points",
+                PlotForm::Surface => "A function of x and y in space, or a matrix of heights",
+                PlotForm::Contour => "Lines of equal height of a function of x and y",
+            };
+            if toggle_button(ui, form_icon(f), f.label(), form == f, tip) {
+                a = Some(Action::PlotForm(f));
+            }
+        }
+    });
     group(ui, "View", |ui| {
         ui.vertical(|ui| {
             if small_button(
@@ -1236,11 +1297,19 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
                 icons::ZOOM_IN,
                 "Zoom in",
                 on,
-                "Zoom in. On a selected plot the mouse works too:\n\
-                 Wheel: zoom (with Shift only x, with Ctrl only y)\n\
-                 Drag inside: pan\n\
-                 Drag the margin: move the plot; the corner: resize it\n\
-                 Double-click: fit y",
+                if form == PlotForm::Surface {
+                    "Zoom in. On a selected plot the mouse works too:\n\
+                     Wheel: zoom\n\
+                     Drag inside: turn the surface\n\
+                     Drag the edge: move the plot; the corner: resize it\n\
+                     Double-click: back to the usual view"
+                } else {
+                    "Zoom in. On a selected plot the mouse works too:\n\
+                     Wheel: zoom (with Shift only x, with Ctrl only y)\n\
+                     Drag inside: pan\n\
+                     Drag the margin: move the plot; the corner: resize it\n\
+                     Double-click: fit y"
+                },
             ) {
                 a = Some(Action::PlotZoom(0.8));
             }
@@ -1256,9 +1325,19 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             if small_button(
                 ui,
                 icons::ZOOM_RESET,
-                "Fit y",
+                match form {
+                    PlotForm::Curve => "Fit y",
+                    PlotForm::Surface => "Usual view",
+                    PlotForm::Contour => "Fit z",
+                },
                 on,
-                "Fit the y range to the curves (double-click the plot)",
+                match form {
+                    PlotForm::Curve => "Fit the y range to the curves (double-click the plot)",
+                    PlotForm::Surface => {
+                        "Seen from the usual side, all heights shown (double-click the plot)"
+                    }
+                    PlotForm::Contour => "Show all heights (double-click the plot)",
+                },
             ) {
                 a = Some(Action::PlotFit);
             }
@@ -1269,68 +1348,134 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
                 icons::RECALC,
                 "Reset view",
                 on,
-                "x from −10 to 10, y fitted",
+                if curve {
+                    "x from −10 to 10, y fitted"
+                } else {
+                    "x and y from −10 to 10, all heights"
+                },
             ) {
                 a = Some(Action::PlotReset);
             }
             if small_button(ui, icons::PLOT_GRID, "Grid", on, "Show or hide the grid") {
                 a = Some(Action::PlotToggle { grid: true });
             }
-            if small_button(ui, icons::LEGEND, "Legend", on, "Show or hide the legend") {
+            let (name, tip) = if curve {
+                ("Legend", "Show or hide the legend")
+            } else {
+                ("Name", "Show or hide the function in the corner")
+            };
+            if small_button(ui, icons::LEGEND, name, on, tip) {
                 a = Some(Action::PlotToggle { grid: false });
             }
         });
     });
-    group(ui, "Style", |ui| {
-        use engine::TraceStyle;
-        ui.vertical(|ui| {
-            if small_button(
-                ui,
-                icons::PLOT_LINE,
-                "Lines",
-                on,
-                "Draw every trace as a line",
-            ) {
-                a = Some(Action::PlotStyle(None, TraceStyle::Line));
-            }
-            if small_button(
-                ui,
-                icons::GRID,
-                "Dots (scatter)",
-                on,
-                "Draw every trace as dots, without lines: a scatter plot of point data",
-            ) {
-                a = Some(Action::PlotStyle(None, TraceStyle::Dots));
-            }
-            if small_button(
-                ui,
-                icons::PLOT_LINE_DOTS,
-                "Lines and dots",
-                on,
-                "Draw every trace as a line with a dot at each point",
-            ) {
-                a = Some(Action::PlotStyle(None, TraceStyle::Both));
-            }
-        });
-        ui.vertical(|ui| {
-            ui.add_enabled_ui(on && !c.plot_traces.is_empty(), |ui| {
-                ui.menu_button(RichText::new("Each trace ▾"), |ui| {
-                    for (k, (label, style)) in c.plot_traces.iter().enumerate() {
-                        ui.menu_button(format!("{label}  —  {}", style.label()), |ui| {
-                            for s in TraceStyle::ALL {
-                                if ui.dot(*style == s, s.label()).clicked() {
-                                    a = Some(Action::PlotStyle(Some(k), s));
-                                    ui.close();
-                                }
-                            }
-                        });
+    if !curve {
+        let o = &c.plot_form.1;
+        let parts: &[(PlotPart, bool, &str, &str)] = &if form == PlotForm::Surface {
+            [
+                (
+                    PlotPart::Mesh,
+                    o.mesh,
+                    "Mesh lines",
+                    "The edges of the pieces",
+                ),
+                (
+                    PlotPart::Floor,
+                    o.floor,
+                    "Floor contours",
+                    "Lines of equal height on the floor",
+                ),
+                (
+                    PlotPart::Scale,
+                    o.scale,
+                    "Colour scale",
+                    "Which colour is which height",
+                ),
+            ]
+        } else {
+            [
+                (
+                    PlotPart::Filled,
+                    o.filled,
+                    "Colours",
+                    "Colours between the lines",
+                ),
+                (
+                    PlotPart::Heights,
+                    o.labels,
+                    "Heights",
+                    "The height written on each line",
+                ),
+                (
+                    PlotPart::Scale,
+                    o.scale,
+                    "Colour scale",
+                    "Which colour is which height",
+                ),
+            ]
+        };
+        group(ui, "Show", |ui| {
+            ui.vertical(|ui| {
+                for (part, mut shown, name, tip) in parts.iter().copied() {
+                    if pressed(&ui.tick(&mut shown, name).on_hover_text(tip)) {
+                        a = Some(Action::PlotPart(part));
                     }
-                })
-                .response
-                .on_hover_text("Choose how each trace is drawn: a line, dots or both");
+                }
             });
         });
-    });
+    }
+    if curve {
+        group(ui, "Style", |ui| {
+            use engine::TraceStyle;
+            ui.vertical(|ui| {
+                if small_button(
+                    ui,
+                    icons::PLOT_LINE,
+                    "Lines",
+                    on,
+                    "Draw every trace as a line",
+                ) {
+                    a = Some(Action::PlotStyle(None, TraceStyle::Line));
+                }
+                if small_button(
+                    ui,
+                    icons::GRID,
+                    "Dots (scatter)",
+                    on,
+                    "Draw every trace as dots, without lines: a scatter plot of point data",
+                ) {
+                    a = Some(Action::PlotStyle(None, TraceStyle::Dots));
+                }
+                if small_button(
+                    ui,
+                    icons::PLOT_LINE_DOTS,
+                    "Lines and dots",
+                    on,
+                    "Draw every trace as a line with a dot at each point",
+                ) {
+                    a = Some(Action::PlotStyle(None, TraceStyle::Both));
+                }
+            });
+            ui.vertical(|ui| {
+                ui.add_enabled_ui(on && !c.plot_traces.is_empty(), |ui| {
+                    ui.menu_button(RichText::new("Each trace ▾"), |ui| {
+                        for (k, (label, style)) in c.plot_traces.iter().enumerate() {
+                            ui.menu_button(format!("{label}  —  {}", style.label()), |ui| {
+                                for s in TraceStyle::ALL {
+                                    if ui.dot(*style == s, s.label()).clicked() {
+                                        a = Some(Action::PlotStyle(Some(k), s));
+                                        ui.close();
+                                    }
+                                }
+                            });
+                        }
+                    })
+                    .response
+                    .on_hover_text("Choose how each trace is drawn: a line, dots or both");
+                });
+            });
+        });
+    }
     group(ui, "Report", |ui| {
         ui.vertical(|ui| {
             if small_button(
@@ -1338,7 +1483,11 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
                 icons::PAGE_SETUP,
                 "Axes & options",
                 on,
-                "Axis titles and units, log scales, a second y-axis, names of points",
+                if curve {
+                    "Axis titles and units, log scales, a second y-axis, names of points"
+                } else {
+                    "Axis titles, units and ranges, heights of the lines, fineness"
+                },
             ) {
                 a = Some(Action::PlotOptions);
             }

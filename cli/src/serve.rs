@@ -30,7 +30,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ),
     (
         "add_region",
-        "kind: math|text|plot|table; source | text | traces, x_min, x_max, y_min?, y_max?, styles? (auto|line|dots|both per trace), x_title?, y_title?, y2_title?, x_unit?, y_unit?, y2_unit?, x_log?, y_log?, y2_log?, right? (per trace: use the second y-axis), labels? (per trace: names of its points, \";\" between them) | cells (rows of texts; a formula cell begins with \"=\"), columns? ([{width, align}]), header_rows?, borders?; x?, y? (points)",
+        "kind: math|text|plot|table; source | text | traces, x_min, x_max, y_min?, y_max?, styles? (auto|line|dots|both per trace), form? (curve|surface|contour), surface? {z_title, z_unit, z_min, z_max, turn, tilt, mesh, floor, levels, level_count, filled, labels}, x_title?, y_title?, y2_title?, x_unit?, y_unit?, y2_unit?, x_log?, y_log?, y2_log?, right? (per trace: use the second y-axis), labels? (per trace: names of its points, \";\" between them) | cells (rows of texts; a formula cell begins with \"=\"), columns? ([{width, align}]), header_rows?, borders?; x?, y? (points)",
     ),
     ("update_region", "region_id; source (math) or text (text)"),
     ("remove_region", "region_id"),
@@ -128,6 +128,9 @@ impl Session {
         {
             for t in &mut p.traces {
                 t.segments.clear();
+            }
+            if let Some(m) = &mut p.mesh {
+                std::sync::Arc::make_mut(m).cells.clear();
             }
         }
         r
@@ -614,14 +617,25 @@ fn tools() -> Vec<(&'static str, &'static str, Json, &'static str)> {
         ),
         (
             "add_plot",
-            "Add a plot of functions of x to the worksheet.",
+            "Add a plot to the worksheet: functions of x, or one function of x and y as a surface or as contour lines.",
             json!({
                 "type": "object",
                 "properties": {
-                    "traces": { "type": "array", "items": { "type": "string" }, "description": "Functions of x, e.g. [\"sin(x)\", \"f\"]" },
+                    "traces": { "type": "array", "items": { "type": "string" }, "description": "Functions of x, e.g. [\"sin(x)\", \"f\"]; for a surface or contour plot one function of x and y, or a matrix of heights" },
+                    "form": { "enum": ["curve", "surface", "contour"] },
                     "x_min": { "type": "number" }, "x_max": { "type": "number" },
                     "y_min": { "type": "number" }, "y_max": { "type": "number" },
-                    "styles": { "type": "array", "items": { "enum": ["auto", "line", "dots", "both"] }, "description": "How each trace is drawn, in order: line, dots (a scatter plot of point data) or both" }
+                    "styles": { "type": "array", "items": { "enum": ["auto", "line", "dots", "both"] }, "description": "How each trace is drawn, in order: line, dots (a scatter plot of point data) or both" },
+                    "surface": { "type": "object", "description": "For a surface or contour plot", "properties": {
+                        "z_title": { "type": "string" }, "z_unit": { "type": "string" },
+                        "z_min": { "type": "number" }, "z_max": { "type": "number" },
+                        "turn": { "type": "number", "description": "Surface: seen from this side, in degrees" },
+                        "tilt": { "type": "number", "description": "Surface: degrees above the floor" },
+                        "mesh": { "type": "boolean" }, "floor": { "type": "boolean", "description": "Contour lines on the floor of a surface" },
+                        "levels": { "type": "array", "items": { "type": "number" }, "description": "Heights of the contour lines; without them about level_count round ones" },
+                        "level_count": { "type": "integer" },
+                        "filled": { "type": "boolean" }, "labels": { "type": "boolean" }
+                    } }
                 },
                 "required": ["traces", "x_min", "x_max"]
             }),

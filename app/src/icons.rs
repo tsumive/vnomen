@@ -26,6 +26,8 @@ pub const NATURAL: ImageSource<'static> = include_image!("../assets/icons/natura
 pub const NEW: ImageSource<'static> = include_image!("../assets/icons/new.svg");
 pub const OPEN: ImageSource<'static> = include_image!("../assets/icons/open.svg");
 pub const PLOT: ImageSource<'static> = include_image!("../assets/icons/plot.svg");
+pub const SURFACE: ImageSource<'static> = include_image!("../assets/icons/surface.svg");
+pub const CONTOUR: ImageSource<'static> = include_image!("../assets/icons/contour.svg");
 pub const PLOT_GRID: ImageSource<'static> = include_image!("../assets/icons/plot_grid.svg");
 pub const PLOT_LINE: ImageSource<'static> = include_image!("../assets/icons/plot_line.svg");
 pub const PLOT_LINE_DOTS: ImageSource<'static> =
@@ -216,16 +218,20 @@ fn accent(icon: &ImageSource<'_>) -> Option<(ImageSource<'static>, Role)> {
             Role::Slate,
         ),
         "pdf" => (include_image!("../assets/icons/accent/pdf.svg"), Role::Red),
-        "pi" => (
-            include_image!("../assets/icons/accent/pi.svg"),
-            Role::Purple,
-        ),
         "picture" => (
             include_image!("../assets/icons/accent/picture.svg"),
             Role::Green,
         ),
         "plot" => (
             include_image!("../assets/icons/accent/plot.svg"),
+            Role::Orange,
+        ),
+        "surface" => (
+            include_image!("../assets/icons/accent/surface.svg"),
+            Role::Orange,
+        ),
+        "contour" => (
+            include_image!("../assets/icons/accent/contour.svg"),
             Role::Orange,
         ),
         "power" => (

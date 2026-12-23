@@ -973,7 +973,13 @@ impl VnomenApp {
                     self.status = "Click inside a matrix first".into();
                 }
             }
-            Action::InsertPlot => self.insert_plot(),
+            Action::InsertPlot(form) => self.insert_plot(form),
+            Action::PlotForm(form) => {
+                self.plot_change(|s| s.set_form(form));
+            }
+            Action::PlotPart(part) => {
+                self.plot_change(|s| part.toggle(&mut s.surface));
+            }
             Action::InsertInclude => self.insert_include(),
             Action::InsertTable => self.insert_table(),
             Action::PlotZoom(f) => {
@@ -994,6 +1000,9 @@ impl VnomenApp {
                         (-10.0, 10.0)
                     };
                     (s.x_min, s.x_max) = x;
+                    if !s.form.is_curve() {
+                        (s.y_min, s.y_max) = (Some(x.0), Some(x.1));
+                    }
                     s.fit();
                 }) {
                     self.status = "Select a plot first".into();
@@ -1237,6 +1246,7 @@ impl VnomenApp {
                             e,
                             egui::Event::PointerMoved(_)
                                 | egui::Event::PointerButton { .. }
+                                | egui::Event::MouseWheel { .. }
                                 | egui::Event::ModifiersChanged(_)
                         )
                     });
@@ -1337,6 +1347,7 @@ impl VnomenApp {
                             .iter()
                             .any(|r| r.id == id && matches!(r.kind, engine::RegionKind::Plot(_)))
                     }),
+                    plot_form: self.plot_form(),
                     plot_traces: self
                         .selected
                         .and_then(|id| self.ws.regions.iter().find(|r| r.id == id))
@@ -1544,7 +1555,9 @@ impl VnomenApp {
 fn script_action(name: &str) -> Option<Action> {
     Some(match name {
         "fsa" => Action::ToggleFsaAll,
-        "plot" => Action::InsertPlot,
+        "plot" => Action::InsertPlot(engine::PlotForm::Curve),
+        "surface" => Action::InsertPlot(engine::PlotForm::Surface),
+        "contour" => Action::InsertPlot(engine::PlotForm::Contour),
         "table" => Action::InsertTable,
         "undo" => Action::Undo,
         "natural" => Action::ToggleNatural,

@@ -4,6 +4,7 @@
 //! looks the same in all of them.
 
 use crate::plot::{PlotData, PlotSpec};
+use crate::surface::PlotForm;
 
 /// One axis: the values it spans, on a linear or a log scale.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -131,12 +132,16 @@ impl Axes {
         } else {
             [-10.0, 10.0]
         };
+        // a surface has linear axes, and shows as much of y as of x
+        let curve = spec.form.is_curve();
+        let y_fitted = if curve {
+            data.map(|d| d.y_range)
+        } else {
+            Some(x)
+        };
         Self {
-            x: Axis::new(x, spec.x_log),
-            y: Axis::new(
-                pick(spec.y_min, spec.y_max, data.map(|d| d.y_range)),
-                spec.y_log,
-            ),
+            x: Axis::new(x, spec.x_log && curve),
+            y: Axis::new(pick(spec.y_min, spec.y_max, y_fitted), spec.y_log && curve),
             y2: data
                 .and_then(|d| d.y2_range)
                 .map(|fitted| Axis::new(pick(spec.y2_min, spec.y2_max, Some(fitted)), spec.y2_log)),
@@ -207,8 +212,17 @@ impl Frame {
         let title = |t: &str| if t.is_empty() { 0.0 } else { 17.0 };
         let right = match axes.y2 {
             Some(_) => 44.0 + title(&y2t),
-            None => 10.0,
+            None => crate::surface::scale_room(spec),
         };
+        if spec.form == PlotForm::Surface {
+            // its axes are in space: see `surface::draw`
+            return Self {
+                area: [4.0, 4.0, w - right, h - 4.0],
+                axes,
+                lines: Vec::new(),
+                labels: Vec::new(),
+            };
+        }
         let area = [50.0 + title(&yt), 8.0, w - right, h - 24.0 - title(&xt)];
         let [l, t, r, b] = area;
         let (pw, ph) = (r - l, b - t);

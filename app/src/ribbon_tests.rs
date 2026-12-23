@@ -41,6 +41,7 @@ fn context() -> RibbonContext {
             align: Default::default(),
         }),
         to_align: (3, 3),
+        plot_form: Default::default(),
         plot_traces: vec![("sin(x)".into(), engine::TraceStyle::Line)],
         ui_scale: 1.0,
         os_scale: 1.0,
@@ -93,9 +94,13 @@ fn draw(egui_ctx: &egui::Context, c: &RibbonContext, tab: Tab) -> (Option<Action
 
 /// Every action of the ribbon, and the tabs it is on.
 fn all_actions() -> HashMap<String, Vec<Tab>> {
-    let (egui_ctx, c) = (egui::Context::default(), context());
+    let (egui_ctx, mut c) = (egui::Context::default(), context());
     let mut found: HashMap<String, Vec<Tab>> = HashMap::new();
-    for tab in TABS {
+    // the Plot tab has other commands for a surface and for contours
+    let forms = [PlotForm::Surface, PlotForm::Contour].map(|f| (Tab::Plot, f));
+    for (tab, form) in TABS.map(|t| (t, PlotForm::Curve)).into_iter().chain(forms) {
+        c.plot_form.0 = form;
+        let mut here = std::collections::HashSet::new();
         for k in 0.. {
             PRESS.set(Some((k, 0)));
             let (action, _) = draw(&egui_ctx, &c, tab);
@@ -104,7 +109,9 @@ fn all_actions() -> HashMap<String, Vec<Tab>> {
                 break;
             }
             let action = action.unwrap_or_else(|| panic!("button {k} of {tab:?} does nothing"));
-            found.entry(name(&action)).or_default().push(tab);
+            let name = name(&action);
+            assert!(here.insert(name.clone()), "{name} is twice on {tab:?}");
+            found.entry(name).or_default().push(tab);
         }
     }
     found
@@ -125,7 +132,7 @@ fn name(a: &Action) -> String {
 fn each_command_is_on_the_ribbon_once() {
     let twice: Vec<_> = all_actions()
         .into_iter()
-        .filter(|(_, tabs)| tabs.len() > 1)
+        .filter(|(_, tabs)| tabs.iter().any(|t| *t != tabs[0]))
         .collect();
     assert!(twice.is_empty(), "{twice:?}");
 }
@@ -135,7 +142,7 @@ fn each_command_is_on_the_ribbon_once() {
 const OF_0_5_1: &str = "New|Open|Save|Print|Undo|Redo|Delete|CopyResults|Find|Recalculate|ToggleAutoCalc\
     |Text(Bold)|Text(Italic)|Text(Underline)|Text(Super)|Text(Sub)\
     |Text(Align(Left))|Text(Align(Center))|Text(Align(Right))|Text(Align(Justify))\
-    |AddMath|AddText|InsertPlot|InsertTable|InsertInclude|InsertPictureFile|PastePicture\
+    |AddMath|AddText|InsertPlot(Curve)|InsertTable|InsertInclude|InsertPictureFile|PastePicture\
     |InsertMatrix { rows: 2, cols: 2 }|InsertMatrix { rows: 3, cols: 1 }\
     |MatrixEdit { row: true, add: true }|MatrixEdit { row: true, add: false }\
     |MatrixEdit { row: false, add: true }|MatrixEdit { row: false, add: false }\

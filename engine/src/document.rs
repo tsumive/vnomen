@@ -32,7 +32,8 @@ pub fn version_of(ws: &Worksheet) -> u32 {
     // without a word, so its curves would read wrong
     let new = ws.regions.iter().any(|r| match &r.kind {
         crate::RegionKind::Plot(p) => {
-            p.right.contains(&true)
+            !p.form.is_curve()
+                || p.right.contains(&true)
                 || [&p.x_unit, &p.y_unit, &p.y2_unit]
                     .iter()
                     .any(|u| !u.trim().is_empty())

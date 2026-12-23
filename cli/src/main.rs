@@ -28,6 +28,11 @@ USAGE:
                [--x-log] [--y-log] [--size WxH] [--svg FILE] [--json]
                             plot expressions in x; arguments with ':=' are
                             definitions run first (e.g. 'f(x) := x^2')
+    vnomen-cli plot --surface | --contour <FUNCTION OF x AND y> [...]
+               [--zmin E] [--zmax F] [--z-title T] [--z-unit U] [--levels A,B,...]
+               [--turn DEG] [--tilt DEG] [--floor] [--lines]
+                            a surface in space, or its lines of equal height
+                            (--lines: without colours between them)
     vnomen-cli repl              interactive session
     vnomen-cli serve --stdio [--plot-points]
                             JSON-lines protocol for programs and AI agents: one
@@ -45,6 +50,8 @@ STATEMENTS are separated by newlines or ';'.
     f(x) =              evaluate and show (also 'f(x) = ?' or just 'f(x)')
     # comment           ignored text line
     @plot sin(x); cos(x) | -5, 5    a plot region (traces | x range [, y range])
+    @surface x*y | -2, 2, -1, 1     a surface in space (function | x range, y range)
+    @contour x*y | -2, 2, -1, 1     its lines of equal height
 
 OUTPUT:
     text (default): one line per evaluated expression, e.g. 'f(x) = 26'
@@ -258,13 +265,30 @@ fn plot_command(args: &[String], opts: &Opts) -> Result<ExitCode, String> {
             "--to" => spec.x_max = num("--to", it.next())?,
             "--ymin" => spec.y_min = Some(num("--ymin", it.next())?),
             "--ymax" => spec.y_max = Some(num("--ymax", it.next())?),
+            "--surface" => spec.form = engine::PlotForm::Surface,
+            "--contour" => spec.form = engine::PlotForm::Contour,
+            "--zmin" => spec.surface.z_min = Some(num("--zmin", it.next())?),
+            "--zmax" => spec.surface.z_max = Some(num("--zmax", it.next())?),
+            "--turn" => spec.surface.turn = num("--turn", it.next())?,
+            "--tilt" => spec.surface.tilt = num("--tilt", it.next())?.clamp(-90.0, 90.0),
+            "--floor" => spec.surface.floor = true,
+            "--lines" => spec.surface.filled = false,
+            "--levels" => {
+                let v = it.next().ok_or("--levels needs heights, e.g. 0,5,10")?;
+                for level in v.split(',') {
+                    let level = num("--levels", Some(&level.trim().to_string()))?;
+                    spec.surface.levels.push(level);
+                }
+            }
             "--x-log" => spec.x_log = true,
             "--y-log" => spec.y_log = true,
-            "--x-title" | "--y-title" | "--x-unit" | "--y-unit" => {
+            "--x-title" | "--y-title" | "--z-title" | "--x-unit" | "--y-unit" | "--z-unit" => {
                 let v = it.next().ok_or(format!("{a} needs a value"))?.clone();
                 match a.as_str() {
                     "--x-title" => spec.x_title = v,
                     "--y-title" => spec.y_title = v,
+                    "--z-title" => spec.surface.z_title = v,
+                    "--z-unit" => spec.surface.z_unit = v,
                     "--x-unit" => spec.x_unit = v,
                     _ => spec.y_unit = v,
                 }
@@ -332,6 +356,7 @@ fn plot_command(args: &[String], opts: &Opts) -> Result<ExitCode, String> {
         for t in &data.traces {
             match &t.error {
                 Some(e) => println!("{}: error: {e}", t.label),
+                None if data.mesh.is_some() => {}
                 None => {
                     let n: usize = t.segments.iter().map(Vec::len).sum();
                     println!("{}: {n} points in {} piece(s)", t.label, t.segments.len());
@@ -341,6 +366,10 @@ fn plot_command(args: &[String], opts: &Opts) -> Result<ExitCode, String> {
         let [x0, x1] = data.x_range;
         let [y0, y1] = data.y_range;
         println!("x from {x0} to {x1}, y from {y0:.6} to {y1:.6}");
+        if let Some(m) = &data.mesh {
+            let [z0, z1] = m.z_range;
+            println!("z from {z0:.6} to {z1:.6}, {} pieces", m.cells.len());
+        }
         match &svg_path {
             Some(p) => println!("wrote {p}"),
             None => println!("(use --svg FILE to save the picture, --json for the points)"),

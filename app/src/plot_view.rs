@@ -10,13 +10,15 @@ use crate::math_render::MathLayout;
 use crate::{icons, menu};
 use eframe::egui::epaint::TextShape;
 use eframe::egui::{
-    self, Align2, Color32, CursorIcon, DragValue, FontId, Id, Painter, Pos2, Rect, Sense, Shape,
-    Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2, pos2, vec2,
+    self, Align2, Color32, CursorIcon, DragValue, FontId, Id, Mesh, Painter, Pos2, Rect, Sense,
+    Shape, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 use engine::axis::{Align, Axes, Axis, Frame, Label, LineKind, NUMBER_SIZE, TITLE_SIZE};
 use engine::plot::{RIGHT_AXIS, TraceStyle};
+use engine::surface::{Item, Paint, Picture, PlotForm, SurfaceOptions};
 use engine::worksheet::split_statements;
 use engine::{PlotData, PlotSpec, RegionKind, RegionResult};
+use std::sync::Arc;
 
 /// Height of the trace/range editor under a plot being edited.
 pub const PANEL_H: f32 = 62.0;
@@ -28,15 +30,18 @@ pub fn trace_color(k: usize) -> Color32 {
 
 /// A plot as laid out on the screen: the engine's [`Frame`] at a place and zoom.
 struct Placed {
+    /// Of the region.
+    id: u64,
     frame: Frame,
     at: Pos2,
     z: f32,
 }
 
 impl Placed {
-    fn new(outer: Rect, spec: &PlotSpec, data: Option<&PlotData>, z: f32) -> Self {
+    fn new(id: u64, outer: Rect, spec: &PlotSpec, data: Option<&PlotData>, z: f32) -> Self {
         let size = outer.size() / z;
         Self {
+            id,
             frame: Frame::new(spec, data, size.x as f64, size.y as f64),
             at: outer.min,
             z,
@@ -82,7 +87,10 @@ fn paint(
     };
     let font = FontId::proportional(NUMBER_SIZE as f32 * z);
 
-    painter.rect_filled(area, 0, bg);
+    let space = spec.form == PlotForm::Surface;
+    if !space {
+        painter.rect_filled(area, 0, bg);
+    }
     for (kind, a, b) in &placed.frame.lines {
         let gray = match kind {
             LineKind::Grid => grid,
@@ -94,12 +102,26 @@ fn paint(
             Stroke::new(1.0, Color32::from_gray(gray)),
         );
     }
-    painter.rect_stroke(
-        area,
-        0,
-        Stroke::new(1.0, Color32::from_gray(axis)),
-        StrokeKind::Outside,
-    );
+    if !spec.form.is_curve() {
+        let picture = picture(painter.ctx(), placed, spec, data);
+        let look = |p: Paint| match p {
+            Paint::Grid => Color32::from_gray(grid),
+            Paint::Axis => Color32::from_gray(axis),
+            Paint::Text => text,
+            Paint::Rgb([r, g, b]) => Color32::from_rgb(r, g, b),
+        };
+        let inside = painter.with_clip_rect(area.intersect(painter.clip_rect()));
+        paint_items(&inside, placed, &picture.inside, look);
+        paint_items(painter, placed, &picture.scale, look);
+    }
+    if !space {
+        painter.rect_stroke(
+            area,
+            0,
+            Stroke::new(1.0, Color32::from_gray(axis)),
+            StrokeKind::Outside,
+        );
+    }
     for l in placed.frame.labels.iter().filter(|l| l.trace.is_none()) {
         paint_label(painter, placed, l, text);
     }
@@ -191,10 +213,21 @@ fn paint(
             };
             let back = Rect::from_min_size(
                 pos2(x - 3.0 * z, y - 1.0),
-                vec2(size.x + 30.0 * z, size.y + 2.0),
+                vec2(
+                    size.x + if spec.form.is_curve() { 30.0 } else { 6.0 } * z,
+                    size.y + 2.0,
+                ),
             );
-            painter.rect_filled(back, 2, bg.gamma_multiply(0.85));
+            if !space {
+                painter.rect_filled(back, 2, bg.gamma_multiply(0.85));
+            }
             let mid = y + size.y / 2.0;
+            if !spec.form.is_curve() {
+                // the colours are on the scale
+                draw(pos2(x, y));
+                y += size.y + 3.0 * z;
+                continue;
+            }
             if t.line {
                 painter.line_segment(
                     [pos2(x, mid), pos2(x + 18.0 * z, mid)],
@@ -207,6 +240,96 @@ fn paint(
             draw(pos2(x + 23.0 * z, y));
             y += size.y + 3.0 * z;
         }
+    }
+}
+
+/// A finished picture, and what it was made from.
+#[derive(Clone)]
+struct Finished {
+    spec: PlotSpec,
+    mesh: Arc<engine::surface::Mesh>,
+    area: [f64; 4],
+    picture: Arc<Picture>,
+}
+
+/// The picture of a surface or contour plot: the last one while nothing in it
+/// has changed (contours of a fine mesh take some milliseconds).
+fn picture(
+    ctx: &egui::Context,
+    placed: &Placed,
+    spec: &PlotSpec,
+    data: Option<&PlotData>,
+) -> Arc<Picture> {
+    let draw = || Arc::new(engine::surface::draw(spec, data, &placed.frame));
+    let Some(mesh) = data.and_then(|d| d.mesh.as_ref()) else {
+        return draw();
+    };
+    let key = Id::unique(("vnomen-picture", placed.id));
+    let last = ctx.data(|d| d.get_temp::<Finished>(key));
+    if let Some(l) = last
+        && Arc::ptr_eq(&l.mesh, mesh)
+        && l.area == placed.frame.area
+        && l.spec == *spec
+    {
+        return l.picture;
+    }
+    let picture = draw();
+    let finished = Finished {
+        spec: spec.clone(),
+        mesh: mesh.clone(),
+        area: placed.frame.area,
+        picture: picture.clone(),
+    };
+    ctx.data_mut(|d| d.insert_temp(key, finished));
+    picture
+}
+
+/// Draw the pieces of a surface or contour plot, back to front.
+fn paint_items(
+    painter: &Painter,
+    placed: &Placed,
+    items: &[Item],
+    look: impl Fn(Paint) -> Color32,
+) {
+    // neighbouring pieces in one mesh, without soft edges that would show as hairlines
+    let mut fills = Mesh::default();
+    for item in items {
+        if let Item::Fill { pts, rgb, edge } = item {
+            let color = look(Paint::Rgb(*rgb));
+            let first = fills.vertices.len() as u32;
+            let pts: Vec<Pos2> = pts.iter().map(|p| placed.pos(*p)).collect();
+            for p in &pts {
+                fills.colored_vertex(*p, color);
+            }
+            for k in 2..pts.len() as u32 {
+                fills.add_triangle(first, first + k - 1, first + k);
+            }
+            if let Some(edge) = edge {
+                painter.add(Shape::mesh(std::mem::take(&mut fills)));
+                let line = Stroke::new(0.6 * placed.z, look(Paint::Rgb(*edge)));
+                // side by side, not as one path: that has long spikes at sharp corners
+                for (k, p) in pts.iter().enumerate() {
+                    painter.line_segment([*p, pts[(k + 1) % pts.len()]], line);
+                }
+            }
+            continue;
+        }
+        if !fills.is_empty() {
+            painter.add(Shape::mesh(std::mem::take(&mut fills)));
+        }
+        match item {
+            Item::Line { pts, paint, width } => {
+                let mut pts: Vec<Pos2> = pts.iter().map(|p| placed.pos(*p)).collect();
+                pts.dedup_by(|a, b| (*a - *b).length_sq() < 0.01);
+                let line = Stroke::new(*width as f32 * placed.z.max(0.8), look(*paint));
+                painter.add(Shape::line(pts, line));
+            }
+            Item::Text(l, paint) => paint_label(painter, placed, l, look(*paint)),
+            Item::Fill { .. } => {}
+        }
+    }
+    if !fills.is_empty() {
+        painter.add(Shape::mesh(fills));
     }
 }
 
@@ -266,7 +389,28 @@ impl VnomenApp {
         let Some(axes) = self.selected.and_then(|id| self.plot_axes(id)) else {
             return false;
         };
-        self.plot_change(|s| s.zoom(&axes, factor, Some(0.5), Some(0.5)))
+        let fixed = self.selected.is_some_and(|id| self.of_matrix(id));
+        self.plot_change(|s| match s.form {
+            PlotForm::Surface => s.surface.zoom_by(factor),
+            _ if fixed => {}
+            _ => s.zoom(&axes, factor, Some(0.5), Some(0.5)),
+        })
+    }
+
+    /// Plot `id` shows a matrix of heights: it fills the ranges, whatever they are.
+    fn of_matrix(&self, id: u64) -> bool {
+        let data = self.results.get(&id).and_then(|r| r.plot.as_ref());
+        data.and_then(|d| d.mesh.as_ref()).is_some_and(|m| m.matrix)
+    }
+
+    /// The form of the selected plot, and how its surface is drawn.
+    pub(crate) fn plot_form(&self) -> (PlotForm, SurfaceOptions) {
+        let id = self.selected;
+        let region = self.ws.regions.iter().find(|r| Some(r.id) == id);
+        match region.map(|r| &r.kind) {
+            Some(RegionKind::Plot(s)) => (s.form, s.surface.clone()),
+            _ => Default::default(),
+        }
     }
 
     /// Put the selected plot on the clipboard as a picture, as Word gets it.
@@ -339,14 +483,14 @@ impl VnomenApp {
     }
 
     /// Insert → Plot: a new plot under the selected region (or at the end),
-    /// plotting the selected function if it has one parameter.
-    pub(crate) fn insert_plot(&mut self) {
+    /// plotting the selected function if it has one parameter, or two for a surface.
+    pub(crate) fn insert_plot(&mut self, form: PlotForm) {
         let trace =
             self.selected.and_then(
                 |id| match &self.ws.regions.iter().find(|r| r.id == id)?.kind {
                     RegionKind::Math { source } => match engine::parse_statement(source) {
-                        Ok(Some(engine::Stmt::FnDef { name, params, .. })) if params.len() == 1 => {
-                            Some(name)
+                        Ok(Some(engine::Stmt::FnDef { name, params, .. })) => {
+                            Some((name, params.len()))
                         }
                         _ => None,
                     },
@@ -356,10 +500,23 @@ impl VnomenApp {
         self.stop_editing();
         self.prune_empty(None);
         let at = self.spot_below_selection();
-        let spec = PlotSpec {
-            traces: trace.into_iter().collect(),
+        // a function of two variables is a surface
+        let form = match (&trace, form) {
+            (Some((_, 2)), PlotForm::Curve) => PlotForm::Surface,
+            _ => form,
+        };
+        let params = if form.is_curve() { 1 } else { 2 };
+        let mut spec = PlotSpec {
+            traces: (trace.into_iter())
+                .filter(|t| t.1 == params)
+                .map(|t| t.0)
+                .collect(),
             ..PlotSpec::default()
         };
+        if !form.is_curve() {
+            (spec.x_min, spec.x_max, spec.height) = (-5.0, 5.0, 280.0);
+        }
+        spec.set_form(form);
         let before = self.ws.clone();
         self.clear_spot(Rect::from_min_size(
             at,
@@ -399,15 +556,19 @@ impl VnomenApp {
         let z = self.canvas_zoom;
         let outer = Rect::from_min_size(top_left, vec2(spec.width, spec.height).max(MIN_SIZE) * z);
         let data = result.and_then(|r| r.plot.as_ref());
-        let placed = Placed::new(outer, spec, data, z);
+        let placed = Placed::new(id, outer, spec, data, z);
         let area = placed.area();
         // new axes: on their way (only drawn; the mouse works on the new ones)
-        let moving = data.filter(|_| !self.printing).and_then(|d| {
-            let held = ui.input(|i| {
-                i.pointer.any_down() || i.smooth_scroll_delta != Vec2::ZERO || i.zoom_delta() != 1.0
+        let moving = data
+            .filter(|_| !self.printing && spec.form.is_curve())
+            .and_then(|d| {
+                let held = ui.input(|i| {
+                    i.pointer.any_down()
+                        || i.smooth_scroll_delta != Vec2::ZERO
+                        || i.zoom_delta() != 1.0
+                });
+                self.motion.plot(ui.ctx(), id, &placed.frame.axes, d, held)
             });
-            self.motion.plot(ui.ctx(), id, &placed.frame.axes, d, held)
-        });
         if let Some((axes, old)) = moving {
             let mut shown = spec.clone();
             (shown.x_min, shown.x_max) = (axes.x.min, axes.x.max);
@@ -416,7 +577,7 @@ impl VnomenApp {
                 (shown.y2_min, shown.y2_max) = (Some(y2.min), Some(y2.max));
             }
             let data = old.as_ref().or(data);
-            let placed = Placed::new(outer, &shown, data, z);
+            let placed = Placed::new(id, outer, &shown, data, z);
             paint(ui.painter(), &placed, &shown, data, ui.visuals());
         } else {
             paint(ui.painter(), &placed, spec, data, ui.visuals());
@@ -426,7 +587,11 @@ impl VnomenApp {
             ui.painter().text(
                 area.center(),
                 Align2::CENTER_CENTER,
-                "click, then type functions of x",
+                if spec.form.is_curve() {
+                    "click, then type functions of x"
+                } else {
+                    "click, then type a function of x and y"
+                },
                 FontId::proportional(11.0 * z),
                 ui.visuals().weak_text_color(),
             );
@@ -531,11 +696,18 @@ impl VnomenApp {
             if self.plot_pan {
                 ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
                 let axes = placed.frame.axes;
+                let fixed = self.of_matrix(id);
                 if let Some(s) = self.plot_spec_mut(id) {
-                    let (tx, ty) = (-d.x / area.width(), d.y / area.height());
-                    s.pan(&axes, tx as f64, ty as f64);
+                    if s.form == PlotForm::Surface {
+                        // only seen from another side: nothing to calculate
+                        let d = d / z;
+                        s.surface.turn_by(d.x as f64, d.y as f64);
+                    } else if !fixed {
+                        let (tx, ty) = (-d.x / area.width(), d.y / area.height());
+                        s.pan(&axes, tx as f64, ty as f64);
+                        self.dirty = true;
+                    }
                 }
-                self.dirty = true;
             } else {
                 let alt = ui.input(|i| i.modifiers.alt);
                 ui.ctx().set_cursor_icon(if alt {
@@ -572,15 +744,20 @@ impl VnomenApp {
                 let (tx, ty) = placed.along(p);
                 let (shift, ctrl) = ui.input(|i| (i.modifiers.shift, i.modifiers.command));
                 let axes = placed.frame.axes;
+                let fixed = self.of_matrix(id);
                 if let Some(s) = self.plot_spec_mut(id) {
-                    // Shift: x only; Ctrl: y only
-                    s.zoom(&axes, factor, (!ctrl).then_some(tx), (!shift).then_some(ty));
+                    if s.form == PlotForm::Surface {
+                        s.surface.zoom_by(factor);
+                    } else if !fixed {
+                        // Shift: x only; Ctrl: y only
+                        s.zoom(&axes, factor, (!ctrl).then_some(tx), (!shift).then_some(ty));
+                        self.dirty = true;
+                    }
                 }
                 ui.ctx().input_mut(|i| {
                     i.smooth_scroll_delta = Vec2::ZERO;
                 });
                 self.plot_wheel = true;
-                self.dirty = true;
             }
         }
 
@@ -642,12 +819,17 @@ impl VnomenApp {
             scale_style(ui, z);
             ui.spacing_mut().item_spacing.y = 5.0 * z;
             ui.horizontal(|ui| {
-                ui.label("y =").on_hover_text("Functions of x, separated by ';' — e.g. sin(x); x^2/10; f — or a matrix of points");
+                let curve = spec.form.is_curve();
+                if curve {
+                    ui.label("y =").on_hover_text("Functions of x, separated by ';' — e.g. sin(x); x^2/10; f — or a matrix of points");
+                } else {
+                    ui.label("z =").on_hover_text("One function of x and y — e.g. sin(x)*cos(y); f — or a matrix of heights: columns along x, rows along y");
+                }
                 let w = ui.available_width();
                 let te = ui.add(
                     TextEdit::singleline(&mut buf)
                         .id(Id::unique(("vnomen-plot-traces", id)))
-                        .hint_text("sin(x); x^2/10; f")
+                        .hint_text(if curve { "sin(x); x^2/10; f" } else { "sin(x)*cos(y)" })
                         .desired_width(w),
                 );
                 if focus {
@@ -664,6 +846,19 @@ impl VnomenApp {
                 ui.add(DragValue::new(&mut new.x_min).speed(speed).max_decimals(6));
                 ui.label("to");
                 ui.add(DragValue::new(&mut new.x_max).speed(speed).max_decimals(6));
+                if !spec.form.is_curve() {
+                    let (mut a, mut b) = (new.y_min.unwrap_or(spec.x_min), new.y_max.unwrap_or(spec.x_max));
+                    let was = (a, b);
+                    let speed = ((b - a).abs() * 0.005).max(1e-9);
+                    ui.separator();
+                    ui.label("y from");
+                    ui.add(DragValue::new(&mut a).speed(speed).max_decimals(6));
+                    ui.label("to");
+                    ui.add(DragValue::new(&mut b).speed(speed).max_decimals(6));
+                    if (a, b) != was {
+                        (new.y_min, new.y_max) = (Some(a), Some(b));
+                    }
+                }
                 ui.separator();
                 if ui
                     .button("Options…")
@@ -671,6 +866,9 @@ impl VnomenApp {
                     .clicked()
                 {
                     self.plot_options.open = true;
+                }
+                if !spec.form.is_curve() {
+                    return;
                 }
                 ui.separator();
                 let mut auto = new.y_min.is_none() && new.y_max.is_none();
@@ -718,6 +916,8 @@ impl VnomenApp {
 #[derive(Default)]
 pub(crate) struct PlotOptions {
     pub open: bool,
+    /// The heights of the contour lines, as typed.
+    levels: Option<(u64, String)>,
     /// When the last change was made here (see `UNDO_PAUSE`).
     changed_at: Option<f64>,
 }
@@ -731,13 +931,23 @@ impl VnomenApp {
         let plot = self
             .selected
             .and_then(|id| Some((id, self.plot_spec_mut(id)?.clone())));
-        let axes = plot.as_ref().and_then(|(id, _)| self.plot_axes(*id));
+        let id = plot.as_ref().map(|p| p.0);
+        let axes = id.and_then(|id| self.plot_axes(id));
+        let z = id
+            .and_then(|id| self.results.get(&id)?.plot.as_ref()?.mesh.as_ref())
+            .map(|m| Axis::new(m.z_range, false));
         let errors = plot
             .as_ref()
             .and_then(|(id, _)| self.results.get(id)?.error.as_ref())
             .map(|e| e.message.clone());
         let mut copy = false;
         let mut new = plot.as_ref().map(|p| p.1.clone());
+        let mut typed = (plot.as_ref()).map_or(String::new(), |(id, s)| {
+            match self.plot_options.levels.take() {
+                Some((of, text)) if of == *id && parse_levels(&text) == s.surface.levels => text,
+                _ => levels_text(&s.surface.levels),
+            }
+        });
         crate::dialogs::tool_window(ctx, self.canvas_rect, "Plot options", 560.0)
             .open(&mut open)
             .resizable(false)
@@ -746,10 +956,16 @@ impl VnomenApp {
                     ui.weak("Select a plot to change it.");
                     return;
                 };
-                axes_ui(ui, spec, &axes);
+                form_ui(ui, spec);
+                ui.add_space(6.0);
+                axes_ui(ui, spec, &axes, z);
                 ui.add_space(8.0);
                 ui.separator();
-                traces_ui(ui, spec);
+                if spec.form.is_curve() {
+                    traces_ui(ui, spec);
+                } else {
+                    surface_ui(ui, spec, &mut typed);
+                }
                 ui.add_space(6.0);
                 if let Some(e) = errors {
                     ui.add(
@@ -760,7 +976,8 @@ impl VnomenApp {
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.tick(&mut spec.grid, "Grid");
-                    ui.tick(&mut spec.legend, "Legend");
+                    let curve = spec.form.is_curve();
+                    ui.tick(&mut spec.legend, if curve { "Legend" } else { "Name" });
                     copy = ui
                         .button("Copy as picture")
                         .on_hover_text("For Word, PowerPoint, e-mail and other programs")
@@ -783,6 +1000,7 @@ impl VnomenApp {
             }
             self.dirty = true;
         }
+        self.plot_options.levels = id.map(|id| (id, typed));
         if copy {
             self.copy_plot_picture();
         }
@@ -793,13 +1011,87 @@ impl VnomenApp {
     }
 }
 
+/// `0; 2.5; 5` as numbers; what is not one is left out.
+fn parse_levels(text: &str) -> Vec<f64> {
+    (text.split([';', ' ']))
+        .filter_map(|t| t.trim().replace(',', ".").parse().ok())
+        .filter(|v: &f64| v.is_finite())
+        .collect()
+}
+
+fn levels_text(levels: &[f64]) -> String {
+    let texts: Vec<String> = levels.iter().map(f64::to_string).collect();
+    texts.join("; ")
+}
+
+/// Curves, a surface or its contours.
+fn form_ui(ui: &mut Ui, s: &mut PlotSpec) {
+    ui.horizontal(|ui| {
+        for form in PlotForm::ALL {
+            if ui.dot(s.form == form, form.label()).clicked() {
+                s.set_form(form);
+            }
+        }
+    });
+}
+
+/// How a surface or its contours are drawn.
+fn surface_ui(ui: &mut Ui, s: &mut PlotSpec, levels: &mut String) {
+    if s.traces.is_empty() {
+        ui.weak("Nothing to show yet: click the plot and type a function of x and y.");
+    }
+    let (form, contour) = (s.form, s.form == PlotForm::Contour);
+    let o = &mut s.surface;
+    ui.horizontal(|ui| {
+        if contour {
+            ui.tick(&mut o.filled, "Colours between the lines");
+            ui.tick(&mut o.labels, "Heights on the lines");
+        } else {
+            ui.tick(&mut o.mesh, "Mesh lines");
+            ui.tick(&mut o.floor, "Contours on the floor");
+        }
+        ui.tick(&mut o.scale, "Colour scale");
+    });
+    ui.add_space(4.0);
+    egui::Grid::new("vnomen-surface-options")
+        .num_columns(2)
+        .spacing([10.0, 6.0])
+        .show(ui, |ui| {
+            if contour || o.floor {
+                ui.label("Lines");
+                ui.horizontal(|ui| {
+                    ui.add_enabled_ui(o.levels.is_empty(), |ui| {
+                        ui.label("about");
+                        ui.add(DragValue::new(&mut o.level_count).range(1..=60).speed(0.1));
+                    });
+                    ui.label("or at");
+                    let typed = TextEdit::singleline(levels).hint_text("0; 2.5; 5");
+                    if ui.add_sized([220.0, 20.0], typed).changed() {
+                        o.levels = parse_levels(levels);
+                    }
+                });
+                ui.end_row();
+            }
+            ui.label("Fineness");
+            let mut n = o.cells(form);
+            let pieces = DragValue::new(&mut n)
+                .range(4..=engine::surface::MAX_CELLS)
+                .suffix(" pieces along each axis");
+            if ui.add(pieces).changed() {
+                o.fineness = Some(n);
+            }
+            ui.end_row();
+        });
+}
+
 /// Title, unit, scale and range of each axis.
-fn axes_ui(ui: &mut Ui, s: &mut PlotSpec, axes: &Axes) {
+fn axes_ui(ui: &mut Ui, s: &mut PlotSpec, axes: &Axes, z: Option<Axis>) {
     egui::Grid::new("vnomen-plot-axes")
         .num_columns(5)
         .spacing([10.0, 6.0])
         .show(ui, |ui| {
-            for head in ["", "Title", "Unit", "Scale", "Range"] {
+            let scale = if s.form.is_curve() { "Scale" } else { "" };
+            for head in ["", "Title", "Unit", scale, "Range"] {
                 ui.strong(head);
             }
             ui.end_row();
@@ -818,7 +1110,10 @@ fn axes_ui(ui: &mut Ui, s: &mut PlotSpec, axes: &Axes) {
             ui.label("x");
             text(ui, &mut s.x_title, 170.0, "");
             text(ui, &mut s.x_unit, 70.0, "e.g. m");
-            if ui.tick(&mut s.x_log, "log").changed() && s.x_log && s.x_min <= 0.0 {
+            let curve = s.form.is_curve();
+            if !curve {
+                ui.label("");
+            } else if ui.tick(&mut s.x_log, "log").changed() && s.x_log && s.x_min <= 0.0 {
                 // a log scale starts above zero
                 s.x_max = if s.x_max > 0.0 { s.x_max } else { 100.0 };
                 s.x_min = s.x_max / 1000.0;
@@ -832,6 +1127,23 @@ fn axes_ui(ui: &mut Ui, s: &mut PlotSpec, axes: &Axes) {
                 }
             });
             ui.end_row();
+            if !curve {
+                ui.label("y");
+                text(ui, &mut s.y_title, 170.0, "");
+                text(ui, &mut s.y_unit, 70.0, "e.g. m");
+                ui.label("");
+                ui.horizontal(|ui| {
+                    let (mut a, mut b) = (axes.y.min, axes.y.max);
+                    number(ui, &mut a, &axes.y);
+                    ui.label("to");
+                    number(ui, &mut b, &axes.y);
+                    if (a, b) != (axes.y.min, axes.y.max) {
+                        (s.y_min, s.y_max) = (Some(a), Some(b.max(a + 1e-6)));
+                    }
+                });
+                ui.end_row();
+            }
+            let mut no_log = false;
             let has_right = s.right.contains(&true);
             let rows = [
                 (
@@ -852,15 +1164,26 @@ fn axes_ui(ui: &mut Ui, s: &mut PlotSpec, axes: &Axes) {
                     &mut s.y2_max,
                     axes.y2,
                 ),
+                (
+                    "z",
+                    &mut s.surface.z_title,
+                    &mut s.surface.z_unit,
+                    &mut no_log,
+                    &mut s.surface.z_min,
+                    &mut s.surface.z_max,
+                    z,
+                ),
             ];
             for (name, title, unit, log, lo, hi, axis) in rows {
-                if name == "right" && !has_right {
+                if (name == "z") == curve || (name == "right" && !has_right) {
                     continue;
                 }
                 ui.label(name);
                 text(ui, title, 170.0, "");
                 text(ui, unit, 70.0, "e.g. kN*m");
-                if ui.tick(log, "log").changed() {
+                if !curve {
+                    ui.label("");
+                } else if ui.tick(log, "log").changed() {
                     (*lo, *hi) = (None, None);
                 }
                 ui.horizontal(|ui| {
@@ -889,7 +1212,11 @@ fn axes_ui(ui: &mut Ui, s: &mut PlotSpec, axes: &Axes) {
                 ui.end_row();
             }
         });
-    ui.weak("With a unit, x carries it in the formulas and the ranges are in it.");
+    ui.weak(if s.form.is_curve() {
+        "With a unit, x carries it in the formulas and the ranges are in it."
+    } else {
+        "With units, x and y carry them in the formula and the ranges are in them."
+    });
 }
 
 /// How each trace is drawn, its axis, and the names of its points.

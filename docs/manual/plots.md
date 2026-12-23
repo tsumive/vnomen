@@ -4,7 +4,7 @@
 
 ## Inserting a plot
 
-Select a math region that defines a function, such as `f(x) := sin(x)*x`, and use Insert → **Plot**.
+Select a math region that defines a function, such as `f(x) := sin(x)*x`, and use Insert → **Plot** → **Curve**.
 A plot of that function appears below the region. On an empty selection you
 get an empty plot: click it and type what to draw.
 
@@ -49,15 +49,38 @@ Right-click the plot and choose **Plot options…** (or **Options…** in the st
 
 **Copy as picture** puts the plot on the clipboard for Word, PowerPoint or an e-mail.
 
+## Surfaces and contours
+
+Insert → **Plot** → **Surface (3-D)** or **Contour** draws one function of `x` and `y`:
+
+| Type `z =` | Draws |
+|---|---|
+| `sin(x)*cos(y)` | an expression in `x` and `y` |
+| `w` | a function of two variables you defined: `w(x, y) := q*x*(L - x)*y*(L - y)/L^2` |
+| `H` (a matrix) | heights: columns along x, rows along y, spread evenly over the ranges |
+
+- A **surface** is seen in space. **Drag inside it to turn it**, use the wheel to come closer, and
+  double-click for the usual view.
+- A **contour** plot shows lines of equal height, with the height written on them. Drag and wheel work as in
+  a curve plot.
+- The three buttons at the start of the **Plot** tab change the type at any time.
+- **Show** on the Plot tab has the mesh lines, contours on the floor under a surface, the colours between
+  contour lines, their heights and the colour scale.
+- **Axes & options** has a title and unit for x, y and z, the ranges, how many contour lines or which heights
+  (`0; 2.5; 5`), and the fineness.
+
+Where the function has no value there is a hole, and where it jumps a gap. Units work as in curve plots: with
+`m` on x and y, both carry it in the formula. Turning a surface does not calculate it again.
+
 ## Working with a plot
 
 | Do | Result |
 |---|---|
 | Mouse wheel (plot selected) | zoom; Shift: x only, Ctrl: y only |
-| Drag inside | pan |
+| Drag inside | pan; a surface turns |
 | Drag the margin | move the plot |
 | Drag the corner | resize |
-| Double-click | fit the y range to the curves |
+| Double-click | fit the y range to the curves; a surface: back to the usual view |
 
 While a plot is selected, the **Plot** tab at the end of the ribbon has zoom, *Fit y*, *Reset view*, **Grid** and **Legend** for the selected plot.
 Plots print and export to PDF, Word and the web page as you see them.

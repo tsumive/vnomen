@@ -223,6 +223,20 @@ vnomen-cli plot "sin(x)" "x^2/10" --from "-2*π" --to "2*π" --svg wave.svg
   optionally `| x_min, x_max[, y_min, y_max]`); it sees the definitions above it.
 - Exit code 1 if a trace has an error (e.g. an undefined function).
 
+`--surface` or `--contour` draws one function of `x` and `y` (or a matrix of heights: columns along x, rows
+along y) in space, or as lines of equal height:
+
+```
+vnomen-cli plot --surface "sin(x)*cos(y)" --from -3 --to 3 --floor --svg waves.svg
+vnomen-cli plot --contour "x*y" --from -3 --to 3 --levels -4,-2,0,2,4 --svg saddle.svg
+```
+
+- `--from`/`--to` is the x range, `--ymin`/`--ymax` the y range (without them as x), `--zmin`/`--zmax` the
+  heights shown; `--z-title`, `--z-unit` as for the other axes.
+- Surface: `--turn` and `--tilt` in degrees (−60 and 30), `--floor` for contour lines on the floor.
+- Contour: `--levels` for the heights of the lines, `--lines` for no colours between them.
+- In a script: `@surface x*y | -2, 2, -1, 1` and `@contour …` (x range, then y range).
+
 `--json` output:
 
 ```json
@@ -299,12 +313,19 @@ scripts. Regions are evaluated top-to-bottom, then left-to-right, by their `y`/`
 means the y range fits the curves). `format.units` is left out for SI; older versions of vNomen ignore
 it and show results in SI.
 
-`file_version` is 2 for a worksheet with a table, or a plot with axis units or a second y-axis; vNomen
+`file_version` is 2 for a worksheet with a table, or a surface or contour plot, or a plot with axis units or a second y-axis; vNomen
 0.3 and older refuse it. All others stay at 1.
 
 A plot may also have `x_title`, `y_title`, `y2_title`, `x_unit`, `y_unit`, `y2_unit`, `x_log`, `y_log`,
 `y2_log`, `y2_min`, `y2_max`, `right` (for each trace: `true` reads it on the second y-axis) and `labels`
 (for each trace, the names of its points: `"LC1; LC2"`).
+
+`"form": "surface"` or `"contour"` draws the first trace, a function of `x` and `y`, over `x_min` … `y_max`.
+`"surface"` then holds, all optional: `z_title`, `z_unit`, `z_min`, `z_max`, `turn`, `tilt`, `zoom`, `mesh`,
+`floor`, `fineness` (pieces along each axis), `level_count`, `levels` (`[0, 5, 10]`), `filled`, `labels`,
+`scale`. Its result has `"mesh"` instead of segments: `z_range`, and `cells` as lists of corners `[x, y, z]`
+(with `serve`, only when it was started with `--plot-points`).
+vNomen 0.5 and older show an error in such a plot.
 
 Optional `"report"` is the header and footer:
 `{"project": "Bridge 4", "title": "Pier cap", "author": "…", "date": "2026-12-23", "header": ["{project}", "{title}", "{date}"], "footer": ["{author}", "{file}", "page {page} of {pages}"]}`.

@@ -27,6 +27,7 @@ pub mod parser;
 pub mod plot;
 pub mod report;
 pub mod richtext;
+pub mod surface;
 pub mod symbolic;
 pub mod table;
 pub mod tables;
@@ -45,6 +46,7 @@ pub use report::Report;
 pub use richtext::{
     ParagraphStyle, Script, TextAlign, TextDefaults, TextFormat, TextRun, TextStyle,
 };
+pub use surface::{PlotForm, SurfaceOptions};
 pub use units::{Conversion, Quantity, conversions, is_unit, lookup_unit, unit_expr};
 pub use value::{Matrix, Scalar, Value};
 pub use worksheet::{

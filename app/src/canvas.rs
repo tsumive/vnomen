@@ -2385,6 +2385,10 @@ pub fn help_ui(ui: &mut Ui) {
             "exact roots; integral(f, x) → antiderivative",
         ),
         ("Insert → Plot", "plot sin(x); x^2; f; a matrix of points"),
+        (
+            "Insert → Plot → Surface",
+            "x*y in space, or as contour lines; drag turns it",
+        ),
     ];
     for (code, what) in rows {
         help_row(ui, egui::RichText::new(code).code(), what);
