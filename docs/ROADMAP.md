@@ -184,6 +184,45 @@ down); PDF, Word, print and screenshot runs never catch a half-finished animatio
 - [x] **Align regions** (H, S): left, on their `=`, in the middle, right, from the right-click menu.
 - [x] **Right-click menus** (M, S): icons, shortcuts, headings and submenus, modelled on Word's.
 
+## v0.6.0: a ribbon in order
+
+Approved on 2026-12-23. Today some commands are on two tabs, some are on the wrong one, the Units tab is cut off in a
+1200-point window, and the Plot tab is grey most of the time. Worksheets, exports and calculations do not change.
+
+Rules, also for commands added later:
+
+1. Each command has one place on the ribbon. Shortcuts and right-click menus may repeat it.
+2. Tabs follow the work: write, calculate, lay out, view.
+3. What is saved in the worksheet and changes the printed page is on **Page**; what only changes the screen is on
+   **View**.
+4. Tools for one kind of object show only while that object is selected.
+
+| Tab | Groups | What changes |
+|---|---|---|
+| **Home** | Worksheet, Edit, Arrange, Calculate, Font | *Align* is new; *FSA* joins Calculate; the math font sits under the text font |
+| **Insert** | Regions, Pictures, Other worksheet | *Include* gets its own group |
+| **Math** | Operators, Greek, Functions, Programming, Complex | everything typed into a formula |
+| **Solve** | Equations, Calculus, Symbolic | gains `lsolve` and `==`, loses Programming and Complex |
+| **Matrix** | Insert, Rows & columns, Matrix functions, Vectors | loses `lsolve` and the duplicates |
+| **Units** | Tools, SI groups, US customary | *Variables & units*, *Conversion table* and *All units* come first; US units are together |
+| **Page** | Paper, Header & footer, Texts, Project details | replaces Header & Footer |
+| **View** | Layout, Page zoom, Show, Interface | *Page setup* leaves; *Sections* joins Show |
+| **Help** | Help | no change |
+| **Plot** (selected) | View, Style, Report | the mouse hints move to a tooltip and the user guide |
+| **Table** (selected) | Rows, Columns, Delete | new, with the commands of the right-click menu |
+
+- [ ] **Page tab** (H, M): paper size, orientation and margins in one click each, *Page setup…* for exact values, and
+      the "Use 20 mm" warning beside the margins.
+- [ ] **Page view in one place** (H, S): on View, plus a button in the status bar beside the zoom, so that it is in
+      reach from every tab. Switching on a header or footer still switches page view on.
+- [ ] **Commands sorted, duplicates removed** (H, M): Home, Insert, Math, Solve, Matrix and Units as in the table.
+      *Evaluate* and *Show in unit* become one command.
+- [ ] **Plot and Table tabs only when selected** (M, M): at the end of the row in an accent colour. vNomen does not
+      switch to them by itself.
+- [ ] **Everything fits** (M, S): each tab is complete in a 1200-point window. On Home, *Copy results* becomes
+      icon-only first.
+- [ ] **User guide and pictures** (M, S): where each moved command is now.
+
 ## v1.0: stable
 
 - [ ] File format frozen: `file_version` changes only with a migration that older files go through.
