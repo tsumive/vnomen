@@ -3,9 +3,16 @@
 All notable changes to vNomen. Downloads for each version are on the
 [Releases page](https://github.com/tsumive/vnomen/releases).
 
-## 0.5.0 (not released)
+## 0.5.1 (not released)
+
+Polish and motion. There is no 0.5.0 release: its changes are in this one.
 
 ### New
+- **Animation:** regions glide when others make room, on undo and redo, and when dropped; new ones appear and
+  deleted ones fade. A changed result is marked for a moment, and a check that turns NOT OK gets a red outline.
+  Dialogs, menus, ribbon tabs, the File window, the Syntax panel and the axes of plots move softly too, and going to
+  a search result or an error scrolls there. Typing and calculating never wait for it.
+- **File → Settings → Animation:** on, off, or as the system says (Windows: Accessibility → Visual effects).
 - **macOS, as a preview** (nobody has tried it on a real Mac, and not every change is tested there): worksheets open from Finder, and Quit asks
   about unsaved changes.
 - A worksheet dropped on the window opens.

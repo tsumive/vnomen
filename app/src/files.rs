@@ -38,6 +38,8 @@ pub struct Prefs {
     pub grid: bool,
     /// Page view: the worksheet as sheets of paper with margins.
     pub page_view: bool,
+    /// Things move: on, off, or as the desktop says.
+    pub animation: crate::motion::Mode,
     /// Copied math keeps the definition sign `:=` (otherwise it is pasted as `=`).
     pub copy_define: bool,
 }
@@ -58,6 +60,7 @@ impl Default for Prefs {
             grid: true,
             page_view: false,
             copy_define: false,
+            animation: crate::motion::Mode::default(),
         }
     }
 }
@@ -290,6 +293,7 @@ impl VnomenApp {
     pub(crate) fn load_sheet(&mut self, ws: Worksheet, file: Option<PathBuf>) {
         self.start_open = false;
         self.fsa_heights.clear();
+        self.motion.new_sheet();
         self.stop_editing();
         self.saved = Saved::of(&ws);
         self.ws = ws;

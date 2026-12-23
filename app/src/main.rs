@@ -19,6 +19,7 @@ mod includes;
 #[cfg(target_os = "macos")]
 mod macos;
 mod math_render;
+mod motion;
 mod names;
 mod pages;
 mod palette;
@@ -291,6 +292,7 @@ pub struct VnomenApp {
     pub(crate) last_overlap_at: Option<(f32, f32)>,
     /// A region to flash briefly (found by "go to error"), and when it started.
     pub(crate) flash: Option<(u64, f64)>,
+    pub(crate) motion: motion::Motion,
     /// The caret on the page (page points), and a caret x to aim for in the
     /// region entered with Up/Down: (region, x, from above).
     pub(crate) caret_page: Option<egui::Pos2>,
@@ -380,6 +382,7 @@ impl VnomenApp {
         });
 
         let prefs = files::Prefs::load();
+        motion::set_mode(prefs.animation);
         let ws = welcome_sheet();
         let saved = files::Saved::of(&ws);
         let mut app = Self {
@@ -421,6 +424,7 @@ impl VnomenApp {
             autosave_path: None,
             last_overlap_at: None,
             flash: None,
+            motion: motion::Motion::default(),
             caret_page: None,
             caret_screen: None,
             complete: Default::default(),
@@ -632,7 +636,33 @@ impl VnomenApp {
     }
 
     fn zoom_by(&mut self, up: bool) {
-        self.set_canvas_zoom(zoom_step(zoom_percent(self.canvas_zoom), up) as f32 / 100.0);
+        let from = self.zoom_anim.map_or(self.canvas_zoom, |a| a.target);
+        self.ease_zoom(zoom_step(zoom_percent(from), up) as f32 / 100.0);
+    }
+
+    /// Zoom to `z` about the middle of the view.
+    fn ease_zoom(&mut self, z: f32) {
+        let z = z.clamp(ZOOM_MIN, ZOOM_MAX);
+        if !self.viewport.is_positive() || self.backstage_open {
+            self.set_canvas_zoom(z);
+        } else if z != self.canvas_zoom || self.zoom_anim.is_some() {
+            self.zoom_anim = Some(canvas::ZoomAnim {
+                target: z,
+                shown: self.zoom_anim.map_or(self.canvas_zoom, |a| a.shown),
+                anchor: self.viewport.center(),
+            });
+        }
+    }
+
+    /// The end of a frame: what has gone since the last one fades out.
+    fn motion_end(&mut self, ctx: &egui::Context) {
+        let selection = self.selection();
+        let ids: std::collections::HashSet<u64> = self.ws.regions.iter().map(|r| r.id).collect();
+        self.motion
+            .end_frame(ctx, self.page_min, &selection, |id| ids.contains(&id));
+        if self.zoom_anim.is_some() {
+            ctx.request_repaint();
+        }
     }
 
     /// Set the page zoom (clamped to 50–150 %, whole percent) and remember it.
@@ -972,7 +1002,7 @@ impl VnomenApp {
             }
             Action::ZoomIn => self.zoom_by(true),
             Action::ZoomOut => self.zoom_by(false),
-            Action::ZoomReset => self.set_canvas_zoom(1.0),
+            Action::ZoomReset => self.ease_zoom(1.0),
             Action::SetZoom(z) => self.set_canvas_zoom(z),
             Action::UiScale(s) => {
                 ctx.set_zoom_factor(s);
@@ -1149,6 +1179,7 @@ impl VnomenApp {
         if palette::apply(&mut visuals) {
             ctx.global_style_mut(|s| s.visuals = visuals);
         }
+        motion::begin_frame(&ctx);
         self.autosave_tick(&ctx);
         self.frame_time = ctx.input(|i| i.time);
         // for checking the crash rescue by hand
@@ -1199,6 +1230,7 @@ impl VnomenApp {
             dialogs::give_keys_back(&ctx, keys_held);
             self.dialogs_ui(&ctx);
             self.update_title(&ctx);
+            self.motion_end(&ctx);
             if let Some(shot) = &mut self.shot {
                 shot.tick(&ctx);
             }
@@ -1305,6 +1337,7 @@ impl VnomenApp {
                         busy::loading_bar(ui);
                         ui.add_space(4.0);
                     }
+                    ui.multiply_opacity(motion::appear(ui.ctx(), "status", &msg, motion::FAST));
                     ui.add(egui::Label::new(msg.clone()).truncate()).on_hover_text(msg);
                 });
                 ui.separator();
@@ -1380,16 +1413,14 @@ impl VnomenApp {
             });
         });
 
-        if self.help_open {
-            egui::Panel::right("help")
-                .default_size(380.0)
-                .size_range(300.0..=600.0)
-                .show(ui, |ui| {
-                    egui::ScrollArea::vertical()
-                        .auto_shrink(false)
-                        .show(ui, canvas::help_ui);
-                });
-        }
+        egui::Panel::right("help")
+            .default_size(380.0)
+            .size_range(300.0..=600.0)
+            .show_collapsible(ui, &mut self.help_open, |ui| {
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, canvas::help_ui);
+            });
 
         let panel = egui::CentralPanel::default().show(ui, |ui| {
             if self.backstage_open {
@@ -1427,6 +1458,7 @@ impl VnomenApp {
         if self.dirty && self.auto_calc {
             self.recalculate();
         }
+        self.motion_end(&ctx);
         if let Some(shot) = &mut self.shot {
             // debug: VNOMEN_RECTS=out.json writes each region's box on the page (id → [x0, y0, x1, y1])
             if let Some(path) = std::env::var_os("VNOMEN_RECTS") {
@@ -1464,6 +1496,11 @@ fn script_action(name: &str) -> Option<Action> {
         "new" => Action::New,
         "decimals" => Action::Decimals(2),
         "unitsystem" => Action::UnitSystem(engine::units::UnitSystem::ALL[1]),
+        "zoomin" => Action::ZoomIn,
+        "fit" => Action::PlotFit,
+        "plotzoom" => Action::PlotZoom(0.5),
+        "delete" => Action::Delete,
+        "file" => Action::ToggleBackstage,
         "matrix" => Action::InsertMatrix { rows: 2, cols: 2 },
         "reset" => Action::PlotReset,
         "plotoptions" => Action::PlotOptions,

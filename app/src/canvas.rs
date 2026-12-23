@@ -65,6 +65,13 @@ impl VnomenApp {
     }
 
     pub(crate) fn page_ui(&mut self, ui: &mut Ui) {
+        // another worksheet, or back from the File window
+        ui.multiply_opacity(crate::motion::appear(
+            ui.ctx(),
+            "page",
+            self.motion.sheet,
+            crate::motion::FAST,
+        ));
         let dark = ui.visuals().dark_mode;
         let page_fill = if dark {
             Color32::from_gray(30)
@@ -109,7 +116,8 @@ impl VnomenApp {
                 .horizontal_scroll_offset(o.x);
         }
         // wait until the regions are laid out, so the page has its full height
-        if let Some(y) = self.scroll_to.take_if(|_| !self.region_rects.is_empty()) {
+        let to = self.scroll_to.take_if(|_| !self.region_rects.is_empty());
+        if let Some(y) = self.motion.scroll(ui.ctx(), self.scroll_offset.y, to) {
             area = area.vertical_scroll_offset(y);
         }
         let out = area.show(ui, |ui| {
@@ -272,10 +280,10 @@ impl VnomenApp {
             return (None, None);
         };
         let dt = ctx.input(|i| i.stable_dt).min(0.1);
-        a.shown = if (a.target - a.shown).abs() < 0.003 {
+        a.shown = if (a.target - a.shown).abs() < 0.003 || !crate::motion::on() {
             a.target
         } else {
-            a.shown + (a.target - a.shown) * (1.0 - (-dt * 22.0).exp())
+            a.shown + (a.target - a.shown) * (1.0 - (-dt * crate::motion::FOLLOW).exp())
         };
         let z = self.canvas_zoom;
         let ZoomAnim {
@@ -376,6 +384,19 @@ impl VnomenApp {
             (crate::print::Flagged::Show, crate::print::Flagged::Show)
         };
         let overlapping_before = self.overlapping.clone();
+        // what moves: drawn off its place until it gets there (see motion.rs)
+        let moves = !self.printing;
+        let (layer, opacity) = (ui.layer_id(), ui.opacity());
+        let mouse_down = ui.input(|i| i.pointer.any_down());
+        let shapes = |ui: &Ui| {
+            ui.ctx()
+                .graphics(|g| g.get(layer).map_or(0, |l| l.next_idx().0))
+        };
+        let mut drawing: Option<(u64, usize)> = None;
+        if moves {
+            self.motion.begin_regions(ui.ctx(), layer, self.page_min);
+        }
+        let page_painter = painter.clone();
         for id in self.ws.evaluation_order() {
             layout.set_hidden_units(&hidden_units);
             layout.set_user_units(&user_units);
@@ -432,7 +453,19 @@ impl VnomenApp {
             }
             let excluded = self.ws.is_excluded(region.y);
             let room = make_room(region.x, region.y, self.region_rects.get(&id));
-            let top_left = origin + vec2(region.x, shown_y + room) * z;
+            let place = vec2(region.x, shown_y + room);
+            let (off, alpha) = if moves {
+                let held = mouse_down || self.editing == Some(id) || self.moving.contains(&id);
+                self.motion.region(ui.ctx(), id, place, held)
+            } else {
+                (Vec2::ZERO, 1.0)
+            };
+            let top_left = origin + (place + off) * z;
+            // its box is where it belongs, wherever it is drawn
+            let to_page = |r: Rect| to_page(r).translate(-off);
+            if let Some((last, from)) = drawing.take() {
+                self.motion.region_drawn(last, from, shapes(ui));
+            }
             if !full
                 && let Some(last) = self.region_rects.get(&id)
                 && self.editing != Some(id)
@@ -449,6 +482,20 @@ impl VnomenApp {
                     continue;
                 }
             }
+            if moves {
+                drawing = Some((id, shapes(ui)));
+            }
+            ui.set_opacity(opacity * alpha);
+            let painter = {
+                let mut p = page_painter.clone();
+                p.multiply_opacity(alpha);
+                p
+            };
+            let mark = if moves && self.editing != Some(id) {
+                self.motion.mark(ui.ctx(), id)
+            } else {
+                None
+            };
             let result = self.results.get(&id).cloned();
             let error_msg = result
                 .as_ref()
@@ -496,6 +543,9 @@ impl VnomenApp {
                     RegionKind::Table(t) => {
                         let rect =
                             self.table_region_ui(ui, id, top_left, t, result.as_ref(), &layout);
+                        if let Some(m) = mark {
+                            crate::motion::paint_mark(&painter, rect, m);
+                        }
                         if found.contains(&id) {
                             painter.rect_stroke(
                                 rect.expand(2.0),
@@ -683,19 +733,19 @@ impl VnomenApp {
             if let Some((fid, t0)) = self.flash
                 && fid == id
             {
-                let age = (ui.input(|i| i.time) - t0) as f32;
-                if age < 1.6 {
-                    let a = (1.0 - age / 1.6).powf(1.5);
+                if let Some(a) = crate::motion::pulse(ui.ctx(), t0) {
                     painter.rect_stroke(
                         rect.expand(3.0 + 4.0 * a),
                         4,
                         Stroke::new(2.5, err_color.gamma_multiply(a)),
                         StrokeKind::Outside,
                     );
-                    ui.ctx().request_repaint();
                 } else {
                     self.flash = None;
                 }
+            }
+            if let Some(m) = mark {
+                crate::motion::paint_mark(&painter, rect, m);
             }
             if has_error {
                 painter.line_segment(
@@ -897,6 +947,13 @@ impl VnomenApp {
                 }
             }
             rects.insert(id, to_page(rect));
+        }
+        ui.set_opacity(opacity);
+        if moves {
+            if let Some((last, from)) = drawing {
+                self.motion.region_drawn(last, from, shapes(ui));
+            }
+            self.motion.end_regions();
         }
         // regions whose boxes overlap: outlined in orange (and counted in the status bar)
         let mut overlapping: Vec<u64> = Vec::new();

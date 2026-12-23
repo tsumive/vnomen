@@ -99,11 +99,6 @@ impl SectionView {
         let s = &self.spans[i];
         s.start - s.shift
     }
-
-    /// Shown height where section `i` ends (the next line, or `None` for the last).
-    fn bottom(&self, i: usize) -> Option<f32> {
-        self.spans.get(i + 1).map(|_| self.top(i + 1))
-    }
 }
 
 enum SectionAction {
@@ -135,13 +130,17 @@ impl VnomenApp {
         let weak = ui.visuals().weak_text_color();
 
         let n = self.ws.sections.len();
+        // the lines glide with the regions
+        let mut tops: Vec<f32> = (0..n).map(|i| view.top(i)).collect();
+        let held = ui.input(|i| i.pointer.any_down());
+        self.motion.section_lines(ui.ctx(), &mut tops, held);
         if !self.prefs.show_sections {
             // sections hidden: only a note where a folded section keeps things out of sight
             for (i, section) in self.ws.sections.iter().enumerate() {
                 if !section.collapsed {
                     continue;
                 }
-                let line_y = screen_y(view.top(i) - LINE_ABOVE);
+                let line_y = screen_y(tops[i] - LINE_ABOVE);
                 let x1 = page.max.x - 6.0;
                 let g = painter.layout_no_wrap(
                     "contains hidden item(s)".into(),
@@ -180,9 +179,9 @@ impl VnomenApp {
             if s.excluded {
                 c = c.gamma_multiply(0.45);
             }
-            let line_y = screen_y(view.top(i) - LINE_ABOVE);
-            let end_y = view
-                .bottom(i)
+            let line_y = screen_y(tops[i] - LINE_ABOVE);
+            let end_y = tops
+                .get(i + 1)
                 .map_or(page.max.y - 8.0, |b| screen_y(b - LINE_ABOVE));
             // the line across the page (dashed when left out of the calculation)
             let (x0, x1) = (page.min.x + 6.0, page.max.x - 6.0);

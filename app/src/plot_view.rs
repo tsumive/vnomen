@@ -400,7 +400,26 @@ impl VnomenApp {
         let data = result.and_then(|r| r.plot.as_ref());
         let placed = Placed::new(outer, spec, data, z);
         let area = placed.area();
-        paint(ui.painter(), &placed, spec, data, ui.visuals());
+        // new axes: on their way (only drawn; the mouse works on the new ones)
+        let moving = data.filter(|_| !self.printing).and_then(|d| {
+            let held = ui.input(|i| {
+                i.pointer.any_down() || i.smooth_scroll_delta != Vec2::ZERO || i.zoom_delta() != 1.0
+            });
+            self.motion.plot(ui.ctx(), id, &placed.frame.axes, d, held)
+        });
+        if let Some((axes, old)) = moving {
+            let mut shown = spec.clone();
+            (shown.x_min, shown.x_max) = (axes.x.min, axes.x.max);
+            (shown.y_min, shown.y_max) = (Some(axes.y.min), Some(axes.y.max));
+            if let Some(y2) = axes.y2 {
+                (shown.y2_min, shown.y2_max) = (Some(y2.min), Some(y2.max));
+            }
+            let data = old.as_ref().or(data);
+            let placed = Placed::new(outer, &shown, data, z);
+            paint(ui.painter(), &placed, &shown, data, ui.visuals());
+        } else {
+            paint(ui.painter(), &placed, spec, data, ui.visuals());
+        }
         // what to do with an empty plot: not on paper
         if !self.printing && data.is_some_and(|d| d.traces.is_empty()) {
             ui.painter().text(

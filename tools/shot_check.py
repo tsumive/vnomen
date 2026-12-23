@@ -16,7 +16,7 @@ Usage (from the repository folder, after building the app):
     python tools/shot_check.py --exe path/to/vnomen.exe beam
 
 Stored results live in tests/shots/. Needs Pillow (pip install pillow).
-Not part of CI: it opens a real window.
+Not part of CI: it opens real windows (not shown, see hidden.py).
 """
 
 import argparse
@@ -29,6 +29,8 @@ import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageChops
+
+import hidden
 
 ROOT = Path(__file__).resolve().parent.parent
 STORED = ROOT / "tests" / "shots"
@@ -152,4 +154,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    hidden.rerun()
     sys.exit(main())

@@ -126,13 +126,16 @@ What a checker sees: page furniture, tables and pass/fail at a glance.
       shared materials sheet), recalculated when it changes.
 - [x] **Templates** (L, S): File → New from template, with the bundled RC examples as the first ones.
 
-## v0.5.0: polish and macOS preview
+## v0.5.1: polish, motion and macOS preview
+
+There is no v0.5.0 release: its work comes out together with the animations (decided 2026-12-23). The
+calculation engine gets no new features here.
 
 Build plan: [PLAN-0.5.md](PLAN-0.5.md).
 
-- [ ] **Edge cases** (H, M): first the ones that can lose work (auto-save of untitled worksheets, a file
+- [x] **Edge cases** (H, M): first the ones that can lose work (auto-save of untitled worksheets, a file
       changed by another program), then misleading results and messages.
-- [ ] **Polish** (M, M): go through every window, tab and message on all three systems, and fix what looks or
+- [x] **Polish** (M, M): go through every window, tab and message on all three systems, and fix what looks or
       behaves unevenly.
 - [ ] **macOS build, preview** (H, L): universal binary and `.dmg`, plus a rich clipboard for macOS. Marked as a
       preview, because nobody has tried it by hand on a real Mac. Since 2026-12-23 it is not part of the
@@ -142,11 +145,11 @@ Build plan: [PLAN-0.5.md](PLAN-0.5.md).
 Decided on 2026-12-23: **vNomen does not need to be code-signed**, on any system. Windows SmartScreen and
 macOS keep warning the first time, and the README says how to go on. (Known limitation 5 stays.)
 
-## v0.6.0: motion
+### Motion
 
 Animation throughout the program, following the
-[Fluent 2 motion principles](https://fluent2.microsoft.design/motion). Today only a few things move (caret,
-page zoom, the flash on "go to error", the loading look, the start backdrop), each with its own timing.
+[Fluent 2 motion principles](https://fluent2.microsoft.design/motion). In 0.4 only a few things
+moved (caret, page zoom, the flash on "go to error", the loading look, the start backdrop), each with its own timing.
 
 | Principle | In vNomen |
 |---|---|
@@ -155,18 +158,21 @@ page zoom, the flash on "go to error", the loading look, the start backdrop), ea
 | **Consistent** | One shared set of durations and curves. The same action moves the same way everywhere. |
 | **Appealing** | Smooth and quiet, with a little delight where it does not get in the way, such as the start page. |
 
-- [ ] **Shared motion module** (H, M): Fluent's durations (50 to 500 ms) and curves in one place. The five
-      animations above move over to it.
-- [ ] **Animation setting** (H, S): on, off, or as the system says ("Animation effects" in Windows, "Reduce
+- [x] **Shared motion module** (H, M): Fluent's durations and curves in one place (`app/src/motion.rs`). The
+      caret's blink and the loading look keep their own rhythm.
+- [x] **Animation setting** (H, S): on, off, or as the system says ("Animation effects" in Windows, "Reduce
       motion" on macOS). With it off everything still works and nothing is hidden.
-- [ ] **Windows, menus and messages** (H, M): dialogs, menus, tooltips, the suggestion list and status
-      messages appear and leave softly.
-- [ ] **Ribbon, File window and start page** (M, M): a quick fade between tabs and pages, not large slides;
-      hover and pressed states of buttons.
-- [ ] **The worksheet** (H, L): regions glide when others make room, on undo and redo, and when dropped; new
+- [x] **Windows, menus and messages** (H, M): dialogs and menus appear and leave softly; tooltips, the
+      suggestion list and status messages appear softly.
+- [x] **Ribbon, File window and start page** (M, M): a quick fade between tabs and pages, not large slides;
+      hover states of buttons.
+- [x] **The worksheet** (H, L): regions glide when others make room, on undo and redo, and when dropped; new
       regions appear and deleted ones fade; scrolling to a search result or an error eases.
-- [ ] **Results and checks** (M, M): a changed result is briefly marked; OK turning into NOT OK is noticeable.
-- [ ] **Plots, tables and panels** (L, M): zoom and "fit" of plots, new table rows, side panels.
+- [x] **Results and checks** (M, M): a changed result is briefly marked; OK turning into NOT OK is noticeable.
+- [x] **Plots and panels** (L, M): zoom and "fit" of plots, the Syntax panel.
+- [ ] **Table rows** (L, S): a new row grows in. For now it is there at once, and what is below glides.
+
+`tools/motion_check.py` looks at them half-way, and that nothing but the drawing changes.
 
 Rules for all of it: typing, the caret and calculation never wait for an animation; a new action cuts a
 running one short; nothing flashes; an idle window draws nothing extra (0.3 worked to get the graphics load
@@ -192,8 +198,8 @@ down); PDF, Word, print and screenshot runs never catch a half-finished animatio
 | Units in matrix columns | Units | Different unit per column, e.g. a load table. |
 | Excel export of results | IO | Names, values and units as rows. |
 | More MCP tools | CLI | e.g. `export_docx`, `export_pdf`, `list_units`. |
-| Flatpak or AppImage | Linux | Was in v0.5.0. AppImage first: Flathub refuses AI-written manifests and very new projects. |
-| Update notice | App | Was in v0.5.0. Opt-in and off by default, or only a link to the releases page: NFR-SE-1 promises no network connections. |
+| Flatpak or AppImage | Linux | Was in v0.5. AppImage first: Flathub refuses AI-written manifests and very new projects. |
+| Update notice | App | Was in v0.5. Opt-in and off by default, or only a link to the releases page: NFR-SE-1 promises no network connections. |
 
 ## How to update this list
 

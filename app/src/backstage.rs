@@ -2,10 +2,11 @@
 //! left (New, Open, Save…; Recent, Export, Settings), the chosen page on the
 //! right, and the version at the bottom of the column.
 
-use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, RichText, Sense, Ui, vec2};
+use eframe::egui::{self, Align2, CursorIcon, FontId, RichText, Sense, Ui, vec2};
 
 use crate::VnomenApp;
 use crate::dialogs::Ticks as _;
+use crate::motion;
 use crate::ribbon::Action;
 
 /// Width of the command column.
@@ -40,7 +41,13 @@ impl VnomenApp {
             action = Some(Action::ToggleBackstage);
         }
         let full = ui.available_rect_before_wrap();
-        let nav_rect = egui::Rect::from_min_size(full.min, vec2(NAV, full.height()));
+        // the File window comes in from its side
+        let t = motion::appear(ui.ctx(), "file-window", (), motion::NORMAL);
+        ui.multiply_opacity(t);
+        let nav_rect = egui::Rect::from_min_size(
+            full.min - vec2(16.0 * (1.0 - t), 0.0),
+            vec2(NAV, full.height()),
+        );
         let v = ui.visuals().clone();
         ui.painter().rect_filled(nav_rect, 0, v.faint_bg_color);
         ui.painter().vline(
@@ -105,6 +112,12 @@ impl VnomenApp {
         let page_rect =
             egui::Rect::from_min_max(egui::pos2(nav_rect.right() + 1.0, full.top()), full.max);
         let mut page = ui.new_child(egui::UiBuilder::new().max_rect(page_rect));
+        page.multiply_opacity(motion::appear(
+            ui.ctx(),
+            "file-page",
+            self.file_page as u8,
+            motion::FAST,
+        ));
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(&mut page, |ui| {
@@ -218,6 +231,29 @@ impl VnomenApp {
                         });
                     if units != self.ws.format.units {
                         action = Some(Action::UnitSystem(units));
+                    }
+                },
+            );
+        });
+
+        card(ui, "Motion", |ui| {
+            setting(
+                ui,
+                "Animation",
+                "Regions glide to their new place, windows fade in, a changed result is marked for a moment.",
+                |ui| {
+                    let mut mode = self.prefs.animation;
+                    egui::ComboBox::from_id_salt("vnomen-animation")
+                        .selected_text(mode.label())
+                        .show_ui(ui, |ui| {
+                            for m in motion::Mode::ALL {
+                                ui.selectable_value(&mut mode, m, m.label());
+                            }
+                        });
+                    if mode != self.prefs.animation {
+                        self.prefs.animation = mode;
+                        self.prefs.save();
+                        motion::set_mode(mode);
                     }
                 },
             );
@@ -354,10 +390,14 @@ fn nav_item(ui: &mut Ui, label: &str, key: &str, selected: bool) -> egui::Respon
     let accent = v.selection.bg_fill;
     let fill = if selected {
         accent.gamma_multiply(0.22)
-    } else if resp.hovered() {
-        accent.gamma_multiply(0.12)
     } else {
-        Color32::TRANSPARENT
+        let t = motion::ramp(
+            ui.ctx(),
+            resp.id.with("hover"),
+            resp.hovered(),
+            motion::FASTER,
+        );
+        accent.gamma_multiply(0.12 * t)
     };
     let p = ui.painter();
     p.rect_filled(rect, 6, fill);

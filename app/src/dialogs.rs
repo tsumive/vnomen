@@ -280,7 +280,16 @@ pub(crate) fn question<'a>(ctx: &egui::Context, title: &'a str) -> egui::Window<
 /// Clicks and the mouse wheel reach only this dialog and what opens from it.
 pub(crate) fn block_behind<R>(ctx: &egui::Context, shown: Option<egui::InnerResponse<Option<R>>>) {
     if let Some(s) = shown {
-        ctx.memory_mut(|m| m.set_modal_layer(s.response.layer_id));
+        let layer = s.response.layer_id;
+        ctx.memory_mut(|m| m.set_modal_layer(layer));
+        // it grows the last bit towards the user while it fades in
+        let t = crate::motion::appear(ctx, ("dialog", layer.id), (), crate::motion::NORMAL);
+        let scale = egui::lerp(0.94..=1.0, t);
+        let middle = s.response.rect.center().to_vec2();
+        ctx.set_transform_layer(
+            layer,
+            egui::emath::TSTransform::new(middle * (1.0 - scale), scale),
+        );
     }
 }
 

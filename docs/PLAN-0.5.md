@@ -1,19 +1,19 @@
-# vNomen 0.5.0 build plan: polish and macOS preview
+# vNomen 0.5.1 build plan: polish, motion and macOS preview
 
 Drafted 2026-12-23 from the v0.5.0 section of [ROADMAP.md](ROADMAP.md) and the source at 15aff67
 (0.4.0). Goal: the features of 0.4 work without surprises, and vNomen starts on a Mac.
 
 Sizes are relative: **S** small, **M** medium, **L** large.
 
-No new features on Windows and Linux, and no change to the worksheet format. Animation is
-[v0.6.0](ROADMAP.md).
+No new features on Windows and Linux, and no change to the worksheet format. **Changed on
+2026-12-23:** animation, planned for 0.6, joins it. The release is v0.5.1; v0.5.0 is skipped.
 
 ## Decisions
 
 | # | Question | Decision |
 |---|---|---|
 | 1 | Is vNomen code-signed? | No, on no system. Confirmed 2026-12-23. |
-| 2 | What is v0.5.0? | Polish, edge cases and the macOS build. AppImage and the update notice went to the backlog. Confirmed 2026-12-23. |
+| 2 | What is v0.5? | Polish, edge cases and the macOS build. AppImage and the update notice went to the backlog. Confirmed 2026-12-23. |
 | 3 | How is macOS released without a Mac to test on? | As a **preview**, named so in the file name, release notes and README: "tested only on GitHub's macOS machines". Confirmed 2026-12-23. |
 | 4 | Which Macs? | Proposed: Apple silicon and Intel in one file. The oldest macOS version is set in phase 3, from what Rust and the graphics library need. |
 
@@ -150,11 +150,19 @@ Done when: the test passes in CI. Pasting into Word for Mac stays marked as unte
 - [ ] `packaging/macos/`: `Info.plist` with the `.vnomen` file type, the icon as `.icns` from
       `assets/icon.png`, and `build-dmg.sh`.
 - [ ] Build for Apple silicon and Intel, join them with `lipo`, sign ad hoc, and pack `vNomen.app` with the
-      examples and `vnomen-cli` as `vnomen-0.5.0-macos-universal-preview.dmg`.
+      examples and `vnomen-cli` as `vnomen-0.5.1-macos-universal-preview.dmg`.
 - [ ] A `macos` job in `release.yml`, and a check like the Fedora one: open the finished `.dmg` on a clean
       machine, run the CLI on the RC examples (`η_max`), start the app. On both processor types.
 
 Done when: a hand-started run of `release.yml` gives a `.dmg` that passes the check.
+
+## Phase 2b: motion (L)
+
+- [x] The items under "Motion" in [ROADMAP.md](ROADMAP.md), except growing table rows.
+- [x] `tools/motion_check.py`: every kind of motion half-way, at its end and without motion; a window left alone
+      stops drawing. The checks that open windows run on a hidden desktop now (`tools/hidden.py`).
+
+Done when: the checks pass and you have tried it by hand.
 
 ## Phase 7: docs and release (S)
 
@@ -163,7 +171,7 @@ Done when: a hand-started run of `release.yml` gives a `.dmg` that passes the ch
 - [ ] Run `tools/third_party.py` again if dependencies changed.
 - [ ] User guide (shortcuts, settings folder), release notes, CHANGELOG, roadmap boxes, and SRS 1.2.
 - [ ] Windows and Linux: the local screenshot check, because phases 1, 2 and 4 touch shared code.
-- [ ] Release as usual: CI green on the pushed branch, fast-forward `main`, tag `v0.5.0`.
+- [ ] Release as usual: CI green on the pushed branch, fast-forward `main`, tag `v0.5.1`.
 
 "Preview" comes off when someone has worked through the right-hand column of the testing table on a real Mac.
 
@@ -173,7 +181,7 @@ Branch `v0.5` from 15aff67, at least one commit per phase, in the order above.
 
 - Phase 3 starts early, next to phase 1: whether the window opens on GitHub's Macs decides if there is a macOS
   preview at all.
-- If it does not, 0.5.0 is released with phases 0, 1 and 2, and macOS moves on.
+- If it does not, 0.5.1 is released with phases 0, 1 and 2, and macOS moves on.
 - Phase 5 can go before 4.
 
 Code for macOS cannot be compiled fully on this Windows PC, so every macOS fix is a push and a CI run. Small
@@ -184,4 +192,4 @@ After each phase: `cargo fmt --check`, `cargo clippy --workspace --all-targets -
 
 ## Not in 0.5
 
-Animation (0.6), code signing, notarization, the Mac App Store, Homebrew, AppImage, Flatpak and the update notice.
+Code signing, notarization, the Mac App Store, Homebrew, AppImage, Flatpak and the update notice.

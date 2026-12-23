@@ -16,6 +16,16 @@ Open the **File** tab and choose **Settings**.
   typed unit use these units (`15 kN·m` instead of `15000 N·m`). Saved with the worksheet, and used for
   new worksheets. See [Units](units.md#units-of-results-for-the-whole-worksheet).
 
+## Motion
+
+- **Animation:**
+  - As the system says (the default): follows Windows' **Animation effects** (Settings → Accessibility →
+    Visual effects), the same setting in GNOME, and **Reduce motion** on a Mac.
+  - On or Off: whatever the system says.
+
+  With animation off everything still works, and changes show at once. A PDF or a printout never contains a
+  half-finished movement.
+
 ## Copying
 
 - **Keep := when copying:**

@@ -80,6 +80,7 @@ impl VnomenApp {
 
     fn use_results(&mut self, results: Vec<RegionResult>, started: Instant) {
         self.results = results.into_iter().map(|r| (r.id, r)).collect();
+        self.motion.results(&self.results, self.frame_time);
         self.relayout = true;
         self.calc_time_ms = started.elapsed().as_secs_f64() * 1000.0;
     }

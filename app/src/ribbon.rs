@@ -4,6 +4,7 @@
 
 use crate::dialogs::Ticks as _;
 use crate::icons;
+use crate::motion;
 use eframe::egui::{
     self, Align2, Color32, FontId, ImageSource, Pos2, Rect, RichText, Sense, Stroke, StrokeKind,
     Ui, Vec2, pos2, vec2,
@@ -295,7 +296,13 @@ impl Ribbon {
             });
         });
 
-        if self.collapsed || c.backstage_open {
+        let open = motion::ramp(
+            ui.ctx(),
+            egui::Id::unique("vnomen-ribbon-open"),
+            !self.collapsed && !c.backstage_open,
+            motion::FAST,
+        );
+        if open <= 0.0 {
             return action;
         }
 
@@ -303,7 +310,7 @@ impl Ribbon {
         ui.add_space(2.0);
         // the same height on every tab: the page below never jumps when switching
         let (body, _) = ui.allocate_exact_size(
-            vec2(ui.available_width(), RIBBON_HEIGHT + 18.0),
+            vec2(ui.available_width(), (RIBBON_HEIGHT + 18.0) * open),
             Sense::hover(),
         );
         if self.scroll.tab != Some(self.tab) {
@@ -323,17 +330,22 @@ impl Ribbon {
             .animate_value_with_time(
                 ui.scope_id().with(("ribbon-scroll", self.tab.label())),
                 self.scroll.offset,
-                0.12,
+                motion::time(motion::FASTER),
             )
             .min(hidden);
         // as wide as it needs to be: what does not fit is reached with the arrows
-        let start = pos2(body.min.x - offset, body.min.y);
+        let shown = motion::appear(ui.ctx(), "ribbon-tab", self.tab.label(), motion::FAST);
+        let start = pos2(body.min.x - offset + 8.0 * (1.0 - shown), body.min.y);
         let mut inner = ui.new_child(
             egui::UiBuilder::new()
-                .max_rect(Rect::from_min_size(start, vec2(10_000.0, body.height())))
+                .max_rect(Rect::from_min_size(
+                    start,
+                    vec2(10_000.0, RIBBON_HEIGHT + 18.0),
+                ))
                 .layout(egui::Layout::left_to_right(egui::Align::Min)),
         );
         inner.set_clip_rect(body.intersect(ui.clip_rect()));
+        inner.multiply_opacity(shown * open);
         {
             let ui = &mut inner;
             let a = match self.tab {
@@ -1867,15 +1879,20 @@ fn button_colors(ui: &Ui, enabled: bool) -> Color32 {
 }
 
 fn paint_hover(ui: &Ui, rect: Rect, resp: &egui::Response) {
-    if resp.hovered() || resp.has_focus() {
-        let v = ui.style().interact(resp);
-        let fill = if resp.is_pointer_button_down_on() {
-            v.bg_fill
+    let over = resp.hovered() || resp.has_focus();
+    let t = motion::ramp(ui.ctx(), resp.id.with("hover"), over, motion::FASTER);
+    if t > 0.0 {
+        let pressed = resp.is_pointer_button_down_on();
+        let v = if pressed {
+            &ui.visuals().widgets.active
         } else {
-            v.weak_bg_fill
+            &ui.visuals().widgets.hovered
         };
+        let fill = if pressed { v.bg_fill } else { v.weak_bg_fill };
+        let mut stroke = v.bg_stroke;
+        stroke.color = stroke.color.gamma_multiply(t);
         ui.painter()
-            .rect(rect, 4, fill, v.bg_stroke, StrokeKind::Inside);
+            .rect(rect, 4, fill.gamma_multiply(t), stroke, StrokeKind::Inside);
     }
 }
 

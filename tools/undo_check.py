@@ -1,10 +1,10 @@
 """Check that undo and redo work after every kind of edit, in the real app.
 
-    python tools/undo_check.py [name ...]
+    python tools/undo_check.py [--motion] [name ...]
 
 Each case plays a key script (see app/src/shot.rs) on tests/shots/report.vnomen,
 then the same script with Undo, and with Undo and Redo, and compares the
-worksheets. `undos` is the number of steps the edit counts for.
+worksheets; `--motion` with animations running. `undos` is the number of steps the edit counts for.
 """
 
 import json
@@ -14,6 +14,8 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import hidden
 
 ROOT = Path(__file__).resolve().parent.parent
 SHEET = ROOT / "tests/shots/report.vnomen"
@@ -59,6 +61,8 @@ def play(script: str, out: Path):
         "VNOMEN_SHEET": str(out),
         "VNOMEN_SCREENSHOT": str(out.with_suffix(".png")),
     }
+    if "--motion" in sys.argv:
+        env["VNOMEN_MOTION"] = "1"
     subprocess.run([str(EXE)], env=env, timeout=60, capture_output=True, check=True)
     sheet = json.loads(out.read_text(encoding="utf8"))
     # the file version depends on what is in it
@@ -71,7 +75,7 @@ def main() -> int:
         cwd=ROOT,
         check=True,
     )
-    names = sys.argv[1:] or list(CASES)
+    names = [a for a in sys.argv[1:] if a != "--motion"] or list(CASES)
     jobs = [("start", "", "{wait}")]
     for n in names:
         script, undos, _ = CASES[n]
@@ -109,4 +113,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    hidden.rerun()
     sys.exit(main())

@@ -15,6 +15,7 @@ use eframe::egui::{
 use crate::VnomenApp;
 use crate::files;
 use crate::icons;
+use crate::motion;
 use crate::ribbon::Action;
 
 /// Recent worksheets listed.
@@ -163,12 +164,21 @@ fn big_button(
     let (rect, resp) = ui.allocate_exact_size(vec2(width, 132.0), Sense::click());
     let v = ui.visuals();
     let accent = v.selection.bg_fill;
+    let t = motion::ramp(
+        ui.ctx(),
+        resp.id.with("hover"),
+        resp.hovered(),
+        motion::FAST,
+    );
     let (fill, stroke) = if resp.is_pointer_button_down_on() {
         (accent.gamma_multiply(0.30), accent)
-    } else if resp.hovered() {
-        (accent.gamma_multiply(0.16), accent)
     } else {
-        (v.faint_bg_color, v.widgets.noninteractive.bg_stroke.color)
+        let edge = v.widgets.noninteractive.bg_stroke.color;
+        (
+            v.faint_bg_color
+                .lerp_to_gamma(accent.gamma_multiply(0.16), t),
+            edge.lerp_to_gamma(accent, t),
+        )
     };
     let p = ui.painter();
     p.rect(rect, 10, fill, Stroke::new(1.0, stroke), StrokeKind::Inside);
@@ -250,9 +260,11 @@ pub(crate) fn recent_row(ui: &mut Ui, path: &std::path::Path, width: f32) -> egu
         },
     );
     let v = ui.visuals();
-    if resp.hovered() && there {
-        ui.painter()
-            .rect_filled(rect, 6, v.selection.bg_fill.gamma_multiply(0.14));
+    let over = resp.hovered() && there;
+    let t = motion::ramp(ui.ctx(), resp.id.with("hover"), over, motion::FASTER);
+    ui.painter()
+        .rect_filled(rect, 6, v.selection.bg_fill.gamma_multiply(0.14 * t));
+    if over {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     let link = if there {
@@ -441,7 +453,7 @@ fn backdrop(ui: &Ui, rect: Rect) {
         }
         *last
     });
-    if shown && now - last < BACKDROP_IDLE {
+    if shown && motion::on() && now - last < BACKDROP_IDLE {
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_secs_f32(BACKDROP_FRAME));
     }

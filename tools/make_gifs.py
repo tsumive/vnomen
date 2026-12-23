@@ -10,6 +10,7 @@ time, saves a frame after every step, and the frames become one GIF.
 """
 import os, re, shutil, subprocess, sys, tempfile
 from PIL import Image, ImageChops
+import hidden
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the app to record: VNOMEN_EXE, or the debug build
@@ -78,6 +79,7 @@ def record(name, sheet, zoom, keys, box, width=720):
         shutil.rmtree(tmp, ignore_errors=True)
 
 if __name__ == "__main__":
+    hidden.rerun()
     os.makedirs(OUT, exist_ok=True)
     for name in sys.argv[1:] or CLIPS:
         record(name, *CLIPS[name])

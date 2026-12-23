@@ -16,7 +16,7 @@ recalculated. The page you work on is the report you hand in.
 6. [Plots](plots.md): graphs of functions and of point lists.
 7. [Printing and export](export.md): PDF, Word with editable equations, web page, copying into Word.
 8. [Keyboard shortcuts](shortcuts.md): every key in one table.
-9. [Settings](settings.md): auto-save, decimal places, units of results, strict names, appearance.
+9. [Settings](settings.md): auto-save, decimal places, units of results, strict names, animation, appearance.
 10. [Scripts and AI agents](agents.md): `vnomen-cli`, JSON output, and the MCP server for AI assistants.
 
 ## Ideas in one minute
