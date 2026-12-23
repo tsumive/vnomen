@@ -34,7 +34,14 @@ pub enum Node {
     },
     /// Index written as a subscript: `A[i, j]`.
     Index(Row),
+    /// A Σ or Π: the index, from, to (over the sign), the term.
+    Big(char, [Row; 4]),
 }
+
+/// The slots of [`Node::Big`].
+pub const FROM: usize = 1;
+pub const TO: usize = 2;
+pub const TERM: usize = 3;
 
 pub type Row = Vec<Node>;
 
@@ -45,6 +52,7 @@ impl Node {
             Node::Frac(..) | Node::Root(..) => 2,
             Node::Sup(_) | Node::Sqrt(_) | Node::Abs(_) | Node::Index(_) => 1,
             Node::Matrix { cells, .. } => cells.len(),
+            Node::Big(..) => 4,
         }
     }
 
@@ -54,6 +62,7 @@ impl Node {
             (Node::Frac(_, b) | Node::Root(_, b), _) => b,
             (Node::Sup(a) | Node::Sqrt(a) | Node::Abs(a) | Node::Index(a), _) => a,
             (Node::Matrix { cells, .. }, s) => &cells[s],
+            (Node::Big(_, parts), s) => &parts[s],
             (Node::Char(_), _) => unreachable!("characters have no slots"),
         }
     }
@@ -64,8 +73,14 @@ impl Node {
             (Node::Frac(_, b) | Node::Root(_, b), _) => b,
             (Node::Sup(a) | Node::Sqrt(a) | Node::Abs(a) | Node::Index(a), _) => a,
             (Node::Matrix { cells, .. }, s) => &mut cells[s],
+            (Node::Big(_, parts), s) => &mut parts[s],
             (Node::Char(_), _) => unreachable!("characters have no slots"),
         }
+    }
+
+    /// A Σ (`∑`) or Π (`∏`) with four empty places.
+    pub fn big(sign: char) -> Node {
+        Node::Big(sign, Default::default())
     }
 
     /// An empty `rows`×`cols` matrix.
@@ -150,7 +165,13 @@ pub const GREEK: &[(&str, char)] = &[
 ];
 
 /// Commands besides the Greek letters.
-const COMMANDS: &[&str] = &["sqrt"];
+type Command = (&'static str, fn() -> Node);
+
+const COMMANDS: &[Command] = &[
+    ("sqrt", || Node::Sqrt(Vec::new())),
+    ("sum", || Node::big('∑')),
+    ("prod", || Node::big('∏')),
+];
 
 pub fn is_operand_char(c: char) -> bool {
     c.is_alphanumeric() || matches!(c, '.' | '_' | '\'')
@@ -617,6 +638,9 @@ impl Editor {
             // `\` starts a command (`\delta`); see command_char
             '\\' => self.insert_char('\\'),
             '√' => self.insert_structure(Node::Sqrt(Vec::new()), 0),
+            '∑' | '∏' => self.insert_structure(Node::big(c), 0),
+            // "k = 1" under a Σ: from the index on to where it starts
+            '=' if self.big_slot() == Some(0) => self.exit_right(),
             '|' => self.insert_structure(Node::Abs(Vec::new()), 0),
             '[' if self.after_operand() => self.insert_structure(Node::Index(Vec::new()), 0),
             '[' => self.insert_structure(Node::matrix(1, 1), 0),
@@ -818,16 +842,16 @@ impl Editor {
                 self.cursor.idx = start + 1;
                 return true;
             }
-            if word == "sqrt" {
+            if let Some((_, node)) = COMMANDS.iter().find(|(n, _)| *n == word) {
                 self.current_mut().drain(start..idx);
                 self.cursor.idx = start;
-                self.insert_structure(Node::Sqrt(Vec::new()), 0);
+                self.insert_structure(node(), 0);
                 return true;
             }
             if GREEK
                 .iter()
                 .map(|(n, _)| *n)
-                .chain(COMMANDS.iter().copied())
+                .chain(COMMANDS.iter().map(|(n, _)| *n))
                 .any(|n| n.starts_with(&word))
             {
                 self.insert_char(c);
@@ -981,6 +1005,12 @@ impl Editor {
         let (rows, cols) = (*rows, *cols);
         self.goto_cell(d, r.min(rows - 1), c.min(cols - 1));
         true
+    }
+
+    /// The slot of a Σ or Π the caret is in.
+    fn big_slot(&self) -> Option<usize> {
+        let (&(ni, s), parent) = self.cursor.path.split_last()?;
+        matches!(row_at(&self.row, parent)[ni], Node::Big(..)).then_some(s)
     }
 
     fn has_open_paren(&self) -> bool {
@@ -1164,14 +1194,22 @@ impl Editor {
     }
 
     /// Space / Tab: jump out of the current slot to just after its structure.
+    /// In a Σ or Π to its next place: index, from, to, term.
     pub fn exit_right(&mut self) {
+        if let Some(s) = self.big_slot().filter(|s| *s < TERM) {
+            if let Some(at) = self.cursor.path.last_mut() {
+                at.1 = s + 1;
+            }
+            self.end();
+            return;
+        }
         if let Some((ni, _)) = self.cursor.path.pop() {
             self.cursor.idx = ni + 1;
         }
     }
 
     /// Move between numerator and denominator of the innermost fraction, or
-    /// between rows of the innermost matrix.
+    /// between rows of the innermost matrix, or the bounds of a Σ or Π.
     pub fn vertical(&mut self, down: bool) {
         let (from, to) = if down { (0, 1) } else { (1, 0) };
         for depth in (0..self.cursor.path.len()).rev() {
@@ -1189,6 +1227,15 @@ impl Editor {
                     self.cursor.path.truncate(depth);
                     self.cursor.path.push((ni, t));
                     self.cursor.idx = self.cursor.idx.min(len);
+                }
+                return;
+            }
+            if matches!(node, Node::Big(..)) {
+                let to = if down { FROM } else { TO };
+                if s != to && !(down && s == 0) {
+                    self.cursor.path.truncate(depth);
+                    self.cursor.path.push((ni, to));
+                    self.cursor.idx = node_len(&self.row, &self.cursor.path);
                 }
                 return;
             }
@@ -1228,6 +1275,27 @@ pub fn to_text(row: &Row) -> String {
         }
     }
     s.trim().to_string()
+}
+
+fn node_len(root: &Row, path: &[(usize, usize)]) -> usize {
+    row_at(root, path).len()
+}
+
+/// Would this term of a Σ or Π read on after it (`a + b`)? It is shown in brackets.
+pub fn is_open_term(row: &[Node]) -> bool {
+    let mut depth = 0;
+    row.iter().any(|n| {
+        match n {
+            Node::Char('(') => depth += 1,
+            Node::Char(')') => depth -= 1,
+            _ => {}
+        }
+        depth == 0
+            && matches!(
+                n,
+                Node::Char('+' | '-' | '−' | '<' | '>' | '≤' | '≥' | '≠' | '=')
+            )
+    })
 }
 
 fn is_atomic(row: &Row) -> bool {
@@ -1277,6 +1345,11 @@ fn row_text(row: &Row) -> String {
             Node::Root(idx, x) => out += &format!("root({}, {})", row_text(x), row_text(idx)),
             Node::Abs(x) => out += &format!("abs({})", row_text(x)),
             Node::Index(x) => out += &format!("[{}]", row_text(x)),
+            Node::Big(sign, [index, from, to, term]) => {
+                let name = if *sign == '∑' { "sum" } else { "product" };
+                let [f, k, a, b] = [term, index, from, to].map(row_text);
+                out += &format!("{name}({f}, {k}, {a}, {b})");
+            }
             Node::Matrix { rows, cols, cells } => {
                 out.push('[');
                 for r in 0..*rows {
@@ -1407,6 +1480,10 @@ fn expr_row(e: &Expr) -> Row {
 }
 
 fn push_expr(row: &mut Row, e: &Expr) {
+    if let Some((sign, [term, index, from, to])) = e.big_operator() {
+        row.push(Node::Big(sign, [index, from, to, term].map(expr_row)));
+        return;
+    }
     match &e.kind {
         ExprKind::Num(v) => push_str(row, &format!("{v}")),
         ExprKind::Imag(v) => push_str(row, &format!("{v}i")),
@@ -2037,6 +2114,64 @@ mod tests {
         // a Greek name evaluates
         assert_eq!(value("δ := 0.5\n2*δ ="), Some("1".into()));
         assert_eq!(value("2*π ="), value("2*pi ="));
+    }
+
+    #[test]
+    fn typing_sums_and_products() {
+        // index, bounds and term where they stand; "=" and Space go on
+        let e = typed("\\sumk=1 n k^2");
+        assert_eq!(e.source(), "sum(k^2, k, 1, n)");
+        assert_eq!(
+            value(&format!("n := 4\n{} =", e.source())),
+            Some("30".into())
+        );
+        assert_eq!(typed("∏j=1 5 j").source(), "product(j, j, 1, 5)");
+        assert_eq!(value("product(j, j, 1, 5) ="), Some("120".into()));
+        // after the term, Space leaves it
+        assert_eq!(typed("\\sumk=1 3 k +1").source(), "sum(k, k, 1, 3)+1");
+        assert_eq!(typed("\\sumk=1 3 k /2").source(), "sum(k, k, 1, 3)/2");
+        assert_eq!(typed("2*\\sumk=1 3 k").source(), "2*sum(k, k, 1, 3)");
+        // one in the other
+        let e = typed("\\sumk=1 3 \\sumj=1 k j*k");
+        assert_eq!(e.source(), "sum(sum(j*k, j, 1, k), k, 1, 3)");
+        assert_eq!(value(&format!("{} =", e.source())), Some("25".into()));
+        // a Greek name is still one: \sigma, \psi, \pi
+        assert_eq!(typed("\\sigma").source(), "σ");
+        assert_eq!(typed("\\pi").source(), "π");
+    }
+
+    #[test]
+    fn sums_open_as_they_were_typed() {
+        for s in [
+            "sum(k^2, k, 1, n)",
+            "product(1 + x[i], i, 1, 3)",
+            "2*sum(k, k, 1, 3)*x",
+            "sum(k, k, 1, 3)^2",
+            "sum(k, k, 1, 3)/2",
+        ] {
+            let row = from_text(s);
+            assert_eq!(to_text(&row).replace(' ', ""), s.replace(' ', ""));
+            assert_eq!(from_text(&to_text(&row)), row, "{s}");
+        }
+        // of a vector they are functions
+        assert_eq!(from_text("sum(v)").len(), 6);
+    }
+
+    #[test]
+    fn moving_and_deleting_in_a_sum() {
+        let mut e = typed("\\sumk=1 n k");
+        let slot = |e: &Editor| e.cursor.path.last().map(|p| p.1);
+        assert_eq!(slot(&e), Some(TERM));
+        e.vertical(false);
+        assert_eq!(slot(&e), Some(TO));
+        e.vertical(true);
+        assert_eq!(slot(&e), Some(FROM));
+        e.vertical(false);
+        assert_eq!(slot(&e), Some(TO));
+        // an empty one goes with one Backspace
+        let mut e = typed("a+\\sum");
+        e.backspace();
+        assert_eq!(e.source(), "a+");
     }
 
     #[test]

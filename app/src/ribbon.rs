@@ -1505,14 +1505,8 @@ fn solve_tab(ui: &mut Ui) -> Option<Action> {
         "Calculus",
         84.0,
         &[
-            &[
-                ("∫ integral", "integral(,x,0,1)", 7),
-                ("∑ sum", "sum(,k,1,n)", 7),
-            ],
-            &[
-                ("d/dx diff", "diff(,x)", 3),
-                ("∏ product", "product(,k,1,n)", 7),
-            ],
+            &[("∫ integral", "integral(,x,0,1)", 7), ("∑ sum", "\\sum", 0)],
+            &[("d/dx diff", "diff(,x)", 3), ("∏ product", "\\prod", 0)],
             &[("d/dx at a", "diff(,x,0)", 5)],
         ],
     );

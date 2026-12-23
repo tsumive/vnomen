@@ -204,6 +204,49 @@ impl Expr {
         )
     }
 
+    /// `sum(f, k, a, b)` or `product(…)`, written with a Σ or Π:
+    /// (the sign, the term, the index, from, to).
+    pub fn big_operator(&self) -> Option<(char, [&Expr; 4])> {
+        let ExprKind::Call { name, args } = &self.kind else {
+            return None;
+        };
+        let sign = match name.as_str() {
+            "sum" => '∑',
+            "product" => '∏',
+            _ => return None,
+        };
+        match args.as_slice() {
+            [f, k, a, b] => Some((sign, [f, k, a, b])),
+            _ => None,
+        }
+    }
+
+    /// Is a Σ or Π at the right end as it is written (`2·Σ k`)? What follows
+    /// would read as part of its term, so it gets brackets there.
+    pub fn ends_in_big_operator(&self) -> bool {
+        match &self.kind {
+            ExprKind::Binary {
+                op: BinOp::Mul,
+                rhs,
+                ..
+            } => rhs.ends_in_big_operator(),
+            ExprKind::Unary {
+                op: UnOp::Neg,
+                expr,
+            } => expr.ends_in_big_operator(),
+            _ => self.big_operator().is_some(),
+        }
+    }
+
+    /// Does this term of a Σ or Π need brackets (`Σ (a + b)`)?
+    pub fn is_open_term(&self) -> bool {
+        match &self.kind {
+            ExprKind::Unary { op: UnOp::Neg, .. } | ExprKind::Assign { .. } => true,
+            ExprKind::Binary { op, .. } => op.precedence() < BinOp::Mul.precedence(),
+            _ => false,
+        }
+    }
+
     /// The last link of a chain `a < b < c`: its operator and right side.
     /// The rest of the chain is the left side of the `And`.
     pub fn chain_link(&self) -> Option<(&Expr, BinOp, &Expr)> {

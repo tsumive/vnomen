@@ -33,10 +33,12 @@
 | `/` | fraction |
 | `^` | power |
 | `\` + name | Greek letter (`\alpha`) or square root (`\sqrt`) |
+| `\sum` / `\prod` | Σ / Π with its bounds |
 | `->` or Ctrl+. | symbolic arrow → |
 | Ctrl+M | 2×2 matrix |
 | `,` / `;` in a matrix | next column / next row |
-| Space or → | leave the fraction, power or root |
+| Space, Tab or → | leave the fraction, power or root; in a Σ or Π go to the next place |
+| ↑ / ↓ in a fraction, matrix, Σ or Π | numerator, row or bound above / below |
 | `"` in a new region | text region |
 | Tab / ↑ ↓ / Esc (suggestion list showing) | insert the suggestion / choose / hide the list |
 | Shift+← → / Shift+Home End (in a formula) | select part of the formula |

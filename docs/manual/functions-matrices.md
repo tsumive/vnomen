@@ -110,7 +110,7 @@ in Variables & units (F3).
 | `polyroots([c0, c1, c2])` | all roots of a polynomial |
 | `integral(f(x), x, a, b)` | definite integral |
 | `diff(f(x), x, at)` | derivative at a point |
-| `sum(f(i), i, 1, n)`, `product(…)` | sums and products |
+| `\sum`, `\prod` | Σ and Π: type the index, Space, the first and the last value, and the term, each where it stands. In a script: `sum(f(i), i, 1, n)`, `product(…)` |
 
 Units work in all of them: `solve(M_n(c) - M_u, c, 10 mm, 500 mm)` gives a depth in mm.
 

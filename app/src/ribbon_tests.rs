@@ -131,7 +131,7 @@ fn each_command_is_on_the_ribbon_once() {
 }
 
 /// The commands of 0.5.1 (as its tabs had them), apart from these:
-/// `transpose()` is `^T`, `:=` was there twice.
+/// `transpose()` is `^T`, `:=` was there twice, Σ and Π were `sum(,k,1,n)`.
 const OF_0_5_1: &str = "New|Open|Save|Print|Undo|Redo|Delete|CopyResults|Find|Recalculate|ToggleAutoCalc\
     |Text(Bold)|Text(Italic)|Text(Underline)|Text(Super)|Text(Sub)\
     |Text(Align(Left))|Text(Align(Center))|Text(Align(Right))|Text(Align(Justify))\
@@ -148,7 +148,7 @@ const OF_0_5_1: &str = "New|Open|Save|Print|Undo|Redo|Delete|CopyResults|Find|Re
 const INSERTED_0_5_1: &str = "sqrt() ()/() ^ ! := = π α β γ δ ε θ λ μ ρ σ τ φ ω Δ Σ Ω e \
     sin() cos() tan() ln() log() exp() abs() max() if(,,) line() for(k,1..n,) while(,) [ i re() im() arg() conj() \
     → expand() factor() simplify() integral(,x) substitute(,x,) solve(,x) solve(,x,0,10) polyroots() \
-    integral(,x,0,1) diff(,x) sum(,k,1,n) product(,k,1,n) == diff(,x,0) \
+    integral(,x,0,1) diff(,x) \\sum \\prod == diff(,x,0) \
     det() inverse() ^T lsolve(,) identity() augment(,) stack(,) rows() cols() norm() cross(,) \
     .. range(,,) sum() mean() sort()";
 

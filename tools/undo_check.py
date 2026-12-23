@@ -28,6 +28,7 @@ BEYOND = "{click:640,808}{wait}{wait}{wait}"
 # name: (script, undos, does it change the worksheet)
 CASES = {
     "type math": ("{new:420,40}a:=1{esc}", 1, True),
+    "type a sum": ("{new:420,40}a:=\\sumk=1 3 k{esc}", 1, True),
     "empty region": ("{new:420,40}{esc}", 1, False),
     "text": ("{!text}abc{esc}", 1, True),
     "plot": ("{!plot}{wait}{esc}{esc}", 1, True),

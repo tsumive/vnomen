@@ -36,6 +36,8 @@ pub enum M {
     Table(Vec<Vec<M>>),
     /// A function name and its arguments, `f(a, b)`.
     Func(Box<M>, Vec<M>),
+    /// A Σ or Π: the sign, what stands under it and over it, the term.
+    Big(char, Box<M>, Box<M>, Box<M>),
     /// The answer of a check, OK (green) or NOT OK (red).
     Verdict(bool),
     /// Rows lined up at an operator: (left part, operator, right part).
@@ -427,13 +429,45 @@ pub fn height(e: &Expr) -> usize {
         }
         ExprKind::Binary { lhs, rhs, .. } => height(lhs).max(height(rhs)),
         ExprKind::Unary { expr, .. } => height(expr),
-        ExprKind::Call { args, .. } => args.iter().map(height).max().unwrap_or(0),
+        ExprKind::Call { args, .. } => {
+            let bounds = if e.big_operator().is_some() { 2 } else { 0 };
+            bounds + args.iter().map(height).max().unwrap_or(0)
+        }
         _ => 0,
+    }
+}
+
+/// `e` as the left side of a product: a Σ or Π at its end is in brackets, so
+/// that its term ends there.
+fn closed(e: &Expr) -> M {
+    match &e.kind {
+        ExprKind::Binary {
+            op: BinOp::Mul,
+            lhs,
+            rhs,
+        } if rhs.ends_in_big_operator() => {
+            let left = if lhs.ends_in_big_operator() {
+                closed(lhs)
+            } else {
+                wrap(lhs, BinOp::Mul.wraps_left(prec(lhs)))
+            };
+            M::Seq(vec![left, M::op("·"), closed(rhs)])
+        }
+        _ => wrap(e, true),
     }
 }
 
 /// An expression laid out.
 pub fn expr(e: &Expr) -> M {
+    if let Some((sign, [term, index, from, to])) = e.big_operator() {
+        let under = M::Row(vec![expr(index), M::op("="), expr(from)]);
+        return M::Big(
+            sign,
+            Box::new(under),
+            Box::new(row(expr(to))),
+            Box::new(wrap(term, term.is_open_term())),
+        );
+    }
     match &e.kind {
         ExprKind::Num(v) => plain_number(&format!("{v}")),
         ExprKind::Imag(v) => M::Seq(vec![M::Num(format!("{v}")), M::Upright("i".into())]),
@@ -455,7 +489,10 @@ pub fn expr(e: &Expr) -> M {
                 idx.push(expr(i));
             }
             M::Sub(
-                Box::new(wrap(target, prec(target) < 100)),
+                Box::new(wrap(
+                    target,
+                    prec(target) < 100 || target.ends_in_big_operator(),
+                )),
                 Box::new(M::Row(idx)),
             )
         }
@@ -467,7 +504,10 @@ pub fn expr(e: &Expr) -> M {
         ExprKind::Unary {
             op: UnOp::Factorial,
             expr: x,
-        } => M::Seq(vec![wrap(x, prec(x) < 100), M::op("!")]),
+        } => {
+            let open = prec(x) < 100 || x.ends_in_big_operator();
+            M::Seq(vec![wrap(x, open), M::op("!")])
+        }
         ExprKind::Unary {
             op: UnOp::Unit,
             expr: x,
@@ -477,8 +517,9 @@ pub fn expr(e: &Expr) -> M {
             lhs,
             rhs,
         } => {
-            let paren =
-                prec(lhs) <= 9 || matches!(lhs.kind, ExprKind::Binary { op: BinOp::Div, .. });
+            let paren = prec(lhs) <= 9
+                || lhs.ends_in_big_operator()
+                || matches!(lhs.kind, ExprKind::Binary { op: BinOp::Div, .. });
             M::Sup(Box::new(wrap(lhs, paren)), Box::new(row(expr(rhs))))
         }
         // "5 m": number and unit without a dot
@@ -530,7 +571,12 @@ pub fn expr(e: &Expr) -> M {
             let right =
                 prec(rhs) < p || (prec(rhs) == p && (op == BinOp::Sub || op.is_comparison()));
             let left = !chained && op.wraps_left(prec(lhs));
-            M::Seq(vec![wrap(lhs, left), M::op(sym), wrap(rhs, right)])
+            let left = if op == BinOp::Mul && lhs.ends_in_big_operator() {
+                closed(lhs)
+            } else {
+                wrap(lhs, left)
+            };
+            M::Seq(vec![left, M::op(sym), wrap(rhs, right)])
         }
         ExprKind::Call { name, args } => match (name.as_str(), args.as_slice()) {
             ("sqrt", [x]) => M::Sqrt(Box::new(expr(x))),
@@ -640,6 +686,17 @@ fn mathml(m: &M, out: &mut String) {
                 out.push_str("</mtr>");
             }
             out.push_str("</mtable>");
+        }
+        M::Big(sign, under, over, term) => {
+            let _ = write!(
+                out,
+                "<mrow><munderover><mo largeop=\"true\" movablelimits=\"false\">{sign}</mo>"
+            );
+            mathml(under, out);
+            mathml(over, out);
+            out.push_str("</munderover>");
+            mathml(term, out);
+            out.push_str("</mrow>");
         }
         M::Func(head, args) => {
             out.push_str("<mrow>");
@@ -800,6 +857,18 @@ fn omml(m: &M, out: &mut String) {
             }
             out.push_str("</m:m>");
         }
+        M::Big(sign, under, over, term) => {
+            let _ = write!(
+                out,
+                "<m:nary><m:naryPr><m:chr m:val=\"{sign}\"/><m:limLoc m:val=\"undOvr\"/></m:naryPr><m:sub>"
+            );
+            omml(under, out);
+            out.push_str("</m:sub><m:sup>");
+            omml(over, out);
+            out.push_str("</m:sup><m:e>");
+            omml(term, out);
+            out.push_str("</m:e></m:nary>");
+        }
         M::Func(head, args) => {
             out.push_str("<m:func><m:fName>");
             omml(head, out);
@@ -887,6 +956,43 @@ fn display_lhs(src: &str) -> &str {
 mod tests {
     use super::*;
     use crate::worksheet::Worksheet;
+
+    #[test]
+    fn sums_and_products_are_equation_parts() {
+        let m = |s: &str| expr(&parse_expression(s).unwrap());
+        let sum = m("sum(k^2, k, 1, n)");
+        let ml = to_mathml(&sum);
+        assert!(ml.starts_with("<mrow><munderover><mo largeop"), "{ml}");
+        assert!(ml.contains(">∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow>"));
+        let om = to_omml(&m("product(k, k, 1, 5)"));
+        assert!(om.starts_with("<m:nary><m:naryPr><m:chr m:val=\"∏\"/>"));
+        assert!(om.contains("<m:sup><m:r><m:t xml:space=\"preserve\">5</m:t></m:r></m:sup>"));
+        // of a vector: a function as before
+        assert!(matches!(m("sum(v)"), M::Func(..)));
+    }
+
+    #[test]
+    fn sums_get_brackets_where_the_term_would_not_end() {
+        let brackets = |s: &str| {
+            let ml = to_mathml(&expr(&parse_expression(s).unwrap()));
+            ml.matches("<mo>(</mo>").count()
+        };
+        for (s, n) in [
+            ("sum(k, k, 1, 3) + 1", 0),
+            ("2*sum(k, k, 1, 3)", 0),
+            ("sum(k, k, 1, 3)/2", 0),
+            ("sum(2*k, k, 1, 3)", 0),
+            ("sum(k + 1, k, 1, 3)", 1),
+            ("sum(-k, k, 1, 3)", 1),
+            ("sum(k, k, 1, 3)*2", 1),
+            ("2*sum(k, k, 1, 3)*x", 1),
+            ("sum(k, k, 1, 3)^2", 1),
+            ("sum(sum(j, j, 1, k), k, 1, 3)", 0),
+            ("sum(sum(j, j, 1, k)*k, k, 1, 3)", 1),
+        ] {
+            assert_eq!(brackets(s), n, "{s}");
+        }
+    }
 
     fn first(script: &str, fsa: bool) -> (RegionMath, String, Option<RegionResult>) {
         let mut ws = Worksheet::from_script(script);

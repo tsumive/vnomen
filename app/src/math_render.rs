@@ -6,7 +6,9 @@
 //! baseline; y grows downwards (egui convention), so text above the baseline
 //! has negative y.
 
-use crate::editor::{Cursor, Node, Row, is_operand_char, matching_close};
+use crate::editor::{
+    Cursor, FROM, Node, Row, TERM, TO, is_open_term, is_operand_char, matching_close,
+};
 use eframe::egui::{
     Color32, FontId, Galley, Painter, Pos2, Shape, Stroke, Vec2,
     text::{LayoutJob, TextFormat},
@@ -252,6 +254,9 @@ fn script(size: f32) -> f32 {
 fn line_width(size: f32) -> f32 {
     (size * 0.06).max(1.0)
 }
+
+/// The middle of `∑` and `∏` above their baseline, in font sizes.
+const SIGN_MIDDLE: f32 = 0.25;
 
 /// Height of the fraction bar / middle of `+` above the baseline.
 fn axis(size: f32) -> f32 {
@@ -534,6 +539,16 @@ impl<'a> MathLayout<'a> {
 
     #[allow(dead_code)]
     pub fn expr(&self, e: &Expr, size: f32) -> MathBox {
+        if let Some((sign, [term, index, from, to])) = e.big_operator() {
+            let small = script(size);
+            let under = Self::row([
+                self.expr(index, small),
+                self.op("=", small, 0.12),
+                self.expr(from, small),
+            ]);
+            let term = self.wrapped(term, term.is_open_term(), size);
+            return self.big(sign, under, self.expr(to, small), term, size);
+        }
         match &e.kind {
             ExprKind::Num(v) => self.text(&format!("{v}"), size, false),
             ExprKind::Imag(v) => self.text(&format!("{v}i"), size, false),
@@ -551,7 +566,8 @@ impl<'a> MathLayout<'a> {
                     }
                     list.append(self.expr(a, script(size)), 0.0);
                 }
-                self.subscript(self.wrapped(target, prec(target) < 100, size), list, size)
+                let open = prec(target) < 100 || target.ends_in_big_operator();
+                self.subscript(self.wrapped(target, open, size), list, size)
             }
             ExprKind::Assign { target, value } => Self::row([
                 self.expr(target, size),
@@ -570,7 +586,8 @@ impl<'a> MathLayout<'a> {
                 op: UnOp::Factorial,
                 expr,
             } => {
-                let inner = self.wrapped(expr, prec(expr) < 100, size);
+                let open = prec(expr) < 100 || expr.ends_in_big_operator();
+                let inner = self.wrapped(expr, open, size);
                 Self::row([inner, self.text("!", size, false)])
             }
             // units upright and coloured, as typed: `kN*m`
@@ -600,6 +617,7 @@ impl<'a> MathLayout<'a> {
                 // A fraction as a base needs parentheses: (a/b)^2.
                 let paren = prec(lhs) <= 9
                     || is_quantity(lhs)
+                    || lhs.ends_in_big_operator()
                     || matches!(lhs.kind, ExprKind::Binary { op: BinOp::Div, .. });
                 let base = self.wrapped(lhs, paren, size);
                 let exp = self.expr(rhs, script(size));
@@ -611,7 +629,11 @@ impl<'a> MathLayout<'a> {
                     Some((first, op, last)) => (first, op, last, true),
                     None => (&**lhs, *op, &**rhs, false),
                 };
-                let l = self.wrapped(lhs, !chained && op.wraps_left(prec(lhs)), size);
+                let l = if op == BinOp::Mul && lhs.ends_in_big_operator() {
+                    self.closed(lhs, size)
+                } else {
+                    self.wrapped(lhs, !chained && op.wraps_left(prec(lhs)), size)
+                };
                 let r = self.wrapped(rhs, prec(rhs) <= op.precedence(), size);
                 let space = if op == BinOp::Mul { 0.08 } else { 0.22 };
                 Self::row([l, self.op(op_symbol(op), size, space), r])
@@ -646,6 +668,26 @@ impl<'a> MathLayout<'a> {
     }
 
     #[allow(dead_code)]
+    /// `e` as the left side of a product: a Σ or Π at its end is in brackets, so
+    /// that its term ends there.
+    fn closed(&self, e: &Expr, size: f32) -> MathBox {
+        match &e.kind {
+            ExprKind::Binary {
+                op: BinOp::Mul,
+                lhs,
+                rhs,
+            } if rhs.ends_in_big_operator() => {
+                let l = if lhs.ends_in_big_operator() {
+                    self.closed(lhs, size)
+                } else {
+                    self.wrapped(lhs, BinOp::Mul.wraps_left(prec(lhs)), size)
+                };
+                Self::row([l, self.op("·", size, 0.08), self.closed(rhs, size)])
+            }
+            _ => self.wrapped(e, true, size),
+        }
+    }
+
     fn wrapped(&self, e: &Expr, parens: bool, size: f32) -> MathBox {
         let b = self.expr(e, size);
         if parens { self.parens(b, size) } else { b }
@@ -687,6 +729,41 @@ impl<'a> MathLayout<'a> {
         b.width = xr + bow + pad;
         b.ascent = b.ascent.max(inner.ascent);
         b.descent = b.descent.max(inner.descent);
+        b
+    }
+
+    /// A Σ or Π with `under` and `over` it, and the term at its right.
+    pub fn big(
+        &self,
+        sign: char,
+        under: MathBox,
+        over: MathBox,
+        term: MathBox,
+        size: f32,
+    ) -> MathBox {
+        let (glyph_size, gap) = (size * 1.5, size * 0.1);
+        let glyph = self.text(&sign.to_string(), glyph_size, false);
+        // the sign itself, without the room of its font line, around the axis
+        let half = glyph_size * 0.5;
+        let middle = -axis(size);
+        let w = glyph.width.max(under.width).max(over.width);
+        let top = middle - half - gap - over.descent;
+        let low = middle + half + gap + under.ascent;
+        let mut b = MathBox {
+            width: w + size * 0.12,
+            ascent: -top + over.ascent,
+            descent: low + under.descent,
+            after_eq: None,
+            prims: Vec::new(),
+        };
+        let at = |m: &MathBox, y: f32| vec2((w - m.width) / 2.0, y);
+        let place = at(&glyph, middle + glyph_size * SIGN_MIDDLE);
+        b.place(glyph, place);
+        let place = at(&over, top);
+        b.place(over, place);
+        let place = at(&under, low);
+        b.place(under, place);
+        b.append(term, 0.0);
         b
     }
 
@@ -1255,6 +1332,30 @@ impl<'a> MathLayout<'a> {
                     let mut holder = MathBox::space(size * 0.03);
                     holder.append(xb, size * 0.24);
                     holder
+                }
+                Node::Big(sign, parts) => {
+                    let small = script(size);
+                    let mut part = |s: usize, size: f32| {
+                        path.push((i, s));
+                        let b = self.edit_row(&parts[s], size, path, keys);
+                        path.pop();
+                        b
+                    };
+                    let index = part(0, small);
+                    let from = part(FROM, small);
+                    let over = part(TO, small);
+                    let mut term = part(TERM, size);
+                    if is_open_term(&parts[TERM]) {
+                        term = self.parens(term, size);
+                    }
+                    let under = Self::row([index, self.op("=", small, 0.12), from]);
+                    let b = self.big(*sign, under, over, term, size);
+                    // what follows would read as part of the term
+                    let goes_on = matches!(
+                        row.get(i + 1),
+                        Some(Node::Sup(_) | Node::Index(_) | Node::Char('*' | '·' | '!'))
+                    );
+                    if goes_on { self.parens(b, size) } else { b }
                 }
                 Node::Matrix { rows, cols, cells } => {
                     let boxes = cells

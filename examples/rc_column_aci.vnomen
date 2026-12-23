@@ -903,7 +903,7 @@
     {
       "id": 62,
       "x": 0,
-      "y": 2290.14,
+      "y": 2326.14,
       "kind": {
         "type": "math",
         "source": "M_n(c) := 0.85*f_c*a_c(c)*b_c*(h_c - a_c(c))/2 + sum(F_s(c, i)*(h_c/2 - d_i(i)), i, 1, n_f)"
@@ -912,7 +912,7 @@
     {
       "id": 63,
       "x": 0,
-      "y": 2357.34,
+      "y": 2393.34,
       "kind": {
         "type": "text",
         "text": "φ depends on the strain εt of the extreme tension layer (21.2.2, ties): 0.65 up to εy, 0.90 from εy + 0.003, and a straight line in between.",
@@ -946,7 +946,7 @@
     {
       "id": 64,
       "x": 0,
-      "y": 2420.04,
+      "y": 2456.04,
       "kind": {
         "type": "math",
         "source": "ε_t(c) := ε_cu*(d_i(n_f) - c)/c"
@@ -955,7 +955,7 @@
     {
       "id": 65,
       "x": 0,
-      "y": 2490.24,
+      "y": 2526.24,
       "kind": {
         "type": "math",
         "source": "φ(c) := min(max(0.65 + 0.25*(ε_t(c) - ε_y)/0.003, 0.65), 0.9)"
@@ -964,7 +964,7 @@
     {
       "id": 66,
       "x": 0,
-      "y": 2559.44,
+      "y": 2595.44,
       "kind": {
         "type": "text",
         "text": "For example, the balanced point, where the extreme layer just yields:",
@@ -981,7 +981,7 @@
     {
       "id": 67,
       "x": 0,
-      "y": 2600.74,
+      "y": 2636.74,
       "kind": {
         "type": "math",
         "source": "c_b := ε_cu/(ε_cu + ε_y)*d_i(n_f) = mm"
@@ -990,7 +990,7 @@
     {
       "id": 68,
       "x": 0,
-      "y": 2669.64,
+      "y": 2705.64,
       "kind": {
         "type": "math",
         "source": "P_n(c_b) = kN"
@@ -999,7 +999,7 @@
     {
       "id": 69,
       "x": 330,
-      "y": 2669.64,
+      "y": 2705.64,
       "kind": {
         "type": "math",
         "source": "M_n(c_b) = kN*m"
@@ -1008,7 +1008,7 @@
     {
       "id": 70,
       "x": 520,
-      "y": 2671.69,
+      "y": 2707.69,
       "kind": {
         "type": "text",
         "text": "balanced point",
@@ -1028,7 +1028,7 @@
     {
       "id": 71,
       "x": 0,
-      "y": 2727.74,
+      "y": 2763.74,
       "kind": {
         "type": "text",
         "text": "6  Check of the load cases",
@@ -1047,7 +1047,7 @@
     {
       "id": 72,
       "x": 0,
-      "y": 2766.44,
+      "y": 2802.44,
       "kind": {
         "type": "text",
         "text": "Each load case is checked along a straight line from the origin through (Mu, Pu), at constant eccentricity: solve for the c whose point has the same ratio Mn/Pn = Mu/Pu, scale by φ there, and cap the axial strength at φPn,max. Then η = Pu/φPn, which equals Mu/φMn.",
@@ -1121,7 +1121,7 @@
     {
       "id": 73,
       "x": 0,
-      "y": 2850.44,
+      "y": 2886.44,
       "kind": {
         "type": "math",
         "source": "c_1 := solve(M_n(c)*P_u1 - P_n(c)*M_u1, c, 0.02*h_c, 4*h_c) = mm"
@@ -1130,7 +1130,7 @@
     {
       "id": 74,
       "x": 463.2,
-      "y": 2852.99,
+      "y": 2888.99,
       "kind": {
         "type": "text",
         "text": "neutral axis of case 1",
@@ -1150,7 +1150,7 @@
     {
       "id": 75,
       "x": 0,
-      "y": 2891.54,
+      "y": 2927.54,
       "kind": {
         "type": "math",
         "source": "φ_1 := φ(c_1) ="
@@ -1159,7 +1159,7 @@
     {
       "id": 76,
       "x": 0,
-      "y": 2935.64,
+      "y": 2971.64,
       "kind": {
         "type": "math",
         "source": "φPn_1 := min(φ_1*P_n(c_1), φP_nmax) = kN"
@@ -1168,7 +1168,7 @@
     {
       "id": 77,
       "x": 330,
-      "y": 2935.64,
+      "y": 2971.64,
       "kind": {
         "type": "math",
         "source": "φMn_1 := φPn_1*M_u1/P_u1 = kN*m"
@@ -1177,7 +1177,7 @@
     {
       "id": 78,
       "x": 0,
-      "y": 3004.54,
+      "y": 3040.54,
       "kind": {
         "type": "math",
         "source": "η_1 := P_u1/φPn_1 ="
@@ -1186,7 +1186,7 @@
     {
       "id": 79,
       "x": 380.0,
-      "y": 3018.99,
+      "y": 3054.99,
       "kind": {
         "type": "text",
         "text": "case 1",
@@ -1206,7 +1206,7 @@
     {
       "id": 80,
       "x": 0,
-      "y": 3073.44,
+      "y": 3109.44,
       "kind": {
         "type": "math",
         "source": "c_2 := solve(M_n(c)*P_u2 - P_n(c)*M_u2, c, 0.02*h_c, 4*h_c) = mm"
@@ -1215,7 +1215,7 @@
     {
       "id": 81,
       "x": 463.2,
-      "y": 3075.99,
+      "y": 3111.99,
       "kind": {
         "type": "text",
         "text": "neutral axis of case 2",
@@ -1235,7 +1235,7 @@
     {
       "id": 82,
       "x": 0,
-      "y": 3114.54,
+      "y": 3150.54,
       "kind": {
         "type": "math",
         "source": "φ_2 := φ(c_2) ="
@@ -1244,7 +1244,7 @@
     {
       "id": 83,
       "x": 0,
-      "y": 3158.64,
+      "y": 3194.64,
       "kind": {
         "type": "math",
         "source": "φPn_2 := min(φ_2*P_n(c_2), φP_nmax) = kN"
@@ -1253,7 +1253,7 @@
     {
       "id": 84,
       "x": 330,
-      "y": 3158.64,
+      "y": 3194.64,
       "kind": {
         "type": "math",
         "source": "φMn_2 := φPn_2*M_u2/P_u2 = kN*m"
@@ -1262,7 +1262,7 @@
     {
       "id": 85,
       "x": 0,
-      "y": 3227.54,
+      "y": 3263.54,
       "kind": {
         "type": "math",
         "source": "η_2 := P_u2/φPn_2 ="
@@ -1271,7 +1271,7 @@
     {
       "id": 86,
       "x": 380.0,
-      "y": 3241.99,
+      "y": 3277.99,
       "kind": {
         "type": "text",
         "text": "case 2",
@@ -1291,7 +1291,7 @@
     {
       "id": 87,
       "x": 0,
-      "y": 3367.56,
+      "y": 3403.56,
       "kind": {
         "type": "text",
         "text": "7  Result",
@@ -1310,7 +1310,7 @@
     {
       "id": 88,
       "x": 0,
-      "y": 3410.26,
+      "y": 3446.26,
       "kind": {
         "type": "math",
         "source": "n_bar ="
@@ -1319,7 +1319,7 @@
     {
       "id": 89,
       "x": 160,
-      "y": 3410.26,
+      "y": 3446.26,
       "kind": {
         "type": "math",
         "source": "ρ_g ="
@@ -1328,7 +1328,7 @@
     {
       "id": 90,
       "x": 320,
-      "y": 3410.26,
+      "y": 3446.26,
       "kind": {
         "type": "math",
         "source": "s_tie = mm"
@@ -1337,7 +1337,7 @@
     {
       "id": 91,
       "x": 500.0,
-      "y": 3410.26,
+      "y": 3446.26,
       "kind": {
         "type": "text",
         "text": "bars of db; ratio; tie spacing",
@@ -1370,7 +1370,7 @@
     {
       "id": 92,
       "x": 0,
-      "y": 3559.56,
+      "y": 3595.56,
       "kind": {
         "type": "math",
         "source": "η_max := max(η_1, η_2) ="
@@ -1379,7 +1379,7 @@
     {
       "id": 93,
       "x": 380.0,
-      "y": 3561.61,
+      "y": 3597.61,
       "kind": {
         "type": "math",
         "source": "η_max <= 1 ="
@@ -1388,7 +1388,7 @@
     {
       "id": 94,
       "x": 0,
-      "y": 3649.66,
+      "y": 3685.66,
       "kind": {
         "type": "text",
         "text": "Points of the diagram (M in kN·m, P in kN) and of the section drawing (mm). Unfold to see them.",
@@ -1408,7 +1408,7 @@
     {
       "id": 95,
       "x": 0,
-      "y": 3685.66,
+      "y": 3721.66,
       "kind": {
         "type": "math",
         "source": "c_k(k) := 4*h_c*0.95^k"
@@ -1417,7 +1417,7 @@
     {
       "id": 96,
       "x": 0,
-      "y": 3729.96,
+      "y": 3765.96,
       "kind": {
         "type": "math",
         "source": "nominal := line(T := [0, P_0/kN], for(k, 0..100, T := stack(T, [M_n(c_k(k))/(kN*m), P_n(c_k(k))/kN])), stack(T, [0, P_nt/kN]))"
@@ -1426,7 +1426,7 @@
     {
       "id": 97,
       "x": 0,
-      "y": 3805.16,
+      "y": 3841.16,
       "kind": {
         "type": "math",
         "source": "design := line(T := [0, φP_nmax/kN], for(k, 0..100, T := stack(T, [φ(c_k(k))*M_n(c_k(k))/(kN*m), min(φ(c_k(k))*P_n(c_k(k)), φP_nmax)/kN])), stack(T, [0, 0.9*P_nt/kN]))"
@@ -1435,7 +1435,7 @@
     {
       "id": 98,
       "x": 0,
-      "y": 3882.36,
+      "y": 3918.36,
       "kind": {
         "type": "math",
         "source": "mark(m, p) := [0, 0; m, p; NaN, NaN; m - 18, p - 250; m + 18, p + 250; NaN, NaN; m - 18, p + 250; m + 18, p - 250]"
@@ -1444,7 +1444,7 @@
     {
       "id": 99,
       "x": 0,
-      "y": 4083.26,
+      "y": 4119.26,
       "kind": {
         "type": "math",
         "source": "case_1 := mark(M_u1/(kN*m), P_u1/kN)"
@@ -1453,7 +1453,7 @@
     {
       "id": 100,
       "x": 0,
-      "y": 4147.46,
+      "y": 4183.46,
       "kind": {
         "type": "math",
         "source": "case_2 := mark(M_u2/(kN*m), P_u2/kN)"
@@ -1462,7 +1462,7 @@
     {
       "id": 101,
       "x": 0,
-      "y": 4211.66,
+      "y": 4247.66,
       "kind": {
         "type": "math",
         "source": "B := b_c/mm"
@@ -1471,7 +1471,7 @@
     {
       "id": 102,
       "x": 0,
-      "y": 4273.86,
+      "y": 4309.86,
       "kind": {
         "type": "math",
         "source": "H := h_c/mm"
@@ -1480,7 +1480,7 @@
     {
       "id": 103,
       "x": 0,
-      "y": 4336.06,
+      "y": 4372.06,
       "kind": {
         "type": "math",
         "source": "t := (c_c + d_t/2)/mm"
@@ -1489,7 +1489,7 @@
     {
       "id": 104,
       "x": 0,
-      "y": 4438.36,
+      "y": 4474.36,
       "kind": {
         "type": "math",
         "source": "r_b := d_b/2/mm"
@@ -1498,7 +1498,7 @@
     {
       "id": 105,
       "x": 0,
-      "y": 4524.66,
+      "y": 4560.66,
       "kind": {
         "type": "math",
         "source": "pt(x_c, y_c, k) := [x_c + r_b*cos(k*π/12), y_c + r_b*sin(k*π/12)]"
@@ -1507,7 +1507,7 @@
     {
       "id": 106,
       "x": 0,
-      "y": 4590.06,
+      "y": 4626.06,
       "kind": {
         "type": "math",
         "source": "circ(x_c, y_c) := line(C := [NaN, NaN], for(k, 0..24, C := stack(C, pt(x_c, y_c, k))), C)"
@@ -1516,7 +1516,7 @@
     {
       "id": 107,
       "x": 0,
-      "y": 4636.16,
+      "y": 4672.16,
       "kind": {
         "type": "math",
         "source": "x_j(j) := d_s/mm + (j - 1)*(B - 2*d_s/mm)/(n_f - 1)"
@@ -1525,7 +1525,7 @@
     {
       "id": 108,
       "x": 0,
-      "y": 4727.16,
+      "y": 4763.16,
       "kind": {
         "type": "math",
         "source": "y_j(j) := d_s/mm + (j - 1)*(H - 2*d_s/mm)/(n_f - 1)"
@@ -1534,7 +1534,7 @@
     {
       "id": 109,
       "x": 0,
-      "y": 4818.16,
+      "y": 4854.16,
       "kind": {
         "type": "math",
         "source": "S_conc := [0, 0; B, 0; B, H; 0, H; 0, 0]"
@@ -1543,7 +1543,7 @@
     {
       "id": 110,
       "x": 0,
-      "y": 4949.86,
+      "y": 4985.86,
       "kind": {
         "type": "math",
         "source": "S_tie := [t, t; B - t, t; B - t, H - t; t, H - t; t, t]"
@@ -1552,7 +1552,7 @@
     {
       "id": 111,
       "x": 0,
-      "y": 5081.56,
+      "y": 5117.56,
       "kind": {
         "type": "math",
         "source": "S_bars := line(P := [NaN, NaN], for(j, 1..n_f, P := stack(P, circ(x_j(j), d_s/mm), circ(x_j(j), H - d_s/mm))), for(j, 2..n_f - 1, P := stack(P, circ(d_s/mm, y_j(j)), circ(B - d_s/mm, y_j(j)))), P)"
@@ -1561,7 +1561,7 @@
     {
       "id": 112,
       "x": 0,
-      "y": 5191.76,
+      "y": 5227.76,
       "kind": {
         "type": "text",
         "text": "8  Section (mm, to scale)",
@@ -1580,7 +1580,7 @@
     {
       "id": 113,
       "x": 0,
-      "y": 5230.46,
+      "y": 5266.46,
       "kind": {
         "type": "text",
         "text": "Bending is about the horizontal axis: the depth hc is vertical.",
@@ -1604,7 +1604,7 @@
     {
       "id": 114,
       "x": 0,
-      "y": 5271.76,
+      "y": 5307.76,
       "kind": {
         "type": "plot",
         "traces": [
@@ -1625,7 +1625,7 @@
     {
       "id": 115,
       "x": 0,
-      "y": 5923.18,
+      "y": 5959.18,
       "kind": {
         "type": "text",
         "text": "9  P–M interaction diagram",
@@ -1644,7 +1644,7 @@
     {
       "id": 116,
       "x": 0,
-      "y": 5961.88,
+      "y": 5997.88,
       "kind": {
         "type": "text",
         "text": "Nominal strength (Pn, Mn), design strength (φPn, φMn) with the 0.80·P0 cap, and the load cases as crosses on their lines from the origin. A load case inside the design curve passes. M in kN·m across, P in kN up.",
@@ -1688,7 +1688,7 @@
     {
       "id": 117,
       "x": 0,
-      "y": 6045.88,
+      "y": 6081.88,
       "kind": {
         "type": "plot",
         "traces": [
@@ -1741,7 +1741,7 @@
     {
       "id": 120,
       "x": 0.0,
-      "y": 3475.56,
+      "y": 3511.56,
       "kind": {
         "type": "table",
         "cells": [
@@ -1807,12 +1807,12 @@
       "title": "Design"
     },
     {
-      "y": 3605.66,
+      "y": 3641.66,
       "title": "Drawing helpers (folded)",
       "collapsed": true
     },
     {
-      "y": 5171.76,
+      "y": 5207.76,
       "title": "Drawings"
     }
   ],
