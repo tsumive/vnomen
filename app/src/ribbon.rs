@@ -110,6 +110,8 @@ pub enum Action {
     Undo,
     Redo,
     Delete,
+    /// Every region (Ctrl+A).
+    SelectAll,
     Recalculate,
     ToggleAutoCalc,
     CopyResults,

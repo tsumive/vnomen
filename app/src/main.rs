@@ -5,6 +5,7 @@
 mod about;
 mod align;
 mod backstage;
+mod beyond;
 mod busy;
 mod canvas;
 mod clipboard;
@@ -281,6 +282,10 @@ pub struct VnomenApp {
     pub(crate) page_min: egui::Pos2,
     pub(crate) scroll_offset: egui::Vec2,
     pub(crate) page_wider_than_view: bool,
+    /// Right end of the rightmost region: the page grows to hold it.
+    pub(crate) page_right: f32,
+    /// Scroll the page sideways to here (once).
+    pub(crate) scroll_to_x: Option<f32>,
     /// The scroll area's visible rect and inner width (last frame), for zoom landing.
     pub(crate) viewport: egui::Rect,
     pub(crate) view_width: f32,
@@ -423,6 +428,8 @@ impl VnomenApp {
             page_min: egui::Pos2::ZERO,
             scroll_offset: egui::Vec2::ZERO,
             page_wider_than_view: false,
+            page_right: 0.0,
+            scroll_to_x: None,
             viewport: egui::Rect::NOTHING,
             view_width: 0.0,
             enter_ready: None,
@@ -926,6 +933,7 @@ impl VnomenApp {
                 self.redo();
             }
             Action::Delete => self.delete_selection(),
+            Action::SelectAll => self.select_all_regions(),
             Action::InsertPictureFile => self.insert_picture_dialog(),
             Action::PastePicture => self.run_slow(
                 "paste-picture",
@@ -1113,6 +1121,9 @@ impl VnomenApp {
                         || (cfg!(target_os = "macos") && sc(Modifiers::NONE, Key::Backspace)))
                 {
                     return Some(Action::Delete);
+                }
+                if !math_editing && self.text_editor.is_none() && sc(Modifiers::COMMAND, Key::A) {
+                    return Some(Action::SelectAll);
                 }
             }
             None
@@ -1365,6 +1376,16 @@ impl VnomenApp {
                         self.goto_next_overlap();
                     }
                 }
+                let beyond = self.beyond_page().len();
+                if beyond > 0 {
+                    ui.separator();
+                    if status_link(ui, format!("{} right of the page", dialogs::count(beyond, "region")), ui.visuals().warn_fg_color)
+                        .on_hover_text("These do not fit on paper. Click to select them and go there.")
+                        .clicked()
+                    {
+                        self.select_beyond();
+                    }
+                }
                 ui.separator();
                 if errors > 0 {
                     let text = format!("{errors} error{}", if errors == 1 { "" } else { "s" });
@@ -1513,6 +1534,7 @@ fn script_action(name: &str) -> Option<Action> {
         "fit" => Action::PlotFit,
         "plotzoom" => Action::PlotZoom(0.5),
         "delete" => Action::Delete,
+        "selectall" => Action::SelectAll,
         "file" => Action::ToggleBackstage,
         "matrix" => Action::InsertMatrix { rows: 2, cols: 2 },
         "reset" => Action::PlotReset,

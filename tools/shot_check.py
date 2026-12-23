@@ -68,6 +68,8 @@ CASES = {
         "VNOMEN_KEYS": "{move:212,185}{press:212,185}{move:300,350}{move:500,470}{release:500,470}{wait}{rclick:260,340}{wait}{wait}"},
     "menu_table": {"VNOMEN_OPEN": "tests/shots/table.vnomen", "VNOMEN_STEPS": "1", "VNOMEN_SHOT_FRAME": "75", "VNOMEN_DARK": "1",
         "VNOMEN_KEYS": "{rclick:330,271}{wait}{wait}{move:389,391}{wait}{wait}{wait}"},
+    # the page grown to the right, and what is there
+    "beyond": {"VNOMEN_OPEN": "tests/shots/beyond.vnomen", "VNOMEN_CANVAS_ZOOM": "0.5"},
     "narrow": {"VNOMEN_OPEN": "examples/beam.vnomen", "VNOMEN_TAB": "units", "VNOMEN_ZOOM": "1.5"},
 }
 

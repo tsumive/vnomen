@@ -23,6 +23,7 @@ EXE = ROOT / "target/shot/debug" / ("vnomen.exe" if os.name == "nt" else "vnomen
 CLICK_L = "{move:440,210}{press:440,210}{release:440,210}{wait}{esc}{wait}{esc}"
 # five regions, selected with a box
 BOX = "{move:212,185}{press:212,185}{move:300,350}{move:500,470}{release:500,470}{wait}"
+BEYOND = "{click:640,808}{wait}{wait}{wait}"
 
 # name: (script, undos, does it change the worksheet)
 CASES = {
@@ -60,12 +61,22 @@ CASES = {
         1,
         True,
     ),
+    # regions right of the page: a click in the status bar selects and shows them
+    "beyond, onto the page": (BEYOND + "{rclick:705,210}{wait}{wait}{click:806,441}{wait}", 1, True),
+    "beyond, box and drag": (
+        BEYOND + "{click:660,500}{wait}{esc}{esc}"
+        "{move:650,185}{press:650,185}{move:700,250}{move:960,335}{release:960,335}{wait}"
+        "{move:705,210}{press:705,210}{move:660,215}{move:500,300}{move:400,350}{release:400,350}{wait}",
+        1,
+        True,
+    ),
+    "beyond, select all": ("{ctrl+A}{wait}{del}", 1, True),
     "new worksheet": ("{!new}{wait}a:=1{esc}{esc}", 1, True),
 }
 
 
 # worksheets other than report.vnomen
-SHEETS = {n: ROOT / "tests/shots/sections.vnomen" for n in CASES if n.startswith("section")}
+SHEETS = {n: ROOT / f"tests/shots/{w}.vnomen" for w in ("sections", "beyond") for n in CASES if n.startswith(w.rstrip("s"))}
 
 
 def play(script: str, out: Path, sheet: Path):

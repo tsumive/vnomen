@@ -32,6 +32,11 @@ pub(crate) struct PageGeom {
 }
 
 impl PageGeom {
+    /// The width without room for regions to the right of the page.
+    pub fn normal_width(&self) -> f32 {
+        if self.paged { self.width } else { PAGE_WIDTH }
+    }
+
     pub fn of(setup: &PageSetup, paged: bool) -> Self {
         if !paged {
             return Self {
@@ -96,7 +101,12 @@ const LINE_TEXT: f32 = 11.0;
 
 impl VnomenApp {
     pub(crate) fn geom(&self) -> PageGeom {
-        PageGeom::of(&self.ws.page, self.prefs.page_view)
+        let mut g = PageGeom::of(&self.ws.page, self.prefs.page_view);
+        // regions to the right of it: the page grows (see beyond.rs)
+        if !g.paged && !self.printing {
+            g.width = crate::beyond::page_width(self.page_right);
+        }
+        g
     }
 
     /// Draw the sheets (page view) over the page rect: gaps between sheets,

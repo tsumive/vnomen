@@ -232,7 +232,7 @@ Rules, also for commands added later:
 - [ ] **Surface and contour plots** (H, L): of a function of x and y or a matrix of heights, in every export too.
 - [ ] **Σ and Π in natural notation** (H, M): index, bounds and term are typed where they stand.
 - [ ] **Introduction worksheet** (H, M): how to use vNomen, with the shortcuts; shown at the first start of a new version.
-- [ ] **Regions right of the page** (H, M): with page view off the page grows to hold them, so they can be selected and
+- [x] **Regions right of the page** (H, M): with page view off the page grows to hold them, so they can be selected and
       moved.
 - [x] **Shift+click** (M, S) adds a region to the selection, or takes it out.
 - [x] **Section names** (H, S) can be typed again: the menu closed at a click into the field.

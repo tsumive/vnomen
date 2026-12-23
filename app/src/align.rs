@@ -139,6 +139,14 @@ impl VnomenApp {
             menu::separator(ui);
             own(self, ui);
             self.align_menu(ui);
+            let beyond = self.beyond_page();
+            if self.selection().iter().any(|id| beyond.contains(id))
+                && menu::item(ui, icons::FIT_WIDTH, "Move onto the page", "")
+                    .on_hover_text("Bring the selection back from the right of the page. What would lie on another region goes below that row")
+                    .clicked()
+            {
+                self.move_onto_page();
+            }
             menu::separator(ui);
             let n = self.selection().len();
             let text = if n > 1 {

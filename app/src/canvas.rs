@@ -103,6 +103,7 @@ impl VnomenApp {
             ui.ctx().request_repaint();
         }
 
+        self.grow_page(ui.input(|i| i.pointer.any_down()));
         let (visual, land) = self.zoom_step(ui.ctx(), content_bottom);
         let z = self.canvas_zoom;
         let geom = self.geom();
@@ -119,6 +120,21 @@ impl VnomenApp {
         let to = self.scroll_to.take_if(|_| !self.region_rects.is_empty());
         if let Some(y) = self.motion.scroll(ui.ctx(), self.scroll_offset.y, to) {
             area = area.vertical_scroll_offset(y);
+        }
+        // never past the end: the view would drift back from there for a moment
+        let (_, all_w) = crate::beyond::across(self.view_width, geom.normal_width() * z, page_w);
+        let furthest = (vec2(all_w, page_h + 48.0) - self.viewport.size()).max(Vec2::ZERO);
+        if let Some(x) = self.scroll_to_x.take_if(|_| self.viewport.is_positive()) {
+            area = area.horizontal_scroll_offset(x.min(furthest.x));
+        }
+        let edge = self.edge_scroll(ui.ctx());
+        let before = self.scroll_offset;
+        if edge != Vec2::ZERO {
+            let to = (before + edge).clamp(Vec2::ZERO, furthest.max(before));
+            area = area
+                .horizontal_scroll_offset(to.x)
+                .vertical_scroll_offset(to.y);
+            ui.ctx().request_repaint();
         }
         let out = area.show(ui, |ui| {
             if visual.is_none() {
@@ -139,6 +155,10 @@ impl VnomenApp {
             }
         });
         self.scroll_offset = out.state.clamped_offset();
+        // dragged regions stay under the mouse while the page goes by
+        if edge != Vec2::ZERO && !self.moving.is_empty() {
+            self.move_by((self.scroll_offset - before) / z);
+        }
     }
 
     fn page_contents(
@@ -152,10 +172,10 @@ impl VnomenApp {
     ) {
         let z = self.canvas_zoom;
         {
-            let side = ((ui.available_width() - page_w) / 2.0).max(16.0);
+            let normal_w = self.geom().normal_width() * z;
+            let (side, all_w) = crate::beyond::across(ui.available_width(), normal_w, page_w);
             self.page_wider_than_view = page_w + 32.0 > ui.available_width();
-            let (outer, _) =
-                ui.allocate_exact_size(vec2(page_w + 2.0 * side, page_h + 48.0), Sense::hover());
+            let (outer, _) = ui.allocate_exact_size(vec2(all_w, page_h + 48.0), Sense::hover());
             let page = Rect::from_min_size(outer.min + vec2(side, 24.0), vec2(page_w, page_h));
             self.page_min = page.min;
 
@@ -201,6 +221,19 @@ impl VnomenApp {
                 painter.add(mesh);
             }
             self.paint_sheets(&painter, page, page_fill, ui.visuals().panel_fill, dark);
+            // where the normal page ends: what is right of it does not fit on paper
+            let mut normal = page;
+            normal.max.x = page.min.x + normal_w;
+            if page_w > normal_w {
+                let line = [normal.right_top(), normal.right_bottom()];
+                let line = line.map(|p| pos2(p.x, p.y.clamp(visible.min.y, visible.max.y)));
+                painter.extend(egui::Shape::dashed_line(
+                    &line,
+                    Stroke::new(1.0, border),
+                    6.0,
+                    5.0,
+                ));
+            }
 
             // The page itself is clickable; regions drawn later sit on top of it.
             let page_resp = ui.interact(page, Id::unique("vnomen-page"), Sense::click_and_drag());
@@ -216,7 +249,7 @@ impl VnomenApp {
             });
             self.region_clipboard_input(ui.ctx());
             self.enter_again(ui);
-            self.sections_ui(ui, outer, page, origin, &page_resp);
+            self.sections_ui(ui, outer, normal, origin, &page_resp);
             self.regions_ui(ui, origin);
             self.fit_to_pages();
             self.selection_box_ui(ui, &page_resp, origin);
@@ -251,7 +284,10 @@ impl VnomenApp {
                 ui.ctx().request_repaint();
             }
 
+            // a Shift + click that misses a region keeps the selection
+            let missed = ui.input(|i| i.modifiers.shift) && !self.selection().is_empty();
             if page_resp.clicked()
+                && !missed
                 && let Some(p) = page_resp.interact_pointer_pos()
             {
                 self.group.clear();
@@ -301,8 +337,9 @@ impl VnomenApp {
             geom.width * target,
             geom.height(content_bottom, PAGE_MIN_HEIGHT) * target,
         );
-        let side = ((self.view_width - page_w) / 2.0).max(16.0);
-        let content = vec2(page_w + 2.0 * side, page_h + 48.0);
+        let normal_w = geom.normal_width() * target;
+        let (side, all_w) = crate::beyond::across(self.view_width, normal_w, page_w);
+        let content = vec2(all_w, page_h + 48.0);
         let max_off = (content - view.size()).max(Vec2::ZERO);
         let want = self.scroll_offset + (anchor - self.page_min) * (f - 1.0);
         let off = vec2(want.x.clamp(0.0, max_off.x), want.y.clamp(0.0, max_off.y));
@@ -1705,8 +1742,18 @@ impl VnomenApp {
         self.group.clear();
         self.selected = Some(id);
         self.flash = Some((id, self.frame_time));
-        // scroll so the region sits a third of the way down the view
+        // to the right of the view, or left of it: a third of the way across
         let z = self.canvas_zoom;
+        if let Some(r) = self.region_rects.get(&id) {
+            let left = self.page_min.x + self.scroll_offset.x - self.viewport.min.x;
+            let x = left + (self.geom().margin_left + r.min.x) * z;
+            let seen = x >= self.scroll_offset.x
+                && x + r.width() * z <= self.scroll_offset.x + self.viewport.width();
+            if !seen && self.viewport.is_positive() {
+                self.scroll_to_x = Some((x - self.viewport.width() / 3.0).max(0.0));
+            }
+        }
+        // scroll so the region sits a third of the way down the view
         let shown = SectionView::new(&self.ws).display_y(y).unwrap_or(y);
         self.scroll_to = Some(
             (24.0 + (self.geom().margin_top + shown) * z - self.viewport.height() / 3.0).max(0.0),
