@@ -108,7 +108,7 @@ Data
       (equations and inequalities), then `find(x, y)`. Inequalities choose between solutions.
 - [x] **File names with spaces typed in the app**: quoted text keeps spaces and is drawn as typed.
 
-## v0.4.0: reports (ready, not released yet)
+## v0.4.0: reports — shipped 2026-12-23
 
 What a checker sees: page furniture, tables and pass/fail at a glance.
 

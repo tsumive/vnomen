@@ -142,7 +142,7 @@ vNomen falls back to copying regions as before. LibreOffice and Wayland are stil
       header and footer, a summary table. Keep `η_max` in the column example; `release.yml` looks for it.
 - [x] User guide chapters, CLI reference, README, CHANGELOG, roadmap boxes.
 - [x] New cases in `tools/shot_check.py`: checks, header and footer, table, log plot.
-- [ ] Release as usual: CI green on the pushed branch, fast-forward `main`, tag `v0.4.0`.
+- [x] Release as usual: CI green on the pushed branch, fast-forward `main`, tag `v0.4.0`.
 
 ## Working order
 
