@@ -184,7 +184,9 @@ down); PDF, Word, print and screenshot runs never catch a half-finished animatio
 - [x] **Align regions** (H, S): left, on their `=`, in the middle, right, from the right-click menu.
 - [x] **Right-click menus** (M, S): icons, shortcuts, headings and submenus, modelled on Word's.
 
-## v0.6.0: a ribbon in order
+## v0.6.0: a ribbon in order, and two more examples
+
+### The ribbon
 
 Approved on 2026-12-23. Today some commands are on two tabs, some are on the wrong one, the Units tab is cut off in a
 1200-point window, and the Plot tab is grey most of the time. Worksheets, exports and calculations do not change.
@@ -222,6 +224,20 @@ Rules, also for commands added later:
 - [ ] **Everything fits** (M, S): each tab is complete in a 1200-point window. On Home, *Copy results* becomes
       icon-only first.
 - [ ] **User guide and pictures** (M, S): where each moved command is now.
+
+### Two more examples
+
+Added on 2026-12-23. The beam and column examples check sections; neither uses symbolic math, solve blocks, linear
+systems or differential equations. Two worksheets in the same style show these, and join File → New from template.
+
+- [ ] **Seismic analysis of a 3-storey RC frame** (M, M), `examples/frame_seismic.vnomen`: storey stiffness, the
+      frequency equation with `→`, periods and mode shapes, an ASCE 7 design spectrum, drift checks, the base shear
+      scaled to the static method, and the roof's movement over time with `odesolve`.
+- [ ] **Cantilever retaining wall** (M, M), `examples/retaining_wall.vnomen`: earth pressure with a surcharge, the
+      safety against overturning and sliding, bearing pressure under the base, the base width from a solve block, the
+      stem's reinforcement (ACI 318-19), and the wall and its pressures drawn to scale.
+- [ ] **Results confirmed** (H, S): the code factors checked against ASCE 7 and ACI 318-19, the main results compared
+      with a calculation made outside vNomen, and both worksheets run in CI with `vnomen-cli run --checks`.
 
 ## v1.0: stable
 
