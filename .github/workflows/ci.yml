@@ -1,5 +1,5 @@
 # Checks every push and pull request: formatting, clippy and the tests, on
-# Windows and Linux. Releases are built by release.yml when a version tag is pushed.
+# Windows, Linux and macOS. Releases are built by release.yml when a version tag is pushed.
 name: CI
 
 on:
@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04]
+        os: [windows-latest, ubuntu-22.04, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -53,3 +53,37 @@ jobs:
         run: |
           sudo apt-get install -y xvfb
           xvfb-run -a cargo test -p app -- --ignored linux_clipboard
+
+  # Nobody has a Mac to try vNomen on: start the real window on GitHub's, and
+  # keep pictures of it to look at (Actions → this run → Artifacts).
+  macos-window:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p app -p cli
+      - name: The examples calculate
+        run: |
+          target/debug/vnomen-cli run examples/rc_beam_smf.vnomen > /dev/null
+          target/debug/vnomen-cli run examples/rc_column_aci.vnomen | grep "η_max"
+      - name: Pictures of the window
+        run: |
+          mkdir -p shots
+          shot() { # name, then VAR=value…; stops a window that hangs after 90 s
+            name=$1; shift
+            echo "== $name"
+            env "$@" VNOMEN_SCREENSHOT="$PWD/shots/$name.png" \
+              perl -e 'alarm 90; exec @ARGV' target/debug/vnomen
+            test -s "shots/$name.png"
+          }
+          shot start VNOMEN_START=1
+          shot beam VNOMEN_OPEN=examples/rc_beam_smf.vnomen
+          shot column VNOMEN_OPEN=examples/rc_column_aci.vnomen
+          shot column_dark VNOMEN_OPEN=examples/rc_column_aci.vnomen VNOMEN_DARK=1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-window
+          path: shots
