@@ -135,7 +135,8 @@ Build plan: [PLAN-0.5.md](PLAN-0.5.md).
 - [ ] **Polish** (M, M): go through every window, tab and message on all three systems, and fix what looks or
       behaves unevenly.
 - [ ] **macOS build, preview** (H, L): universal binary and `.dmg`, plus a rich clipboard for macOS. Marked as a
-      preview, because it is tested only on GitHub's macOS machines, never by hand on a real Mac.
+      preview, because nobody has tried it by hand on a real Mac. Since 2026-12-23 it is not part of the
+      automatic checks either.
       Out of scope in SRS 1.2; the scope change was decided on 2026-12-23.
 
 Decided on 2026-12-23: **vNomen does not need to be code-signed**, on any system. Windows SmartScreen and

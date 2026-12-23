@@ -6,7 +6,7 @@ All notable changes to vNomen. Downloads for each version are on the
 ## 0.5.0 (not released)
 
 ### New
-- **macOS, as a preview** (tested only on GitHub's macOS machines): worksheets open from Finder, and Quit asks
+- **macOS, as a preview** (nobody has tried it on a real Mac, and not every change is tested there): worksheets open from Finder, and Quit asks
   about unsaved changes.
 - A worksheet dropped on the window opens.
 

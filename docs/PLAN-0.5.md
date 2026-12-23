@@ -23,6 +23,10 @@ warns the first time, and the user allows vNomen in System Settings → Privacy 
 
 ## Testing without a Mac
 
+**Changed on 2026-12-23: macOS is no longer checked on every push**, because GitHub often had no free Mac and the
+run then failed. The checks below moved to `.github/workflows/macos.yml`, which runs only when started by hand.
+The last commit that passed on macOS is ddcf42e. "CI" in the macOS phases below means that workflow.
+
 GitHub's macOS machines are real macOS, and free for a public repository. They cover a good part, but not
 all of it.
 
@@ -155,7 +159,7 @@ Done when: a hand-started run of `release.yml` gives a `.dmg` that passes the ch
 ## Phase 7: docs and release (S)
 
 - [ ] README: installing on a Mac, the first-start warning step by step, and what is untested.
-- [ ] macOS in the bug form (`bug.yml`), in "Report a problem" (`about.rs`) and its test.
+- [x] macOS in the bug form (`bug.yml`), in "Report a problem" (`about.rs`) and its test.
 - [ ] Run `tools/third_party.py` again if dependencies changed.
 - [ ] User guide (shortcuts, settings folder), release notes, CHANGELOG, roadmap boxes, and SRS 1.2.
 - [ ] Windows and Linux: the local screenshot check, because phases 1, 2 and 4 touch shared code.

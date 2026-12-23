@@ -1476,6 +1476,13 @@ fn script_action(name: &str) -> Option<Action> {
     })
 }
 
+/// The version as shown in the app. The macOS build says that it is a preview.
+pub(crate) const VERSION: &str = if cfg!(target_os = "macos") {
+    concat!(env!("CARGO_PKG_VERSION"), " (macOS preview)")
+} else {
+    env!("CARGO_PKG_VERSION")
+};
+
 /// Demo worksheet shown at start-up; shows off placement and 2-D rendering.
 fn welcome_sheet() -> Worksheet {
     let mut ws = Worksheet::new();

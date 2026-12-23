@@ -96,6 +96,12 @@ app to `~/.local/bin` and adds a menu entry with the icon; nothing needs root.
 vNomen runs on Wayland and X11. File dialogs use your desktop's portal (GNOME, KDE and
 others), so they look native.
 
+### macOS (preview)
+
+vNomen also builds and starts on macOS, but as a **preview**: nobody has tried it on a real Mac yet, and changes are
+not checked there automatically. There is no download yet; to try it, build it from source (below). Please
+[report](https://github.com/tsumive/vnomen/issues) what does not work.
+
 What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Build from source

@@ -35,6 +35,7 @@ fn report_problem_url() -> String {
     let os = match std::env::consts::OS {
         "windows" => "Windows",
         "linux" => "Linux",
+        "macos" => "macOS",
         _ => "Other",
     };
     format!(
@@ -69,7 +70,7 @@ impl VnomenApp {
                         ui.add(egui::Image::new(egui::include_image!("../../assets/icon_256.png")).fit_to_exact_size(egui::vec2(56.0, 56.0)));
                         ui.vertical(|ui| {
                             ui.label(RichText::new("vNomen").size(24.0).strong());
-                            ui.label(format!("Version {}  ·  Engineering calculations on a worksheet", env!("CARGO_PKG_VERSION")));
+                            ui.label(format!("Version {}  ·  Engineering calculations on a worksheet", crate::VERSION));
                             ui.horizontal(|ui| {
                                 ui.hyperlink_to("github.com/tsumive/vnomen", REPO);
                                 ui.label(RichText::new("·").weak());
@@ -172,7 +173,7 @@ mod tests {
         assert!(url.contains(&format!("version={}", env!("CARGO_PKG_VERSION"))));
         // the os value must be one of the dropdown options in bug.yml
         let os = url.rsplit("os=").next().unwrap();
-        assert!(["Windows", "Linux", "Other"].contains(&os));
+        assert!(["Windows", "Linux", "macOS", "Other"].contains(&os));
         let form = include_str!("../../.github/ISSUE_TEMPLATE/bug.yml");
         assert!(
             form.contains("id: version")

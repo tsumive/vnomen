@@ -107,7 +107,7 @@ impl VnomenApp {
             ui.add_space(4.0);
             ui.weak("Engineering calculations on a worksheet");
             ui.label(
-                RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION")))
+                RichText::new(format!("Version {}", crate::VERSION))
                     .size(11.0)
                     .color(ui.visuals().weak_text_color()),
             );

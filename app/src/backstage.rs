@@ -96,7 +96,7 @@ impl VnomenApp {
         ui.painter().text(
             version.left_top(),
             Align2::LEFT_TOP,
-            format!("vNomen {}", env!("CARGO_PKG_VERSION")),
+            format!("vNomen {}", crate::VERSION),
             FontId::proportional(12.0),
             v.weak_text_color(),
         );

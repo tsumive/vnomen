@@ -22,6 +22,7 @@ body:
       options:
         - Windows
         - Linux
+        - macOS
         - Other
     validations:
       required: true
