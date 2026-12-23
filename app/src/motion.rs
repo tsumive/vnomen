@@ -26,18 +26,26 @@ use engine::plot::PlotData;
 // ── Fluent's durations, in seconds ──────────────────────────────────
 /// Small things: hover, menus and windows that leave.
 pub(crate) const FASTER: f32 = 0.10;
-/// Fades: pages, tabs, menus, regions.
+/// Fades: pages, tabs, menus.
 pub(crate) const FAST: f32 = 0.15;
-/// Dialogs, plots.
+/// Dialogs, the File window.
 pub(crate) const NORMAL: f32 = 0.20;
+
+// ── the canvas: half of Fluent's times, so that work is never waited for ──
+/// Regions that appear or leave, the page itself; the shortest glide.
+pub(crate) const CANVAS_FADE: f32 = 0.075;
 /// The longest a region glides; scrolling to a place.
-pub(crate) const SLOW: f32 = 0.30;
+const CANVAS_GLIDE: f32 = 0.15;
+/// The axes of a plot.
+const CANVAS_PLOT: f32 = 0.10;
+/// Wheel zoom: how fast the page follows the wheel, per second.
+pub(crate) const FOLLOW: f32 = 44.0;
+
+// ── signals: nothing waits for them, and they must be seen ──
 /// A result that has changed.
 const MARK: f32 = 0.8;
-/// "Here it is": the outline around a region gone to, or a check that failed.
+/// "Here it is": the outline around a region gone to.
 pub(crate) const PULSE: f32 = 1.6;
-/// Wheel zoom: how fast the page follows the wheel, per second.
-pub(crate) const FOLLOW: f32 = 22.0;
 
 /// A cubic Bézier curve from (0, 0) to (1, 1), as in CSS.
 pub(crate) struct Curve(f32, f32, f32, f32);
@@ -411,7 +419,7 @@ fn place(last: Option<&Placed>, at: Vec2, now: f64, held: bool, fresh: bool) -> 
         off,
         start: now,
         // a longer way takes longer, but not much
-        duration: egui::lerp(FAST..=SLOW, (off.length() / 400.0).min(1.0)),
+        duration: egui::lerp(CANVAS_FADE..=CANVAS_GLIDE, (off.length() / 400.0).min(1.0)),
         born: last.born,
     }
 }
@@ -428,7 +436,7 @@ impl Placed {
     }
 
     fn opacity(&self, now: f64) -> f32 {
-        let length = time(FAST);
+        let length = time(CANVAS_FADE);
         let age = (now - self.born) as f32;
         if length <= 0.0 || age >= length {
             1.0
@@ -458,7 +466,7 @@ impl Motion {
         self.next.clear();
         self.layer = Some(layer);
         for l in &self.leaving {
-            let alpha = 1.0 - progress(ctx, l.start, FAST, &LEAVE);
+            let alpha = 1.0 - progress(ctx, l.start, CANVAS_FADE, &LEAVE);
             ctx.graphics_mut(|g| {
                 let list = g.entry(layer);
                 for s in &l.shapes {
@@ -470,7 +478,7 @@ impl Motion {
             });
         }
         self.leaving
-            .retain(|l| progress(ctx, l.start, FAST, &LEAVE) < 1.0);
+            .retain(|l| progress(ctx, l.start, CANVAS_FADE, &LEAVE) < 1.0);
     }
 
     /// Region `id` belongs at `at`: how far from it to draw it now, and how
@@ -569,7 +577,7 @@ impl Motion {
             old: None,
         });
         if p.to != *to {
-            let t = progress(ctx, p.start, NORMAL, &ENTER) as f64;
+            let t = progress(ctx, p.start, CANVAS_PLOT, &ENTER) as f64;
             let shown = between(&p.from, &p.to, t).unwrap_or(p.to);
             // zooming in: the new curves end at the new edges, the old ones go on
             let wider = (shown.x.min < to.x.min || shown.x.max > to.x.max) && p.to.x != to.x;
@@ -581,7 +589,7 @@ impl Motion {
         if p.last != *data {
             p.last = data.clone();
         }
-        let t = progress(ctx, p.start, NORMAL, &ENTER) as f64;
+        let t = progress(ctx, p.start, CANVAS_PLOT, &ENTER) as f64;
         let shown = between(&p.from, &p.to, t).filter(|_| t < 1.0 && !held && on());
         if shown.is_none() {
             (p.from, p.start, p.old) = (p.to, f64::NEG_INFINITY, None);
@@ -618,7 +626,7 @@ impl Motion {
             self.scroll = None;
             return None;
         }
-        let t = progress(ctx, s.start, SLOW, &MOVE);
+        let t = progress(ctx, s.start, CANVAS_GLIDE, &MOVE);
         let y = egui::lerp(s.from..=s.to, t);
         if t >= 1.0 {
             self.scroll = None;
@@ -821,7 +829,7 @@ mod tests {
         // moved: drawn at the old place first, at the new one in the end
         let down = place(Some(&first), b, 1.0, false, false);
         assert_eq!(b + down.offset(1.0), a);
-        assert_eq!(down.offset(1.0 + f64::from(SLOW)), Vec2::ZERO);
+        assert_eq!(down.offset(1.0 + f64::from(CANVAS_GLIDE)), Vec2::ZERO);
         // sent elsewhere half-way: no jump
         let half = 1.0 + f64::from(down.duration) / 2.0;
         let seen = b + down.offset(half);

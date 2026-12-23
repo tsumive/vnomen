@@ -158,7 +158,8 @@ moved (caret, page zoom, the flash on "go to error", the loading look, the start
 | **Consistent** | One shared set of durations and curves. The same action moves the same way everywhere. |
 | **Appealing** | Smooth and quiet, with a little delight where it does not get in the way, such as the start page. |
 
-- [x] **Shared motion module** (H, M): Fluent's durations and curves in one place (`app/src/motion.rs`). The
+- [x] **Shared motion module** (H, M): Fluent's durations and curves in one place (`app/src/motion.rs`). The canvas takes half of
+      Fluent's times. The
       caret's blink and the loading look keep their own rhythm.
 - [x] **Animation setting** (H, S): on, off, or as the system says ("Animation effects" in Windows, "Reduce
       motion" on macOS). With it off everything still works and nothing is hidden.

@@ -34,16 +34,16 @@ CLICK = "{move:440,210}{press:440,210}{release:440,210}{wait}{esc}{wait}{esc}"
 
 # name: (worksheet, keys, frames after the last key for the half-way picture)
 CASES = {
-    "glide": (REPORT, CLICK + "{!fsa}", 14),
-    "undo": (REPORT, CLICK + "{del}{wait}{wait}{!undo}", 6),
-    "delete": (REPORT, CLICK + "{del}", 6),
+    "glide": (REPORT, CLICK + "{!fsa}", 7),
+    "undo": (REPORT, CLICK + "{del}{wait}{wait}{!undo}", 3),
+    "delete": (REPORT, CLICK + "{del}", 3),
     "dialog": (REPORT, "{!pagesetup}", 6),
     "help": (REPORT, "{!help}", 6),
     "file": (REPORT, "{!file}", 4),
-    "zoom": (REPORT, "{!zoomin}", 2),
+    "zoom": (REPORT, "{!zoomin}", 1),
     "result": (REPORT, "{dclick:440,210}{end}+1 m{esc}{wait}{esc}", 12),
     "plot": ("tests/shots/log_plot.vnomen",
-             "{move:300,500}{press:300,500}{release:300,500}{wait}{!plotzoom}", 8),
+             "{move:300,500}{press:300,500}{release:300,500}{wait}{!plotzoom}", 4),
 }
 SLOW = 4
 

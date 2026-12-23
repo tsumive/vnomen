@@ -70,7 +70,7 @@ impl VnomenApp {
             ui.ctx(),
             "page",
             self.motion.sheet,
-            crate::motion::FAST,
+            crate::motion::CANVAS_FADE,
         ));
         let dark = ui.visuals().dark_mode;
         let page_fill = if dark {
@@ -267,7 +267,7 @@ impl VnomenApp {
     }
 
     /// One frame of the Ctrl + wheel zoom. While it eases towards the target
-    /// (about 120 ms) the page keeps its layout and is drawn scaled about the
+    /// (about 60 ms) the page keeps its layout and is drawn scaled about the
     /// mouse: returns that transform. On the last frame the page is laid out at
     /// the new zoom (sharp text) and returns how far to scroll so the point
     /// under the mouse stays still.
