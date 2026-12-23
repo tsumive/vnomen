@@ -58,6 +58,11 @@ CASES = {
     "names": {"VNOMEN_OPEN": "tests/shots/report.vnomen", "VNOMEN_KEYS": "{!names}", "VNOMEN_SHOT_FRAME": "60"},
     "small_file": {"VNOMEN_OPEN": "examples/beam.vnomen", "VNOMEN_TAB": "file", "VNOMEN_FILE_PAGE": "settings", "VNOMEN_ZOOM": "2.0"},
     "small_pdf": {"VNOMEN_OPEN": "examples/beam.vnomen", "VNOMEN_PRINT": "1", "VNOMEN_ZOOM": "2.0", "VNOMEN_SHOT_FRAME": "60"},
+    # right-click menus: five regions selected, and a table with a submenu open
+    "menu_align": {"VNOMEN_OPEN": "tests/shots/report.vnomen", "VNOMEN_STEPS": "1", "VNOMEN_SHOT_FRAME": "75",
+        "VNOMEN_KEYS": "{move:212,185}{press:212,185}{move:300,350}{move:500,470}{release:500,470}{wait}{rclick:260,340}{wait}{wait}"},
+    "menu_table": {"VNOMEN_OPEN": "tests/shots/table.vnomen", "VNOMEN_STEPS": "1", "VNOMEN_SHOT_FRAME": "75", "VNOMEN_DARK": "1",
+        "VNOMEN_KEYS": "{rclick:330,271}{wait}{wait}{move:389,391}{wait}{wait}{wait}"},
     "narrow": {"VNOMEN_OPEN": "examples/beam.vnomen", "VNOMEN_TAB": "units", "VNOMEN_ZOOM": "1.5"},
 }
 

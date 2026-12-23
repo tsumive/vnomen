@@ -9,7 +9,7 @@
 
 use crate::VnomenApp;
 use crate::canvas::{GRID, snap};
-use crate::dialogs::Ticks as _;
+use crate::{icons, menu};
 use eframe::egui::{
     self, Color32, CursorIcon, FontId, Id, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2,
 };
@@ -261,7 +261,7 @@ impl VnomenApp {
                 Id::unique(("vnomen-section-bar", i)),
                 Sense::click(),
             );
-            bar_resp.context_menu(|ui| self.section_menu(ui, i, &mut action));
+            menu::show(&bar_resp, |ui| self.section_menu(ui, i, &mut action));
 
             // the triangle that folds and unfolds it
             if wide_margin {
@@ -304,7 +304,7 @@ impl VnomenApp {
                 if resp.clicked() {
                     action = Some(SectionAction::Toggle(i));
                 }
-                resp.context_menu(|ui| self.section_menu(ui, i, &mut action));
+                menu::show(&resp, |ui| self.section_menu(ui, i, &mut action));
             }
         }
 
@@ -315,7 +315,7 @@ impl VnomenApp {
             self.blank_at = view.page_y((p.y - origin.y) / z);
             self.blank_x = ((p.x - origin.x) / z).max(0.0);
         }
-        page_resp.context_menu(|ui| self.blank_menu(ui));
+        menu::show(page_resp, |ui| self.blank_menu(ui));
 
         // hovering the blank margin: "Add section" at that height
         if wide_margin
@@ -388,42 +388,37 @@ impl VnomenApp {
         };
         let n = self.region_clip.as_ref().map_or(0, |c| c.regions.len());
         let label = if n > 1 {
-            format!("Paste here ({n} regions)")
+            format!("Paste {n} regions here")
         } else {
             "Paste here".into()
         };
-        if ui
-            .add_enabled(n > 0, egui::Button::new(label))
+        if menu::item_if(ui, n > 0, icons::PASTE, &label, "")
             .on_hover_text("Paste the copied region(s) at this point; regions in the way move down")
             .clicked()
         {
             self.paste_regions(Some(egui::pos2(self.blank_x, y)));
-            ui.close();
         }
-        ui.separator();
+        menu::separator(ui);
         let gap = self.blank_gap(y);
         let keep = 2.0 * GRID;
+        let nothing = |ui: &mut Ui, text| {
+            menu::item_if(ui, false, icons::CLOSE_GAP, text, "");
+        };
         match gap {
             Some((top, bottom)) if bottom - top > keep + 1.0 => {
                 let d = bottom - top - keep;
-                if ui
-                    .button(format!("Remove blank space here ({d:.0} pt)"))
+                let text = format!("Remove blank space here ({d:.0} pt)");
+                if menu::item(ui, icons::CLOSE_GAP, &text, "")
                     .on_hover_text("Everything below moves up")
                     .clicked()
                 {
                     self.close_gap(top, bottom, d);
-                    ui.close();
                 }
             }
-            Some(_) => {
-                ui.add_enabled(false, egui::Button::new("No blank space to remove here"));
-            }
-            None => {
-                ui.add_enabled(false, egui::Button::new("A region is beside this spot"));
-            }
+            Some(_) => nothing(ui, "No blank space to remove here"),
+            None => nothing(ui, "A region is beside this spot"),
         }
-        if ui
-            .button("Remove all blank space below")
+        if menu::item(ui, icons::CLOSE_GAP, "Remove all blank space below", "")
             .on_hover_text("Close every gap taller than two grid steps below this point")
             .clicked()
         {
@@ -461,13 +456,12 @@ impl VnomenApp {
                 }
                 self.status = format!("Removed {total:.0} pt of blank space");
             }
-            ui.close();
         }
         if self.ws.sections.len() > 1
             && let Some(i) = self.ws.section_at(y)
         {
-            ui.separator();
-            ui.menu_button(format!("Section {}", i + 1), |ui| {
+            menu::separator(ui);
+            menu::submenu(ui, icons::SECTIONS, &format!("Section {}", i + 1), |ui| {
                 let mut action = None;
                 self.section_menu(ui, i, &mut action);
                 if let Some(a) = action {
@@ -523,22 +517,20 @@ impl VnomenApp {
         let Some(s) = self.ws.sections.get(i).cloned() else {
             return;
         };
-        ui.label(
-            egui::RichText::new(if s.title.is_empty() {
-                format!("Section {}", i + 1)
-            } else {
-                s.title.clone()
-            })
-            .color(color(i))
-            .strong(),
-        );
+        let name = if s.title.is_empty() {
+            format!("Section {}", i + 1)
+        } else {
+            s.title.clone()
+        };
+        menu::heading(ui, &name, Some(color(i)));
         let mut title = s.title.clone();
         ui.horizontal(|ui| {
+            ui.add_space(menu::COLUMN);
             ui.label("Title");
             if ui
                 .add(
                     egui::TextEdit::singleline(&mut title)
-                        .desired_width(140.0)
+                        .desired_width(150.0)
                         .hint_text(format!("Section {}", i + 1)),
                 )
                 .changed()
@@ -546,36 +538,29 @@ impl VnomenApp {
                 self.ws.sections[i].title = title.clone();
             }
         });
-        ui.separator();
-        let mut included = !s.excluded;
-        if ui.tick(&mut included, "Include in calculation").changed() {
-            *action = Some(SectionAction::Exclude(i, !included));
-            ui.close();
+        menu::separator(ui);
+        if menu::check(ui, !s.excluded, "Include in calculation").clicked() {
+            *action = Some(SectionAction::Exclude(i, !s.excluded));
         }
-        if ui
-            .button(if s.collapsed {
-                "Show section"
-            } else {
-                "Fold section away"
-            })
-            .clicked()
-        {
+        let (icon, text) = if s.collapsed {
+            (icons::UNFOLD, "Show section")
+        } else {
+            (icons::FOLD, "Fold section away")
+        };
+        if menu::item(ui, icon, text, "").clicked() {
             *action = Some(SectionAction::Toggle(i));
-            ui.close();
         }
-        ui.separator();
+        menu::separator(ui);
         let remove = if i == 0 || self.ws.sections.len() <= 2 {
             "Remove all section lines"
         } else {
             "Remove this section line"
         };
-        if ui
-            .button(remove)
+        if menu::item(ui, icons::SECTION_REMOVE, remove, "")
             .on_hover_text("The regions stay; they join the section above")
             .clicked()
         {
             *action = Some(SectionAction::Remove(i));
-            ui.close();
         }
     }
 

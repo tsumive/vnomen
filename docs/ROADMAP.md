@@ -172,11 +172,16 @@ moved (caret, page zoom, the flash on "go to error", the loading look, the start
 - [x] **Plots and panels** (L, M): zoom and "fit" of plots, the Syntax panel.
 - [ ] **Table rows** (L, S): a new row grows in. For now it is there at once, and what is below glides.
 
-`tools/motion_check.py` looks at them half-way, and that nothing but the drawing changes.
+`tools/motion_check.py` looks at the animations half-way, and that nothing but the drawing changes.
 
 Rules for all of it: typing, the caret and calculation never wait for an animation; a new action cuts a
 running one short; nothing flashes; an idle window draws nothing extra (0.3 worked to get the graphics load
 down); PDF, Word, print and screenshot runs never catch a half-finished animation.
+
+### Also asked for
+
+- [x] **Align regions** (H, S): left, on their `=`, in the middle, right, from the right-click menu.
+- [x] **Right-click menus** (M, S): icons, shortcuts, headings and submenus, modelled on Word's.
 
 ## v1.0: stable
 

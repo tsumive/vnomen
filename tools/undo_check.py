@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SHEET = ROOT / "tests/shots/report.vnomen"
 EXE = ROOT / "target/shot/debug" / ("vnomen.exe" if os.name == "nt" else "vnomen")
 CLICK_L = "{move:440,210}{press:440,210}{release:440,210}{wait}{esc}{wait}{esc}"
+# five regions, selected with a box
+BOX = "{move:212,185}{press:212,185}{move:300,350}{move:500,470}{release:500,470}{wait}"
 
 # name: (script, undos, does it change the worksheet)
 CASES = {
@@ -40,6 +42,9 @@ CASES = {
         1,
         True,
     ),
+    "align left": (BOX + "{rclick:260,340}{wait}{press:315,533}{release:315,533}{wait}", 1, True),
+    "align on =": (BOX + "{rclick:260,340}{wait}{press:368,533}{release:368,533}{wait}", 1, True),
+    "align on the page": ("{rclick:440,210}{wait}{press:585,425}{release:585,425}{wait}", 1, True),
     "plot style": ("{move:300,500}{press:300,500}{release:300,500}{wait}{!dots}", 1, True),
     "matrix": ("{new:420,40}{!matrix}1{esc}", 1, True),
     "paste table": ("{paste:a\\tb\\nc\\td}{wait}{esc}", 1, True),

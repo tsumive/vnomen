@@ -7,6 +7,7 @@
 use crate::VnomenApp;
 use crate::dialogs::Ticks as _;
 use crate::math_render::MathLayout;
+use crate::{icons, menu};
 use eframe::egui::epaint::TextShape;
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, DragValue, FontId, Id, Painter, Pos2, Rect, Sense, Shape,
@@ -435,23 +436,20 @@ impl VnomenApp {
         let selected = self.is_selected(id);
         let resp = ui.interact(outer, self.wid("vnomen-plot", id), Sense::click_and_drag());
         if !self.printing && !editing {
-            resp.context_menu(|ui| {
+            self.region_menu(&resp, id, |app, ui| {
                 let choose = |app: &mut Self| {
                     app.group.clear();
                     app.selected = Some(id);
                 };
-                if ui.button("Plot options…").clicked() {
-                    choose(self);
-                    self.plot_options.open = true;
-                    ui.close();
+                if menu::item(ui, icons::OPTIONS, "Plot options…", "").clicked() {
+                    choose(app);
+                    app.plot_options.open = true;
                 }
-                if ui.button("Copy as picture").clicked() {
-                    choose(self);
-                    self.copy_plot_picture();
-                    ui.close();
+                if menu::item(ui, icons::PICTURE, "Copy as picture", "").clicked() {
+                    choose(app);
+                    app.copy_plot_picture();
                 }
-                ui.separator();
-                self.region_clip_menu(ui, id)
+                menu::separator(ui);
             });
         }
         let handle = Rect::from_min_size(outer.max - vec2(12.0, 12.0), vec2(12.0, 12.0));

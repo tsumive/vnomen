@@ -55,6 +55,31 @@ pub const ALIGN_CENTER: ImageSource<'static> = include_image!("../assets/icons/a
 pub const ALIGN_RIGHT: ImageSource<'static> = include_image!("../assets/icons/align_right.svg");
 pub const ALIGN_JUSTIFY: ImageSource<'static> = include_image!("../assets/icons/align_justify.svg");
 pub const LINE_SPACING: ImageSource<'static> = include_image!("../assets/icons/line_spacing.svg");
+// right-click menus
+pub const CUT: ImageSource<'static> = include_image!("../assets/icons/cut.svg");
+pub const PASTE: ImageSource<'static> = include_image!("../assets/icons/paste.svg");
+pub const REGIONS_LEFT: ImageSource<'static> = include_image!("../assets/icons/regions_left.svg");
+pub const REGIONS_MIDDLE: ImageSource<'static> =
+    include_image!("../assets/icons/regions_middle.svg");
+pub const REGIONS_RIGHT: ImageSource<'static> = include_image!("../assets/icons/regions_right.svg");
+pub const REGIONS_EQUAL: ImageSource<'static> = include_image!("../assets/icons/regions_equal.svg");
+pub const TABLE_INSERT: ImageSource<'static> = include_image!("../assets/icons/table_insert.svg");
+pub const TABLE_DELETE: ImageSource<'static> = include_image!("../assets/icons/table_delete.svg");
+pub const ROW_ABOVE: ImageSource<'static> = include_image!("../assets/icons/row_above.svg");
+pub const ROW_BELOW: ImageSource<'static> = include_image!("../assets/icons/row_below.svg");
+pub const COLUMN_LEFT: ImageSource<'static> = include_image!("../assets/icons/column_left.svg");
+pub const COLUMN_RIGHT: ImageSource<'static> = include_image!("../assets/icons/column_right.svg");
+pub const ROW_DELETE: ImageSource<'static> = include_image!("../assets/icons/row_delete.svg");
+pub const COLUMN_DELETE: ImageSource<'static> = include_image!("../assets/icons/column_delete.svg");
+pub const HEADING_ROWS: ImageSource<'static> = include_image!("../assets/icons/heading_rows.svg");
+pub const OPTIONS: ImageSource<'static> = include_image!("../assets/icons/options.svg");
+pub const CLOSE_GAP: ImageSource<'static> = include_image!("../assets/icons/close_gap.svg");
+pub const ORIGINAL_SIZE: ImageSource<'static> = include_image!("../assets/icons/original_size.svg");
+pub const FIT_WIDTH: ImageSource<'static> = include_image!("../assets/icons/fit_width.svg");
+pub const FOLD: ImageSource<'static> = include_image!("../assets/icons/fold.svg");
+pub const UNFOLD: ImageSource<'static> = include_image!("../assets/icons/unfold.svg");
+pub const SECTION_REMOVE: ImageSource<'static> =
+    include_image!("../assets/icons/section_remove.svg");
 
 // ── Colour accents ("accent detail") ─────────────────────────────────
 // Each icon is split in two: the outline (tinted with the text colour, so it
@@ -252,6 +277,91 @@ fn accent(icon: &ImageSource<'_>) -> Option<(ImageSource<'static>, Role)> {
             include_image!("../assets/icons/accent/zoom_out.svg"),
             Role::Blue,
         ),
+        "cut" => (include_image!("../assets/icons/accent/cut.svg"), Role::Blue),
+        "paste" => (
+            include_image!("../assets/icons/accent/paste.svg"),
+            Role::Amber,
+        ),
+        "regions_left" => (
+            include_image!("../assets/icons/accent/regions_left.svg"),
+            Role::Blue,
+        ),
+        "regions_middle" => (
+            include_image!("../assets/icons/accent/regions_middle.svg"),
+            Role::Blue,
+        ),
+        "regions_right" => (
+            include_image!("../assets/icons/accent/regions_right.svg"),
+            Role::Blue,
+        ),
+        "regions_equal" => (
+            include_image!("../assets/icons/accent/regions_equal.svg"),
+            Role::Blue,
+        ),
+        "table_insert" => (
+            include_image!("../assets/icons/accent/table_insert.svg"),
+            Role::Green,
+        ),
+        "table_delete" => (
+            include_image!("../assets/icons/accent/table_delete.svg"),
+            Role::Red,
+        ),
+        "row_above" => (
+            include_image!("../assets/icons/accent/row_above.svg"),
+            Role::Green,
+        ),
+        "row_below" => (
+            include_image!("../assets/icons/accent/row_below.svg"),
+            Role::Green,
+        ),
+        "column_left" => (
+            include_image!("../assets/icons/accent/column_left.svg"),
+            Role::Green,
+        ),
+        "column_right" => (
+            include_image!("../assets/icons/accent/column_right.svg"),
+            Role::Green,
+        ),
+        "row_delete" => (
+            include_image!("../assets/icons/accent/row_delete.svg"),
+            Role::Red,
+        ),
+        "column_delete" => (
+            include_image!("../assets/icons/accent/column_delete.svg"),
+            Role::Red,
+        ),
+        "heading_rows" => (
+            include_image!("../assets/icons/accent/heading_rows.svg"),
+            Role::Blue,
+        ),
+        "options" => (
+            include_image!("../assets/icons/accent/options.svg"),
+            Role::Blue,
+        ),
+        "close_gap" => (
+            include_image!("../assets/icons/accent/close_gap.svg"),
+            Role::Blue,
+        ),
+        "original_size" => (
+            include_image!("../assets/icons/accent/original_size.svg"),
+            Role::Blue,
+        ),
+        "fit_width" => (
+            include_image!("../assets/icons/accent/fit_width.svg"),
+            Role::Blue,
+        ),
+        "fold" => (
+            include_image!("../assets/icons/accent/fold.svg"),
+            Role::Blue,
+        ),
+        "unfold" => (
+            include_image!("../assets/icons/accent/unfold.svg"),
+            Role::Blue,
+        ),
+        "section_remove" => (
+            include_image!("../assets/icons/accent/section_remove.svg"),
+            Role::Red,
+        ),
         "zoom_reset" => (
             include_image!("../assets/icons/accent/zoom_reset.svg"),
             Role::Blue,
@@ -270,14 +380,34 @@ pub fn paint(
     color: Color32,
     enabled: bool,
 ) {
+    draw(ui, icon, rect, color, enabled.then_some(color));
+}
+
+/// The same for a menu, as in Word: a part without a colour of its own is blue.
+pub fn paint_in_menu(
+    ui: &egui::Ui,
+    icon: ImageSource<'static>,
+    rect: egui::Rect,
+    color: Color32,
+    enabled: bool,
+) {
+    let accent = enabled.then(crate::palette::accent);
+    draw(ui, icon, rect, color, accent);
+}
+
+/// `plain`: the colour of an accent part without its own; `None`: unavailable,
+/// all in `color`.
+fn draw(
+    ui: &egui::Ui,
+    icon: ImageSource<'static>,
+    rect: egui::Rect,
+    color: Color32,
+    plain: Option<Color32>,
+) {
     let part = accent(&icon);
     egui::Image::new(icon).tint(color).paint_at(ui, rect);
     if let Some((part, role)) = part {
-        let tint = if enabled {
-            role_color(role).unwrap_or(color)
-        } else {
-            color
-        };
+        let tint = plain.map_or(color, |p| role_color(role).unwrap_or(p));
         egui::Image::new(part).tint(tint).paint_at(ui, rect);
     }
 }

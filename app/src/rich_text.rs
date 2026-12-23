@@ -578,7 +578,7 @@ impl VnomenApp {
 
         let resp = ui.interact(rect, self.wid("vnomen-text", id), Sense::click_and_drag());
         if !self.printing && !editing {
-            resp.context_menu(|ui| self.region_clip_menu(ui, id));
+            self.region_menu(&resp, id, |_, _| {});
         }
         // ── frame ──
         if editing {

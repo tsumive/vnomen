@@ -18,6 +18,20 @@ Text is not calculated. Home → **Text** formats it:
 
 The text font, Plus Jakarta Sans, is built into vNomen, so a worksheet looks the same on every computer.
 
+## Lining regions up
+
+Select regions with a box (drag on the empty page), right-click one of them and choose under **Align**:
+
+| | Several regions | One region |
+|---|---|---|
+| **Left** | left edges in line with the leftmost | at the left margin |
+| **On =** | each `=` or `:=` under the other; regions without one stay | – |
+| **Middle** | middles in line | in the middle of the page |
+| **Right** | right edges in line with the rightmost | at the right margin |
+
+Regions only move sideways. If some stood side by side they overlap afterwards: the status bar says so, and
+Ctrl+Z takes it back.
+
 ## Tables
 
 Insert → **Table** adds a table of 3 × 3 cells. You can also copy rows in Excel and paste them on the page.

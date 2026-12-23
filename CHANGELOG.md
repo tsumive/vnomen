@@ -12,12 +12,15 @@ Polish and motion. There is no 0.5.0 release: its changes are in this one.
   deleted ones fade. A changed result is marked for a moment, and a check that turns NOT OK gets a red outline.
   Dialogs, menus, ribbon tabs, the File window, the Syntax panel and the axes of plots move softly too, and going to
   a search result or an error scrolls there. Typing and calculating never wait for it.
+- **Align regions:** select one or more, right-click, and line them up left, on their `=`, in the middle or right.
+  A single region lines up on the page.
 - **File → Settings → Animation:** on, off, or as the system says (Windows: Accessibility → Visual effects).
 - **macOS, as a preview** (nobody has tried it on a real Mac, and not every change is tested there): worksheets open from Finder, and Quit asks
   about unsaved changes.
 - A worksheet dropped on the window opens.
 
 ### Changed
+- **Right-click menus** on the page have icons, shortcuts and more room. Those of a table are grouped.
 - `tan(90 deg)` is an error instead of a very large number.
 - A failed check whose two sides look the same after rounding (`1 ≤ 1`) shows the digits that differ.
 - Clearer message when `→` cannot use a matrix.

@@ -3,6 +3,7 @@
 //! vNomen desktop app (egui). All math is done by the `engine` crate.
 
 mod about;
+mod align;
 mod backstage;
 mod busy;
 mod canvas;
@@ -19,6 +20,7 @@ mod includes;
 #[cfg(target_os = "macos")]
 mod macos;
 mod math_render;
+mod menu;
 mod motion;
 mod names;
 mod pages;
@@ -321,6 +323,8 @@ pub struct VnomenApp {
     pub(crate) plot_wheel: bool,
     /// Last-frame bounds of every region, relative to the page content origin.
     pub(crate) region_rects: HashMap<u64, Rect>,
+    /// Where the `=` of each math region is, from its left edge (page points).
+    pub(crate) equals: HashMap<u64, f32>,
     /// Worksheet before the current drag-move started (for undo).
     pub(crate) drag_snapshot: Option<Worksheet>,
     /// Caret blink: where the caret was (region, cursor, row length) and when it got there.
@@ -456,6 +460,7 @@ impl VnomenApp {
             plot_text: None,
             plot_pan: false,
             region_rects: HashMap::new(),
+            equals: HashMap::new(),
             drag_snapshot: None,
             caret_mark: None,
             shot: shot::ShotRequest::from_env(),

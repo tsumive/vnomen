@@ -6,8 +6,8 @@
 
 use crate::VnomenApp;
 use crate::canvas::{GRID, TEXT_FONT, snap};
-use crate::dialogs::Ticks as _;
 use crate::math_render::{BASE_SIZE, MathBox, MathLayout, ResultView};
+use crate::{icons, menu};
 use eframe::egui::{
     self, Color32, CursorIcon, FontId, Id, Key, Modifiers, Pos2, Rect, Sense, Stroke, StrokeKind,
     TextEdit, Ui, pos2, vec2,
@@ -381,7 +381,9 @@ impl VnomenApp {
         {
             self.tables.menu = cell_at(p);
         }
-        resp.context_menu(|ui| self.table_menu(ui, id, spec));
+        if !self.printing {
+            self.region_menu(&resp, id, |app, ui| app.table_menu(ui, id, spec));
+        }
         if resp.drag_started() {
             self.begin_move(id);
         }
@@ -556,77 +558,52 @@ impl VnomenApp {
         let (row, col) = (row.min(spec.rows() - 1), col.min(spec.cols() - 1));
         type Change = Box<dyn FnOnce(&mut TableSpec)>;
         let mut change: Option<Change> = None;
-        let mut item = |ui: &mut Ui, enabled: bool, name: &str, f: Change| {
-            if ui.add_enabled(enabled, egui::Button::new(name)).clicked() {
-                change = Some(f);
-                ui.close();
+        menu::submenu(ui, icons::TABLE_INSERT, "Insert row or column", |ui| {
+            if menu::item(ui, icons::ROW_ABOVE, "Row above", "").clicked() {
+                change = Some(Box::new(move |t| t.insert_row(row)));
             }
-        };
-        item(
-            ui,
-            true,
-            "Insert row above",
-            Box::new(move |t| t.insert_row(row)),
-        );
-        item(
-            ui,
-            true,
-            "Insert row below",
-            Box::new(move |t| t.insert_row(row + 1)),
-        );
-        item(
-            ui,
-            true,
-            "Insert column left",
-            Box::new(move |t| t.insert_column(col)),
-        );
-        item(
-            ui,
-            true,
-            "Insert column right",
-            Box::new(move |t| t.insert_column(col + 1)),
-        );
-        item(
-            ui,
-            spec.rows() > 1,
-            "Delete row",
-            Box::new(move |t| t.remove_row(row)),
-        );
-        item(
-            ui,
-            spec.cols() > 1,
-            "Delete column",
-            Box::new(move |t| t.remove_column(col)),
-        );
-        ui.separator();
-        ui.menu_button("Align column", |ui| {
+            if menu::item(ui, icons::ROW_BELOW, "Row below", "").clicked() {
+                change = Some(Box::new(move |t| t.insert_row(row + 1)));
+            }
+            if menu::item(ui, icons::COLUMN_LEFT, "Column left", "").clicked() {
+                change = Some(Box::new(move |t| t.insert_column(col)));
+            }
+            if menu::item(ui, icons::COLUMN_RIGHT, "Column right", "").clicked() {
+                change = Some(Box::new(move |t| t.insert_column(col + 1)));
+            }
+        });
+        menu::submenu(ui, icons::TABLE_DELETE, "Delete row or column", |ui| {
+            if menu::item_if(ui, spec.rows() > 1, icons::ROW_DELETE, "Row", "").clicked() {
+                change = Some(Box::new(move |t| t.remove_row(row)));
+            }
+            if menu::item_if(ui, spec.cols() > 1, icons::COLUMN_DELETE, "Column", "").clicked() {
+                change = Some(Box::new(move |t| t.remove_column(col)));
+            }
+        });
+        menu::submenu(ui, icons::ALIGN_LEFT, "Text in this column", |ui| {
             for (a, name) in CellAlign::ALL.iter().zip(["Left", "Centre", "Right"]) {
-                if ui.dot(spec.columns[col].align == *a, name).clicked() {
+                if menu::check(ui, spec.columns[col].align == *a, name).clicked() {
                     let a = *a;
                     change = Some(Box::new(move |t| t.columns[col].align = a));
-                    ui.close();
                 }
             }
         });
-        ui.menu_button("Heading rows", |ui| {
+        menu::submenu(ui, icons::HEADING_ROWS, "Heading rows", |ui| {
             for n in 0..=spec.rows().min(3) {
                 let name = if n == 0 { "None".into() } else { n.to_string() };
-                if ui.dot(spec.header_rows == n, name).clicked() {
+                if menu::check(ui, spec.header_rows == n, &name).clicked() {
                     change = Some(Box::new(move |t| t.header_rows = n));
-                    ui.close();
                 }
             }
         });
-        let mut borders = spec.borders;
-        if ui.tick(&mut borders, "Borders").clicked() {
+        let borders = !spec.borders;
+        if menu::check(ui, spec.borders, "Borders").clicked() {
             change = Some(Box::new(move |t| t.borders = borders));
-            ui.close();
         }
         if let Some(f) = change {
             self.table_change(id, f);
         }
-        ui.separator();
-        self.region_clip_menu(ui, id);
+        menu::separator(ui);
     }
 }
 

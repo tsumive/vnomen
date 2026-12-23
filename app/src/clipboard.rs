@@ -19,6 +19,7 @@ use engine::Region;
 
 use crate::VnomenApp;
 use crate::canvas::{GRID, snap};
+use crate::{icons, menu};
 
 /// First line of copied regions on the system clipboard.
 const MARK: &str = "vNomen regions\n";
@@ -331,50 +332,28 @@ impl VnomenApp {
         }
     }
 
-    /// Cut / Copy / Paste / Delete items of a region's right-click menu.
-    /// The right-clicked region joins the selection (or becomes it).
+    /// Cut / Copy / Paste of a region's right-click menu, for the selection.
     pub(crate) fn region_clip_menu(&mut self, ui: &mut Ui, id: u64) {
-        let select = |app: &mut Self| {
-            if !app.group.contains(&id) {
-                app.group.clear();
-                app.selected = Some(id);
-            }
-        };
-        let n = if self.group.contains(&id) {
-            self.group.len()
-        } else {
-            1
-        };
+        let n = self.selection().len();
         let many = if n > 1 {
-            format!(" ({n} regions)")
+            format!(" {n} regions")
         } else {
             String::new()
         };
-        if ui.button(format!("Cut{many}")).clicked() {
-            select(self);
+        if menu::item(ui, icons::CUT, &format!("Cut{many}"), "Ctrl+X").clicked() {
             self.copy_regions(ui.ctx(), true);
-            ui.close();
         }
-        if ui.button(format!("Copy{many}")).clicked() {
-            select(self);
+        if menu::item(ui, icons::COPY, &format!("Copy{many}"), "Ctrl+C").clicked() {
             self.copy_regions(ui.ctx(), false);
-            ui.close();
         }
-        if ui
-            .add_enabled(self.region_clip.is_some(), egui::Button::new("Paste below"))
+        let can = self.region_clip.is_some();
+        if menu::item_if(ui, can, icons::PASTE, "Paste below", "Ctrl+V")
             .on_hover_text("Paste the copied region(s) under this one; regions below move down")
             .clicked()
         {
             self.group.clear();
             self.selected = Some(id);
             self.paste_regions(None);
-            ui.close();
-        }
-        ui.separator();
-        if ui.button(format!("Delete{many}")).clicked() {
-            select(self);
-            self.delete_selection();
-            ui.close();
         }
     }
 }

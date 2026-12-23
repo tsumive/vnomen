@@ -4,10 +4,10 @@
 //! region below. Regions show as 2-D math when not being edited.
 
 use crate::VnomenApp;
-use crate::dialogs::Ticks as _;
 use crate::editor::{self, Cursor, Editor};
 use crate::math_render::{BASE_SIZE, CaretSpot, MathBox, MathLayout, ResultView};
 use crate::sections::SectionView;
+use crate::{icons, menu};
 use eframe::egui::{
     self, Color32, CursorIcon, Event, FontId, Id, Key, Pos2, Rect, Sense, Stroke, StrokeKind, Ui,
     Vec2, pos2, vec2,
@@ -695,6 +695,16 @@ impl VnomenApp {
                 }
             }
             let base = top_left + vec2(pad, pad + mbox.ascent);
+            if let (RegionKind::Math { source }, false) = (&region.kind, self.printing) {
+                let row = match &self.editor {
+                    Some(e) if e.region == id => e.row.clone(),
+                    _ => editor::from_text(source),
+                };
+                match crate::math_render::equal_at(&row, &mbox, &keys) {
+                    Some(x) => self.equals.insert(id, (pad + x) / z),
+                    None => self.equals.remove(&id),
+                };
+            }
 
             let resp = ui.interact(rect, self.wid("vnomen-hit", id), Sense::click_and_drag());
             if editing_math {
@@ -891,30 +901,23 @@ impl VnomenApp {
                 .as_ref()
                 .is_some_and(|r| matches!(r.kind, ResultKind::Define | ResultKind::Eval));
             if !self.printing {
-                resp.context_menu(|ui| {
-                    if !calculation {
-                        if let Some(file) = &include
-                            && ui.button("Open this worksheet").clicked()
-                        {
-                            self.open_included(file);
-                            ui.close();
+                self.region_menu(&resp, id, |app, ui| {
+                    if let Some(file) = &include {
+                        if menu::item(ui, icons::OPEN, "Open this worksheet", "").clicked() {
+                            app.open_included(file);
                         }
-                        self.region_clip_menu(ui, id);
-                        return;
+                        menu::separator(ui);
                     }
-                    let mut on = region.fsa;
-                    let ids = if self.group.contains(&id) { self.group.clone() } else { vec![id] };
-                    let label = if ids.len() > 1 { format!("Formula – Substitution – Answer ({} regions)", ids.len()) } else { "Formula – Substitution – Answer".into() };
-                    if ui
-                        .tick(&mut on, label)
-                        .on_hover_text("Show the calculation as formula, then the values put in, then the answer, one under the other with the = signs lined up")
-                        .changed()
-                    {
-                        self.set_fsa(&ids, on);
-                        ui.close();
+                    if calculation {
+                        let tip = "Show the calculation as formula, then the values put in, then the answer, one under the other with the = signs lined up";
+                        if menu::check(ui, region.fsa, "Formula – Substitution – Answer")
+                            .on_hover_text(tip)
+                            .clicked()
+                        {
+                            app.set_fsa(&app.selection(), !region.fsa);
+                        }
+                        menu::separator(ui);
                     }
-                    ui.separator();
-                    self.region_clip_menu(ui, id);
                 });
             }
             if resp.clicked() {

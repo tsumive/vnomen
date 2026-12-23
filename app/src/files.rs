@@ -294,6 +294,7 @@ impl VnomenApp {
         self.start_open = false;
         self.fsa_heights.clear();
         self.motion.new_sheet();
+        self.equals.clear();
         self.stop_editing();
         self.saved = Saved::of(&ws);
         self.ws = ws;

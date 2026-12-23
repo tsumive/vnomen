@@ -123,6 +123,8 @@ pub struct MathBox {
     pub width: f32,
     pub ascent: f32,
     pub descent: f32,
+    /// Just after the `=` of the answer, where it is not in the typed row.
+    after_eq: Option<f32>,
     prims: Vec<Prim>,
 }
 
@@ -427,6 +429,7 @@ impl<'a> MathLayout<'a> {
             width: galley.size().x,
             ascent,
             descent: h - ascent,
+            after_eq: None,
             prims: vec![Prim::Text {
                 offset: vec2(0.0, -ascent),
                 galley,
@@ -672,6 +675,7 @@ impl<'a> MathLayout<'a> {
             width: 0.0,
             ascent: -top,
             descent: bottom,
+            after_eq: None,
             prims: Vec::new(),
         };
         b.path(curve(pad + bow, pad - bow * 0.15), lw);
@@ -695,6 +699,7 @@ impl<'a> MathLayout<'a> {
             width: 0.0,
             ascent: -top,
             descent: bottom,
+            after_eq: None,
             prims: Vec::new(),
         };
         b.path(vec![vec2(pad, top), vec2(pad, bottom)], lw);
@@ -718,6 +723,7 @@ impl<'a> MathLayout<'a> {
             width: w + 2.0 * side,
             ascent: a + gap + num.descent + num.ascent,
             descent: den_base + den.descent,
+            after_eq: None,
             prims: Vec::new(),
         };
         let (nw, dw) = (num.width, den.width);
@@ -761,6 +767,7 @@ impl<'a> MathLayout<'a> {
             width: 0.0,
             ascent: -top + 2.0,
             descent: top + height + 2.0,
+            after_eq: None,
             prims: Vec::new(),
         };
         let mut y = top;
@@ -920,6 +927,7 @@ impl<'a> MathLayout<'a> {
             width: end_x + size * 0.08,
             ascent: -top + lw,
             descent: bottom,
+            after_eq: None,
             prims: Vec::new(),
         };
         b.path(
@@ -977,6 +985,7 @@ impl<'a> MathLayout<'a> {
         match display_eq(row) {
             Some(k) => {
                 let mut b = self.edit_range(row, 0, k + 1, size, path, keys);
+                b.after_eq = Some(b.width);
                 b.append(MathBox::space(size * 0.05), 0.0);
                 b.append(shown(self.answer_box(&view, size)), 0.0);
                 if k + 1 < row.len() {
@@ -1002,6 +1011,7 @@ impl<'a> MathLayout<'a> {
                 } else {
                     b.append(shown(self.op("=", size, 0.25)), 0.0);
                 }
+                b.after_eq = Some(b.width);
                 b.append(shown(self.answer_box(&view, size)), 0.0);
                 auto_unit_box(&mut b);
                 b
@@ -1050,6 +1060,7 @@ impl<'a> MathLayout<'a> {
                 let x = formula.width;
                 let mut first = formula;
                 first.append(self.op("=", size, 0.25), 0.0);
+                first.after_eq = Some(first.width);
                 first.append(self.expr(subst, size), 0.0);
                 vec![first, eq_line(x, answer_box)]
             }
@@ -1082,6 +1093,7 @@ impl<'a> MathLayout<'a> {
                 width: w + size * 0.16,
                 ascent: h,
                 descent: size * 0.06,
+                after_eq: None,
                 prims: Vec::new(),
             };
             let (x0, x1, y0, y1) = (size * 0.08, size * 0.08 + w, -h, 0.0);
@@ -1493,6 +1505,28 @@ fn starts_with(row: &Row, keyword: &str) -> bool {
             .chars()
             .zip(row)
             .all(|(c, n)| matches!(n, Node::Char(x) if *x == c))
+}
+
+/// How far from the left the `=` of a region ends that was laid out as `b`: the
+/// one of `:=`, or else the one before the answer. Lined up, both read as one column.
+pub fn equal_at(row: &Row, b: &MathBox, keys: &[Cursor]) -> Option<f32> {
+    let ch = |i: usize, c: char| matches!(row.get(i), Some(Node::Char(x)) if *x == c);
+    let assign = (0..row.len()).find(|&i| ch(i, ':') && ch(i + 1, '=') && !in_quotes(row, i));
+    let Some(i) = assign.map(|i| i + 1).or_else(|| display_eq(row)) else {
+        return b.after_eq;
+    };
+    let after = |s: &CaretSpot| s.cursor.path.is_empty() && s.cursor.idx == i + 1;
+    let typed = || {
+        b.caret_spots(keys)
+            .iter()
+            .find(|s| after(s))
+            .map(|s| s.at.x)
+    };
+    if assign.is_some() {
+        typed()
+    } else {
+        b.after_eq.or_else(typed)
+    }
 }
 
 /// Index of the `=` that ends the expression (not part of `:=`, `<=`, `==`, …).

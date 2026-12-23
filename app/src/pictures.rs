@@ -19,6 +19,7 @@ use engine::{Picture, RegionKind};
 
 use crate::VnomenApp;
 use crate::canvas::{CONTENT_WIDTH, GRID, snap};
+use crate::{icons, menu};
 
 /// Smallest shown side of a picture, in points.
 const MIN_SIDE: f32 = 20.0;
@@ -434,24 +435,23 @@ impl VnomenApp {
             self.group.clear();
             self.selected = Some(id);
         }
-        resp.context_menu(|ui| {
-            let original = self
+        self.region_menu(&resp, id, |app, ui| {
+            let original = app
                 .pictures
                 .natural_px(id)
                 .map(|[w, h]| natural_size(w as f32, h as f32));
             if picture.format != "svg"
                 && let Some((w, h)) = original
-                && ui.button("Original size").clicked()
+                && menu::item(ui, icons::ORIGINAL_SIZE, "Original size", "").clicked()
             {
-                self.resize_picture(id, w, h);
+                app.resize_picture(id, w, h);
             }
-            if ui.button("Fit the page width").clicked() {
+            if menu::item(ui, icons::FIT_WIDTH, "Fit the page width", "").clicked() {
                 let aspect = picture.width / picture.height.max(1.0);
-                let w = self.geom().content_w;
-                self.resize_picture(id, w, w / aspect);
+                let w = app.geom().content_w;
+                app.resize_picture(id, w, w / aspect);
             }
-            ui.separator();
-            self.region_clip_menu(ui, id);
+            menu::separator(ui);
         });
         outer
     }
