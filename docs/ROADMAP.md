@@ -242,13 +242,14 @@ Rules, also for commands added later:
 Added on 2026-12-23. The beam and column examples check sections; neither uses symbolic math, solve blocks, linear
 systems or differential equations. Two worksheets in the same style show these, and join File → New from template.
 
-- [ ] **Seismic analysis of a 3-storey RC frame** (M, M), `examples/frame_seismic.vnomen`: storey stiffness, the
+- [x] **Seismic analysis of a 3-storey RC frame** (M, M), `examples/frame_seismic.vnomen`: storey stiffness, the
       frequency equation with `→`, periods and mode shapes, an ASCE 7 design spectrum, drift checks, the base shear
       scaled to the static method, and the roof's movement over time with `odesolve`.
-- [ ] **Cantilever retaining wall** (M, M), `examples/retaining_wall.vnomen`: earth pressure with a surcharge, the
+- [x] **Cantilever retaining wall** (M, M), `examples/retaining_wall.vnomen`: earth pressure with a surcharge, the
       safety against overturning and sliding, bearing pressure under the base, the base width from a solve block, the
       stem's reinforcement (ACI 318-19), and the wall and its pressures drawn to scale.
-- [ ] **Results confirmed** (H, S): the code factors checked against ASCE 7 and ACI 318-19, the main results compared
+- [x] **Results confirmed** (H, S): the code factors compared with published summaries of ASCE 7 and
+      ACI 318-19 (not the standards themselves; the worksheets say so), the main results compared
       with a calculation made outside vNomen, and both worksheets run in CI with `vnomen-cli run --checks`.
 
 ## v1.0: stable

@@ -1,4 +1,4 @@
-//! Templates: worksheets to start from. Two design examples are built into
+//! Templates: worksheets to start from. The design examples are built into
 //! the program; the user's own are the files in `%APPDATA%\vNomen\templates`.
 //! A template opens as a new, untitled worksheet, so it is never overwritten
 //! by Save.
@@ -27,7 +27,7 @@ struct BuiltIn {
     json: &'static str,
 }
 
-const BUILT_IN: [BuiltIn; 2] = [
+const BUILT_IN: [BuiltIn; 4] = [
     BuiltIn {
         name: "Concrete beam, special moment frame",
         about: "Flexure and shear design with checks and a summary",
@@ -37,6 +37,16 @@ const BUILT_IN: [BuiltIn; 2] = [
         name: "Concrete column",
         about: "Axial load and bending with the P–M interaction curve",
         json: include_str!("../../examples/rc_column_aci.vnomen"),
+    },
+    BuiltIn {
+        name: "Concrete frame, 3 storeys, earthquake",
+        about: "Vibration modes, response spectrum, drift checks and movement over time",
+        json: include_str!("../../examples/frame_seismic.vnomen"),
+    },
+    BuiltIn {
+        name: "Retaining wall",
+        about: "Earth pressure, stability, base width and the reinforcement of the stem",
+        json: include_str!("../../examples/retaining_wall.vnomen"),
     },
 ];
 

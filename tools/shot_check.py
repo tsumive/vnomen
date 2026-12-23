@@ -41,6 +41,8 @@ CASES = {
     "beam": {"VNOMEN_OPEN": "examples/beam.vnomen"},
     "rc_beam_smf": {"VNOMEN_OPEN": "examples/rc_beam_smf.vnomen"},
     "rc_column_aci": {"VNOMEN_OPEN": "examples/rc_column_aci.vnomen"},
+    "frame_seismic": {"VNOMEN_OPEN": "examples/frame_seismic.vnomen"},
+    "retaining_wall": {"VNOMEN_OPEN": "examples/retaining_wall.vnomen"},
     "beam_dark": {"VNOMEN_OPEN": "examples/beam.vnomen", "VNOMEN_DARK": "1"},
     "typing": {"VNOMEN_KEYS": "M:=12 kN*5 m/4{right}{enter}M=kN*m{enter}x^2{right}+1/2"},
     "lone_unit": {"VNOMEN_OPEN": "tests/shots/lone_unit.vnomen"},

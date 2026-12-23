@@ -1,0 +1,1871 @@
+{
+  "app": "vNomen",
+  "file_version": 2,
+  "regions": [
+    {
+      "id": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "kind": {
+        "type": "text",
+        "text": "3-STOREY CONCRETE FRAME, EARTHQUAKE — ASCE 7-16",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 47,
+              "bold": true,
+              "size": 17.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 1,
+      "x": 0.0,
+      "y": 46.66,
+      "kind": {
+        "type": "text",
+        "text": "Storey stiffness, vibration modes, response spectrum analysis with drift check, and the movement of the roof over time.",
+        "format": {
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 2,
+      "x": 0.0,
+      "y": 105.31,
+      "kind": {
+        "type": "text",
+        "text": "Change the inputs in part 1; everything below follows. A check that fails turns red and is counted in the status bar.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 117,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "x": 0.0,
+      "y": 171.31,
+      "kind": {
+        "type": "text",
+        "text": "1  Frame, loads and site",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 24,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "x": 0.0,
+      "y": 229.62,
+      "kind": {
+        "type": "math",
+        "source": "b_c := 500 mm"
+      }
+    },
+    {
+      "id": 5,
+      "x": 170.0,
+      "y": 229.62,
+      "kind": {
+        "type": "math",
+        "source": "h_s := 3.5 m"
+      }
+    },
+    {
+      "id": 6,
+      "x": 340.0,
+      "y": 229.62,
+      "kind": {
+        "type": "math",
+        "source": "n_c := 6"
+      }
+    },
+    {
+      "id": 7,
+      "x": 480.0,
+      "y": 220.66,
+      "kind": {
+        "type": "text",
+        "text": "square columns, storey height, columns per storey",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 49,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 8,
+      "x": 0.0,
+      "y": 291.62,
+      "kind": {
+        "type": "math",
+        "source": "f_c := 28 MPa"
+      }
+    },
+    {
+      "id": 9,
+      "x": 170.0,
+      "y": 291.62,
+      "kind": {
+        "type": "math",
+        "source": "m_f := 200 t"
+      }
+    },
+    {
+      "id": 10,
+      "x": 340.0,
+      "y": 291.62,
+      "kind": {
+        "type": "math",
+        "source": "m_r := 160 t"
+      }
+    },
+    {
+      "id": 11,
+      "x": 480.0,
+      "y": 282.66,
+      "kind": {
+        "type": "text",
+        "text": "concrete f'c, mass of a floor and of the roof",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 11,
+              "italic": true,
+              "size": 10.5
+            },
+            {
+              "start": 11,
+              "end": 12,
+              "italic": true,
+              "script": "sub",
+              "size": 10.5
+            },
+            {
+              "start": 12,
+              "end": 45,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 12,
+      "x": 0.0,
+      "y": 353.62,
+      "kind": {
+        "type": "math",
+        "source": "S_DS := 1.0"
+      }
+    },
+    {
+      "id": 13,
+      "x": 170.0,
+      "y": 353.62,
+      "kind": {
+        "type": "math",
+        "source": "S_D1 := 0.6"
+      }
+    },
+    {
+      "id": 14,
+      "x": 340.0,
+      "y": 353.62,
+      "kind": {
+        "type": "math",
+        "source": "I_E := 1.0"
+      }
+    },
+    {
+      "id": 15,
+      "x": 480.0,
+      "y": 344.66,
+      "kind": {
+        "type": "text",
+        "text": "design spectrum (in g), importance factor",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 41,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 16,
+      "x": 0.0,
+      "y": 416.66,
+      "kind": {
+        "type": "math",
+        "source": "R := 8"
+      }
+    },
+    {
+      "id": 17,
+      "x": 170.0,
+      "y": 415.62,
+      "kind": {
+        "type": "math",
+        "source": "C_d := 5.5"
+      }
+    },
+    {
+      "id": 18,
+      "x": 340.0,
+      "y": 415.62,
+      "kind": {
+        "type": "math",
+        "source": "ρ_E := 1.0"
+      }
+    },
+    {
+      "id": 19,
+      "x": 480.0,
+      "y": 406.66,
+      "kind": {
+        "type": "text",
+        "text": "special moment frame (Table 12.2-1), redundancy",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 47,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 20,
+      "x": 0.0,
+      "y": 468.66,
+      "kind": {
+        "type": "math",
+        "source": "g := 9.81 m/s^2"
+      }
+    },
+    {
+      "id": 21,
+      "x": 170.0,
+      "y": 483.5,
+      "kind": {
+        "type": "math",
+        "source": "ζ := 0.05"
+      }
+    },
+    {
+      "id": 22,
+      "x": 480.0,
+      "y": 483.5,
+      "kind": {
+        "type": "text",
+        "text": "gravity, damping ratio",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 22,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 23,
+      "x": 0.0,
+      "y": 546.34,
+      "kind": {
+        "type": "text",
+        "text": "Assumptions: the beams and floors are much stiffer than the columns, so each storey moves as a shear storey; the column bases are fixed; the frame is regular, without torsion. Accidental torsion (12.8.4.2), P–Δ (12.8.7) and the vertical part of the earthquake are not included.",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 24,
+      "x": 0.0,
+      "y": 669.68,
+      "kind": {
+        "type": "text",
+        "text": "2  Storey stiffness",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 19,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 25,
+      "x": 0.0,
+      "y": 719.02,
+      "kind": {
+        "type": "text",
+        "text": "A column fixed at both ends resists a sideways movement with 12·E·I/h³. Its cracked stiffness is taken as 0.7 of the gross section (ACI 318-19, Table 6.6.3.1.1(a)).",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 26,
+      "x": 0.0,
+      "y": 787.72,
+      "kind": {
+        "type": "math",
+        "source": "E_c := 4700*sqrt(f_c/MPa)*MPa = GPa"
+      }
+    },
+    {
+      "id": 27,
+      "x": 380.0,
+      "y": 787.68,
+      "kind": {
+        "type": "math",
+        "source": "I_e := 0.7*b_c^4/12 = mm^4"
+      }
+    },
+    {
+      "id": 28,
+      "x": 0.0,
+      "y": 859.0,
+      "kind": {
+        "type": "math",
+        "source": "k_s := n_c*12*E_c*I_e/h_s^3 = kN/m"
+      }
+    },
+    {
+      "id": 29,
+      "x": 380.0,
+      "y": 875.03,
+      "kind": {
+        "type": "text",
+        "text": "stiffness of one storey",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 23,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 30,
+      "x": 0.0,
+      "y": 1122.52,
+      "kind": {
+        "type": "math",
+        "source": "M := m_f*[1, 0, 0; 0, 1, 0; 0, 0, m_r/m_f]"
+      }
+    },
+    {
+      "id": 31,
+      "x": 380.0,
+      "y": 1137.31,
+      "kind": {
+        "type": "math",
+        "source": "K := k_s*[2, -1, 0; -1, 2, -1; 0, -1, 1]"
+      }
+    },
+    {
+      "id": 32,
+      "x": 0.0,
+      "y": 1235.61,
+      "kind": {
+        "type": "text",
+        "text": "mass matrix, floor 1 to roof",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 28,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 330.0
+        }
+      }
+    },
+    {
+      "id": 33,
+      "x": 380.0,
+      "y": 1235.61,
+      "kind": {
+        "type": "text",
+        "text": "stiffness matrix",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 16,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 34,
+      "x": 0.0,
+      "y": 1285.61,
+      "kind": {
+        "type": "text",
+        "text": "3  Vibration modes",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 18,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 35,
+      "x": 0.0,
+      "y": 1334.95,
+      "kind": {
+        "type": "text",
+        "text": "Without an earthquake the frame can swing in three shapes, each with its own frequency ω. They follow from det(K − ω²·M) = 0. With equal masses and β = ω²·m/k the equation can be written out:",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 36,
+      "x": 0.0,
+      "y": 1426.95,
+      "kind": {
+        "type": "math",
+        "source": "det([2 - β, -1, 0; -1, 2 - β, -1; 0, -1, 1 - β]) ->"
+      }
+    },
+    {
+      "id": 37,
+      "x": 0.0,
+      "y": 1520.46,
+      "kind": {
+        "type": "text",
+        "text": "With the lighter roof, solve finds the three values of λ = ω² as numbers:",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 38,
+      "x": 0.0,
+      "y": 1565.81,
+      "kind": {
+        "type": "math",
+        "source": "λ := solve(det(K - x*M), x, 1/s^2, 4*k_s/m_r) ="
+      }
+    },
+    {
+      "id": 39,
+      "x": 0.0,
+      "y": 1657.32,
+      "kind": {
+        "type": "math",
+        "source": "ω := sqrt(λ) ="
+      }
+    },
+    {
+      "id": 40,
+      "x": 0.0,
+      "y": 1748.83,
+      "kind": {
+        "type": "math",
+        "source": "T_n := [2*π/ω[1]; 2*π/ω[2]; 2*π/ω[3]] = s"
+      }
+    },
+    {
+      "id": 41,
+      "x": 380.0,
+      "y": 1813.84,
+      "kind": {
+        "type": "text",
+        "text": "periods; mode 1 is the slowest",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 30,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 42,
+      "x": 0.0,
+      "y": 1920.86,
+      "kind": {
+        "type": "text",
+        "text": "The shape of mode i, with 1 at the roof, comes from the first two rows of (K − λ·M)·φ = 0:",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 43,
+      "x": 0.0,
+      "y": 1966.2,
+      "kind": {
+        "type": "math",
+        "source": "φ(i) := line(r := lsolve(submatrix(K - λ[i]*M, 1, 2, 1, 2), [0 N/m; k_s]), [r[1]; r[2]; 1])"
+      }
+    },
+    {
+      "id": 44,
+      "x": 0.0,
+      "y": 2065.47,
+      "kind": {
+        "type": "math",
+        "source": "Φ := augment(φ(1), φ(2), φ(3)) ="
+      }
+    },
+    {
+      "id": 45,
+      "x": 440.0,
+      "y": 2080.23,
+      "kind": {
+        "type": "text",
+        "text": "one column per mode, floor 1 at the top",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 39,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 250.0
+        }
+      }
+    },
+    {
+      "id": 46,
+      "x": 0.0,
+      "y": 2245.04,
+      "kind": {
+        "type": "math",
+        "source": "mode(i) := [0, 0; φ(i)[1], 1; φ(i)[2], 2; φ(i)[3], 3]"
+      }
+    },
+    {
+      "id": 47,
+      "x": 380.0,
+      "y": 2286.94,
+      "kind": {
+        "type": "text",
+        "text": "for the plot: movement and floor",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 32,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 48,
+      "x": 0.0,
+      "y": 2370.84,
+      "kind": {
+        "type": "plot",
+        "grid": true,
+        "legend": true,
+        "traces": [
+          "mode(1)",
+          "mode(2)",
+          "mode(3)"
+        ],
+        "x_min": -2.0,
+        "x_max": 2.0,
+        "y_min": 0.0,
+        "y_max": 3.2,
+        "width": 440.0,
+        "height": 270.0,
+        "styles": [
+          "both",
+          "both",
+          "both"
+        ],
+        "x_title": "Movement, roof = 1",
+        "y_title": "Floor"
+      }
+    },
+    {
+      "id": 49,
+      "x": 460.0,
+      "y": 2461.84,
+      "kind": {
+        "type": "text",
+        "text": "Mode 1 moves all floors to the same side. Modes 2 and 3 cross the vertical once and twice, and swing much faster.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 113,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 230.0
+        }
+      }
+    },
+    {
+      "id": 50,
+      "x": 0.0,
+      "y": 2662.84,
+      "kind": {
+        "type": "text",
+        "text": "4  Mass in each mode",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 20,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 51,
+      "x": 0.0,
+      "y": 2712.19,
+      "kind": {
+        "type": "math",
+        "source": "ι := [1; 1; 1]"
+      }
+    },
+    {
+      "id": 52,
+      "x": 170.0,
+      "y": 2735.9,
+      "kind": {
+        "type": "math",
+        "source": "m_t := 2*m_f + m_r = t"
+      }
+    },
+    {
+      "id": 53,
+      "x": 380.0,
+      "y": 2735.9,
+      "kind": {
+        "type": "math",
+        "source": "W := m_t*g = kN"
+      }
+    },
+    {
+      "id": 54,
+      "x": 0.0,
+      "y": 2803.7,
+      "kind": {
+        "type": "math",
+        "source": "Γ(i) := (φ(i)*(M*ι))/(φ(i)*(M*φ(i)))"
+      }
+    },
+    {
+      "id": 55,
+      "x": 380.0,
+      "y": 2818.42,
+      "kind": {
+        "type": "text",
+        "text": "participation factor",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 20,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 56,
+      "x": 0.0,
+      "y": 2875.15,
+      "kind": {
+        "type": "math",
+        "source": "m_e(i) := (φ(i)*(M*ι))^2/(φ(i)*(M*φ(i)))"
+      }
+    },
+    {
+      "id": 57,
+      "x": 380.0,
+      "y": 2893.99,
+      "kind": {
+        "type": "text",
+        "text": "effective mass",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 14,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 58,
+      "x": 0.0,
+      "y": 2954.83,
+      "kind": {
+        "type": "math",
+        "source": "m_e(1)/m_t ="
+      }
+    },
+    {
+      "id": 59,
+      "x": 170.0,
+      "y": 2954.83,
+      "kind": {
+        "type": "math",
+        "source": "m_e(2)/m_t ="
+      }
+    },
+    {
+      "id": 60,
+      "x": 340.0,
+      "y": 2954.83,
+      "kind": {
+        "type": "math",
+        "source": "m_e(3)/m_t ="
+      }
+    },
+    {
+      "id": 61,
+      "x": 500.0,
+      "y": 2969.79,
+      "kind": {
+        "type": "text",
+        "text": "parts of the mass",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 17,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 190.0
+        }
+      }
+    },
+    {
+      "id": 62,
+      "x": 0.0,
+      "y": 3026.75,
+      "kind": {
+        "type": "math",
+        "source": "m_Σ := (m_e(1) + m_e(2) + m_e(3))/m_t ="
+      }
+    },
+    {
+      "id": 63,
+      "x": 380.0,
+      "y": 3040.67,
+      "kind": {
+        "type": "math",
+        "source": "m_Σ >= 0.9 ="
+      }
+    },
+    {
+      "id": 64,
+      "x": 0.0,
+      "y": 3090.67,
+      "kind": {
+        "type": "text",
+        "text": "All three modes are used, so the whole mass takes part; 12.9.1.1 accepts 90 %.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 78,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 65,
+      "x": 0.0,
+      "y": 3140.67,
+      "kind": {
+        "type": "text",
+        "text": "5  Response spectrum (11.4.6)",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 29,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 66,
+      "x": 0.0,
+      "y": 3190.01,
+      "kind": {
+        "type": "math",
+        "source": "T_s := S_D1/S_DS*1 s ="
+      }
+    },
+    {
+      "id": 67,
+      "x": 380.0,
+      "y": 3203.43,
+      "kind": {
+        "type": "math",
+        "source": "T_0 := 0.2*T_s ="
+      }
+    },
+    {
+      "id": 68,
+      "x": 0.0,
+      "y": 3367.56,
+      "kind": {
+        "type": "math",
+        "source": "S_a(t) := if(t < T_0, S_DS*(0.4 + 0.6*t/T_0), min(S_DS, S_D1*1 s/t))"
+      }
+    },
+    {
+      "id": 69,
+      "x": 560.0,
+      "y": 3384.52,
+      "kind": {
+        "type": "text",
+        "text": "in g",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 4,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 130.0
+        }
+      }
+    },
+    {
+      "id": 70,
+      "x": 0.0,
+      "y": 3443.48,
+      "kind": {
+        "type": "math",
+        "source": "S_n := [T_n[1], S_a(T_n[1]); T_n[2], S_a(T_n[2]); T_n[3], S_a(T_n[3])] ="
+      }
+    },
+    {
+      "id": 71,
+      "x": 0.0,
+      "y": 3549.2,
+      "kind": {
+        "type": "text",
+        "text": "The dots are the periods of modes 1, 2 and 3.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 45,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 72,
+      "x": 0.0,
+      "y": 3585.2,
+      "kind": {
+        "type": "plot",
+        "grid": true,
+        "legend": false,
+        "traces": [
+          "S_a(x)",
+          "S_n"
+        ],
+        "x_min": 0.01,
+        "x_max": 2.0,
+        "y_min": 0.0,
+        "y_max": 1.4,
+        "width": 690.0,
+        "height": 250.0,
+        "styles": [
+          "line",
+          "dots"
+        ],
+        "labels": [
+          "",
+          "1; 2; 3"
+        ],
+        "x_unit": "s",
+        "x_title": "Period T",
+        "y_title": "Spectral acceleration, in g"
+      }
+    },
+    {
+      "id": 73,
+      "x": 0.0,
+      "y": 3857.2,
+      "kind": {
+        "type": "text",
+        "text": "6  Base shear (12.9.1)",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 22,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 74,
+      "x": 0.0,
+      "y": 3906.54,
+      "kind": {
+        "type": "text",
+        "text": "Each mode gives a base shear; they do not peak at the same moment, so they are combined as the root of the sum of squares (12.9.1.3). That is right for periods that lie well apart, as here.",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 75,
+      "x": 0.0,
+      "y": 3998.54,
+      "kind": {
+        "type": "math",
+        "source": "V_b := sqrt(sum((m_e(i)*S_a(T_n[i])*g*I_E/R)^2, i, 1, 3)) = kN"
+      }
+    },
+    {
+      "id": 76,
+      "x": 0.0,
+      "y": 4085.75,
+      "kind": {
+        "type": "text",
+        "text": "The result may not be less than that of the equivalent lateral force method, with the period limited to Cu·Ta (12.8.2). The factor Cu = 1.4 holds for SD1 of 0.4 and more.",
+        "format": {
+          "runs": [
+            {
+              "start": 105,
+              "end": 106,
+              "script": "sub"
+            },
+            {
+              "start": 108,
+              "end": 109,
+              "script": "sub"
+            },
+            {
+              "start": 132,
+              "end": 133,
+              "script": "sub"
+            },
+            {
+              "start": 151,
+              "end": 153,
+              "script": "sub"
+            }
+          ],
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 77,
+      "x": 0.0,
+      "y": 4154.4,
+      "kind": {
+        "type": "math",
+        "source": "T_a := 0.0466*(3*h_s/m)^0.9*1 s ="
+      }
+    },
+    {
+      "id": 78,
+      "x": 380.0,
+      "y": 4169.57,
+      "kind": {
+        "type": "math",
+        "source": "T_u := min(T_n[1], 1.4*T_a) ="
+      }
+    },
+    {
+      "id": 79,
+      "x": 0.0,
+      "y": 4230.82,
+      "kind": {
+        "type": "math",
+        "source": "C_s := max(min(S_DS, S_D1*1 s/T_u)/(R/I_E), 0.044*S_DS*I_E, 0.01) ="
+      }
+    },
+    {
+      "id": 80,
+      "x": 460.0,
+      "y": 4272.21,
+      "kind": {
+        "type": "math",
+        "source": "V_ELF := C_s*W = kN"
+      }
+    },
+    {
+      "id": 81,
+      "x": 0.0,
+      "y": 4490.08,
+      "kind": {
+        "type": "math",
+        "source": "V_b/V_ELF ="
+      }
+    },
+    {
+      "id": 82,
+      "x": 380.0,
+      "y": 4504.54,
+      "kind": {
+        "type": "text",
+        "text": "below 1: the forces have to be scaled up",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 40,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 83,
+      "x": 0.0,
+      "y": 4561.0,
+      "kind": {
+        "type": "math",
+        "source": "f_V := max(1, V_ELF/V_b) ="
+      }
+    },
+    {
+      "id": 84,
+      "x": 380.0,
+      "y": 4576.46,
+      "kind": {
+        "type": "text",
+        "text": "scale factor for all forces (12.9.1.4.1)",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 40,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 85,
+      "x": 0.0,
+      "y": 4633.92,
+      "kind": {
+        "type": "math",
+        "source": "V_d := f_V*V_b = kN"
+      }
+    },
+    {
+      "id": 86,
+      "x": 380.0,
+      "y": 4634.96,
+      "kind": {
+        "type": "text",
+        "text": "design base shear",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 17,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 87,
+      "x": 0.0,
+      "y": 4678.0,
+      "kind": {
+        "type": "math",
+        "source": "V_d/V_ELF >= 1 ="
+      }
+    },
+    {
+      "id": 88,
+      "x": 0.0,
+      "y": 4756.92,
+      "kind": {
+        "type": "text",
+        "text": "7  Storey forces and drift",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 26,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 89,
+      "x": 0.0,
+      "y": 4806.26,
+      "kind": {
+        "type": "text",
+        "text": "The movement of each mode under the reduced spectrum, u, gives the drift Δ of each storey. The drifts are combined like the shears, and Cd brings them back to the real, inelastic movement (12.8.6). For a site with S1 below 0.6 they are not scaled up (12.9.1.4.2).",
+        "format": {
+          "runs": [
+            {
+              "start": 137,
+              "end": 138,
+              "script": "sub"
+            },
+            {
+              "start": 215,
+              "end": 216,
+              "script": "sub"
+            }
+          ],
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 90,
+      "x": 0.0,
+      "y": 4898.26,
+      "kind": {
+        "type": "math",
+        "source": "u(i) := Γ(i)*φ(i)*S_a(T_n[i])*g*I_E/(λ[i]*R)"
+      }
+    },
+    {
+      "id": 91,
+      "x": 380.0,
+      "y": 4913.72,
+      "kind": {
+        "type": "text",
+        "text": "movement of the floors in mode i",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 32,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 92,
+      "x": 0.0,
+      "y": 4971.18,
+      "kind": {
+        "type": "math",
+        "source": "Δ(i) := [u(i)[1]; u(i)[2] - u(i)[1]; u(i)[3] - u(i)[2]]"
+      }
+    },
+    {
+      "id": 93,
+      "x": 380.0,
+      "y": 5001.54,
+      "kind": {
+        "type": "text",
+        "text": "drift of the storeys in mode i",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 30,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 94,
+      "x": 0.0,
+      "y": 5073.9,
+      "kind": {
+        "type": "math",
+        "source": "Δ_e(j) := sqrt(sum(Δ(i)[j]^2, i, 1, 3))"
+      }
+    },
+    {
+      "id": 95,
+      "x": 380.0,
+      "y": 5078.92,
+      "kind": {
+        "type": "math",
+        "source": "δ(j) := C_d*Δ_e(j)/I_E"
+      }
+    },
+    {
+      "id": 96,
+      "x": 0.0,
+      "y": 5155.86,
+      "kind": {
+        "type": "math",
+        "source": "V_s(j) := f_V*k_s*Δ_e(j)"
+      }
+    },
+    {
+      "id": 97,
+      "x": 380.0,
+      "y": 5157.4,
+      "kind": {
+        "type": "text",
+        "text": "shear of storey j",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 17,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 98,
+      "x": 0.0,
+      "y": 5200.94,
+      "kind": {
+        "type": "math",
+        "source": "δ_a := 0.020*h_s/ρ_E = mm"
+      }
+    },
+    {
+      "id": 99,
+      "x": 380.0,
+      "y": 5215.4,
+      "kind": {
+        "type": "text",
+        "text": "allowed drift (Table 12.12-1, 12.12.1.1)",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 40,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 100,
+      "x": 0.0,
+      "y": 5271.86,
+      "kind": {
+        "type": "table",
+        "cells": [
+          [
+            "Storey",
+            "Shear",
+            "Drift δ",
+            "δ/h, %",
+            "Drift"
+          ],
+          [
+            "3 (roof)",
+            "=V_s(3) = kN",
+            "=δ(3) = mm",
+            "=δ(3)/h_s*100",
+            "=δ(3) <= δ_a"
+          ],
+          [
+            "2",
+            "=V_s(2) = kN",
+            "=δ(2) = mm",
+            "=δ(2)/h_s*100",
+            "=δ(2) <= δ_a"
+          ],
+          [
+            "1 (ground)",
+            "=V_s(1) = kN",
+            "=δ(1) = mm",
+            "=δ(1)/h_s*100",
+            "=δ(1) <= δ_a"
+          ]
+        ],
+        "columns": [
+          {
+            "width": 190.0
+          },
+          {
+            "width": 130.0,
+            "align": "right"
+          },
+          {
+            "width": 130.0,
+            "align": "right"
+          },
+          {
+            "width": 110.0,
+            "align": "right"
+          },
+          {
+            "width": 130.0,
+            "align": "center"
+          }
+        ],
+        "header_rows": 1
+      }
+    },
+    {
+      "id": 101,
+      "x": 0.0,
+      "y": 5612.6,
+      "kind": {
+        "type": "text",
+        "text": "8  Movement of the roof over time",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 33,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 102,
+      "x": 0.0,
+      "y": 5661.94,
+      "kind": {
+        "type": "text",
+        "text": "The spectrum gives peaks only. Here the elastic frame is followed step by step while the ground shakes three times at its first frequency, with 0.1·g. The damping matrix C is ζ in modes 1 and 2 (Rayleigh).",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 103,
+      "x": 0.0,
+      "y": 5753.94,
+      "kind": {
+        "type": "math",
+        "source": "a_0 := 2*ζ*ω[1]*ω[2]/(ω[1] + ω[2]) ="
+      }
+    },
+    {
+      "id": 104,
+      "x": 300.0,
+      "y": 5755.31,
+      "kind": {
+        "type": "math",
+        "source": "a_1 := 2*ζ/(ω[1] + ω[2]) ="
+      }
+    },
+    {
+      "id": 105,
+      "x": 530.0,
+      "y": 5767.36,
+      "kind": {
+        "type": "math",
+        "source": "C := a_0*M + a_1*K"
+      }
+    },
+    {
+      "id": 106,
+      "x": 0.0,
+      "y": 5824.86,
+      "kind": {
+        "type": "math",
+        "source": "a_g(t) := if(t < 3*T_n[1], 0.1*g*sin(ω[1]*t), 0*g)"
+      }
+    },
+    {
+      "id": 107,
+      "x": 380.0,
+      "y": 5827.9,
+      "kind": {
+        "type": "text",
+        "text": "ground acceleration",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 19,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 108,
+      "x": 0.0,
+      "y": 5872.94,
+      "kind": {
+        "type": "math",
+        "source": "a(t, y) := -lsolve(M, K*submatrix(y, 1, 3, 1, 1) + C*submatrix(y, 4, 6, 1, 1)) - a_g(t)*ι"
+      }
+    },
+    {
+      "id": 109,
+      "x": 0.0,
+      "y": 5909.02,
+      "kind": {
+        "type": "text",
+        "text": "y holds the movements of the three floors, then their speeds.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 61,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 110,
+      "x": 0.0,
+      "y": 5951.02,
+      "kind": {
+        "type": "math",
+        "source": "S := odesolve(stack(submatrix(y, 4, 6, 1, 1), a(t, y)), t, y, [0 m; 0 m; 0 m; 0 m/s; 0 m/s; 0 m/s], 0 s, 4 s, 400)"
+      }
+    },
+    {
+      "id": 111,
+      "x": 0.0,
+      "y": 6186.1,
+      "kind": {
+        "type": "math",
+        "source": "u_1 := augment(col(S, 1), col(S, 2))"
+      }
+    },
+    {
+      "id": 112,
+      "x": 380.0,
+      "y": 6186.1,
+      "kind": {
+        "type": "math",
+        "source": "u_3 := augment(col(S, 1), col(S, 4))"
+      }
+    },
+    {
+      "id": 113,
+      "x": 0.0,
+      "y": 6232.18,
+      "kind": {
+        "type": "plot",
+        "grid": true,
+        "legend": true,
+        "traces": [
+          "u_3",
+          "u_1"
+        ],
+        "x_min": 0.0,
+        "x_max": 4.0,
+        "width": 690.0,
+        "height": 215.0,
+        "styles": [
+          "line",
+          "line"
+        ],
+        "x_unit": "s",
+        "y_unit": "mm",
+        "x_title": "Time",
+        "y_title": "Movement"
+      }
+    },
+    {
+      "id": 114,
+      "x": 0.0,
+      "y": 6455.18,
+      "kind": {
+        "type": "math",
+        "source": "max(col(S, 4)) = mm"
+      }
+    },
+    {
+      "id": 115,
+      "x": 230.0,
+      "y": 6455.18,
+      "kind": {
+        "type": "math",
+        "source": "min(col(S, 4)) = mm"
+      }
+    },
+    {
+      "id": 116,
+      "x": 480.0,
+      "y": 6456.85,
+      "kind": {
+        "type": "text",
+        "text": "the roof, both ways",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 19,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 117,
+      "x": 0.0,
+      "y": 6735.12,
+      "kind": {
+        "type": "text",
+        "text": "9  Summary",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 10,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 118,
+      "x": 0.0,
+      "y": 6784.46,
+      "kind": {
+        "type": "table",
+        "cells": [
+          [
+            "Check",
+            "Value",
+            "Limit",
+            "Ratio",
+            "Result"
+          ],
+          [
+            "Mass in the modes used",
+            "=m_Σ",
+            "=0.9",
+            "=0.9/m_Σ",
+            "=m_Σ >= 0.9"
+          ],
+          [
+            "Scaled base shear",
+            "=V_d = kN",
+            "=V_ELF = kN",
+            "=V_ELF/V_d",
+            "=V_d/V_ELF >= 1"
+          ],
+          [
+            "Largest storey drift",
+            "=max(δ(1), δ(2), δ(3)) = mm",
+            "=δ_a = mm",
+            "=max(δ(1), δ(2), δ(3))/δ_a",
+            "=max(δ(1), δ(2), δ(3)) <= δ_a"
+          ]
+        ],
+        "columns": [
+          {
+            "width": 230.0
+          },
+          {
+            "width": 130.0,
+            "align": "right"
+          },
+          {
+            "width": 130.0,
+            "align": "right"
+          },
+          {
+            "width": 90.0,
+            "align": "right"
+          },
+          {
+            "width": 110.0,
+            "align": "center"
+          }
+        ],
+        "header_rows": 1
+      }
+    },
+    {
+      "id": 119,
+      "x": 0.0,
+      "y": 6898.46,
+      "kind": {
+        "type": "text",
+        "text": "The coefficients were compared on 2026-12-24 with published summaries of ASCE 7-16, not with the standard itself. Two are assumptions without a source: 0.7 of the gross section for the columns, and the smallest Cs of 0.044·SDS·Ie. Check them against the edition that applies to you.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 212,
+              "italic": true,
+              "size": 10.5
+            },
+            {
+              "start": 212,
+              "end": 213,
+              "italic": true,
+              "script": "sub",
+              "size": 10.5
+            },
+            {
+              "start": 213,
+              "end": 224,
+              "italic": true,
+              "size": 10.5
+            },
+            {
+              "start": 224,
+              "end": 226,
+              "italic": true,
+              "script": "sub",
+              "size": 10.5
+            },
+            {
+              "start": 226,
+              "end": 228,
+              "italic": true,
+              "size": 10.5
+            },
+            {
+              "start": 228,
+              "end": 229,
+              "italic": true,
+              "script": "sub",
+              "size": 10.5
+            },
+            {
+              "start": 229,
+              "end": 282,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    }
+  ],
+  "next_id": 120,
+  "format": {
+    "decimals": 3,
+    "sci_above": 1000000000000.0,
+    "sci_below": 0.0001
+  },
+  "sections": [
+    {
+      "y": 0,
+      "title": "Input"
+    },
+    {
+      "y": 669.68,
+      "title": "Analysis"
+    },
+    {
+      "y": 6735.12,
+      "title": "Results"
+    }
+  ],
+  "report": {
+    "project": "vNomen examples",
+    "title": "3-storey concrete frame, seismic analysis",
+    "header": [
+      "{project}",
+      "",
+      "{title}"
+    ],
+    "footer": [
+      "{file}",
+      "",
+      "page {page} of {pages}"
+    ]
+  }
+}

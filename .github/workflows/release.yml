@@ -92,6 +92,8 @@ jobs:
           grep -q "15 kN" out.txt
           ./vnomen-cli run examples/rc_beam_smf.vnomen > /dev/null
           ./vnomen-cli run examples/rc_column_aci.vnomen | grep "η_max"
+          ./vnomen-cli run examples/frame_seismic.vnomen --checks > /dev/null
+          ./vnomen-cli run examples/retaining_wall.vnomen --checks > /dev/null
           ldd ./vnomen | grep "not found" && exit 1 || echo "all libraries of the app are present"
 
   release:

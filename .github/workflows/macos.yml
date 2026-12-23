@@ -31,6 +31,8 @@ jobs:
         run: |
           target/debug/vnomen-cli run examples/rc_beam_smf.vnomen > /dev/null
           target/debug/vnomen-cli run examples/rc_column_aci.vnomen | grep "η_max"
+          target/debug/vnomen-cli run examples/frame_seismic.vnomen --checks > /dev/null
+          target/debug/vnomen-cli run examples/retaining_wall.vnomen --checks > /dev/null
       - name: Pictures of the window
         run: |
           mkdir -p shots
