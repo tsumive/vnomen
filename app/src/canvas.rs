@@ -923,7 +923,9 @@ impl VnomenApp {
                     }
                 });
             }
-            if resp.clicked() {
+            if !editing_math && self.shift_click(&resp, id) {
+                // added to the selection, not opened for typing
+            } else if resp.clicked() {
                 let hit = resp
                     .interact_pointer_pos()
                     .and_then(|p| nearest_caret(&spots, p - base));
@@ -1089,6 +1091,23 @@ impl VnomenApp {
 
     pub(crate) fn is_selected(&self, id: u64) -> bool {
         self.selected == Some(id) || self.group.contains(&id)
+    }
+
+    /// Shift + click on region `id`: adds it to the selection, or takes it out.
+    /// Returns false for a click without Shift, which is not handled here.
+    pub(crate) fn shift_click(&mut self, resp: &egui::Response, id: u64) -> bool {
+        if !resp.clicked() || !resp.ctx.input(|i| i.modifiers.shift) {
+            return false;
+        }
+        // what was being typed is finished and stays selected
+        self.stop_editing();
+        self.prune_empty(None);
+        let ids = toggled(self.selection(), id);
+        (self.selected, self.group) = match ids[..] {
+            [one] => (Some(one), Vec::new()),
+            _ => (None, ids),
+        };
+        true
     }
 
     /// A drag starts on region `id`: it moves with the rest of the selection if
@@ -2215,6 +2234,17 @@ impl VnomenApp {
 }
 
 /// Caret position closest to point `p` (relative to the box baseline origin).
+/// `ids` with `id` added, or without it when it was there.
+fn toggled(mut ids: Vec<u64>, id: u64) -> Vec<u64> {
+    match ids.iter().position(|i| *i == id) {
+        Some(k) => {
+            ids.remove(k);
+        }
+        None => ids.push(id),
+    }
+    ids
+}
+
 /// Where to shade a selection: one box from its start to its end, as tall as
 /// everything in between (a fraction inside makes it taller).
 fn selection_rects(spots: &[CaretSpot], sel: &crate::editor::Selection) -> Vec<Rect> {

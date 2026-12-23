@@ -584,7 +584,9 @@ impl VnomenApp {
             }
         }
 
-        if resp.double_clicked() {
+        if !editing && self.shift_click(&resp, id) {
+            // added to the selection, not opened
+        } else if resp.double_clicked() {
             if let Some(s) = self.plot_spec_mut(id) {
                 s.fit();
             }

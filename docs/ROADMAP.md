@@ -184,7 +184,9 @@ down); PDF, Word, print and screenshot runs never catch a half-finished animatio
 - [x] **Align regions** (H, S): left, on their `=`, in the middle, right, from the right-click menu.
 - [x] **Right-click menus** (M, S): icons, shortcuts, headings and submenus, modelled on Word's.
 
-## v0.6.0: a ribbon in order, and two more examples
+## v0.6.0: a ribbon in order, 3-D plots, Σ and Π, and an introduction
+
+Build plan: [PLAN-0.6.md](PLAN-0.6.md).
 
 ### The ribbon
 
@@ -224,6 +226,16 @@ Rules, also for commands added later:
 - [ ] **Everything fits** (M, S): each tab is complete in a 1200-point window. On Home, *Copy results* becomes
       icon-only first.
 - [ ] **User guide and pictures** (M, S): where each moved command is now.
+
+### Added on 2026-12-24
+
+- [ ] **Surface and contour plots** (H, L): of a function of x and y or a matrix of heights, in every export too.
+- [ ] **Σ and Π in natural notation** (H, M): index, bounds and term are typed where they stand.
+- [ ] **Introduction worksheet** (H, M): how to use vNomen, with the shortcuts; shown at the first start of a new version.
+- [ ] **Regions right of the page** (H, M): with page view off the page grows to hold them, so they can be selected and
+      moved.
+- [x] **Shift+click** (M, S) adds a region to the selection, or takes it out.
+- [x] **Section names** (H, S) can be typed again: the menu closed at a click into the field.
 
 ### Two more examples
 

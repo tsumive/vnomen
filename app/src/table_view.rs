@@ -402,7 +402,9 @@ impl VnomenApp {
             let alt = ui.input(|i| i.modifiers.alt);
             self.end_move(alt);
         }
-        if resp.clicked()
+        if self.editing != Some(id) && self.shift_click(&resp, id) {
+            // added to the selection, not opened for typing
+        } else if resp.clicked()
             && let Some(p) = resp.interact_pointer_pos()
         {
             let (r, c) = cell_at(p);

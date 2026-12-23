@@ -3,8 +3,8 @@
 //! kind side by side as pictures.
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, FontId, ImageSource, Margin, Popup, Rect, Response, Role,
-    Sense, Stroke, Style, TextStyle, Ui, WidgetInfo,
+    self, Align2, Color32, CornerRadius, FontId, ImageSource, Margin, Popup, PopupCloseBehavior,
+    Rect, Response, Role, Sense, Stroke, Style, TextStyle, Ui, WidgetInfo,
     containers::menu::{MenuConfig, SubMenu, menu_style},
     pos2, vec2,
 };
@@ -30,10 +30,23 @@ fn look(style: &mut Style) {
 
 /// The menu of a right click on `resp`, while it is open.
 pub(crate) fn show(resp: &Response, add: impl FnOnce(&mut Ui)) {
-    Popup::context_menu(resp).style(look).show(|ui| {
-        ui.set_min_width(MIN_WIDTH);
-        add(ui);
-    });
+    popup(resp, PopupCloseBehavior::CloseOnClick, add);
+}
+
+/// The same for a menu with a field to type in: a click inside leaves it open
+/// (its commands close it themselves).
+pub(crate) fn show_form(resp: &Response, add: impl FnOnce(&mut Ui)) {
+    popup(resp, PopupCloseBehavior::CloseOnClickOutside, add);
+}
+
+fn popup(resp: &Response, close: PopupCloseBehavior, add: impl FnOnce(&mut Ui)) {
+    Popup::context_menu(resp)
+        .style(look)
+        .close_behavior(close)
+        .show(|ui| {
+            ui.set_min_width(MIN_WIDTH);
+            add(ui);
+        });
 }
 
 /// What stands at the right end of a line.
@@ -149,14 +162,16 @@ pub(crate) fn check(ui: &mut Ui, on: bool, text: &str) -> Response {
 }
 
 /// A line that opens another menu beside it.
+/// A click between its commands leaves it open: it may hold a field to type in.
 pub(crate) fn submenu(ui: &mut Ui, icon: Icon, text: &str, add: impl FnOnce(&mut Ui)) {
     let resp = line(ui, Some(icon), text, End::Arrow, true);
-    SubMenu::new()
-        .config(MenuConfig::new().style(look))
-        .show(ui, &resp, |ui| {
-            ui.set_min_width(150.0);
-            add(ui);
-        });
+    let config = MenuConfig::new()
+        .style(look)
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside);
+    SubMenu::new().config(config).show(ui, &resp, |ui| {
+        ui.set_min_width(150.0);
+        add(ui);
+    });
 }
 
 /// A line between two groups, as wide as the texts.

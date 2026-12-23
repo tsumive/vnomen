@@ -429,7 +429,9 @@ impl VnomenApp {
             let alt = ui.input(|i| i.modifiers.alt);
             self.end_move(alt);
         }
-        if resp.clicked() {
+        if self.shift_click(&resp, id) {
+            // added to the selection
+        } else if resp.clicked() {
             self.stop_editing();
             self.prune_empty(None);
             self.group.clear();

@@ -289,11 +289,19 @@ fn parse(keys: &str) -> Vec<Step> {
                 continue;
             }
             // mouse, in screen points: {press:x,y} {move:x,y} {release:x,y},
-            // {dclick:x,y} {tclick:x,y} (double / triple click, in one frame)
+            // {click:x,y} {sclick:x,y} (with Shift) {dclick:x,y} {tclick:x,y}
+            // (double / triple click, in one frame)
             if let Some((what, at)) = token.split_once(':')
                 && matches!(
                     what,
-                    "press" | "move" | "release" | "dclick" | "tclick" | "rclick"
+                    "press"
+                        | "move"
+                        | "release"
+                        | "click"
+                        | "sclick"
+                        | "dclick"
+                        | "tclick"
+                        | "rclick"
                 )
             {
                 let mut xy = at.split(',').filter_map(|v| v.trim().parse::<f32>().ok());
@@ -301,17 +309,25 @@ fn parse(keys: &str) -> Vec<Step> {
                     let pos = egui::pos2(x, y);
                     let mut events = vec![egui::Event::PointerMoved(pos)];
                     let clicks = match what {
+                        "click" | "sclick" => 1,
                         "dclick" => 2,
                         "tclick" => 3,
                         _ => 0,
                     };
+                    let modifiers = match what {
+                        "sclick" => egui::Modifiers::SHIFT,
+                        _ => egui::Modifiers::NONE,
+                    };
+                    if modifiers.shift {
+                        events.push(egui::Event::ModifiersChanged(modifiers));
+                    }
                     for _ in 0..clicks {
                         for pressed in [true, false] {
                             events.push(egui::Event::PointerButton {
                                 pos,
                                 button: egui::PointerButton::Primary,
                                 pressed,
-                                modifiers: egui::Modifiers::NONE,
+                                modifiers,
                             });
                         }
                     }
@@ -336,6 +352,10 @@ fn parse(keys: &str) -> Vec<Step> {
                         });
                     }
                     steps.push(Step::Events(events));
+                    if modifiers.shift {
+                        let up = egui::Event::ModifiersChanged(egui::Modifiers::NONE);
+                        steps.push(Step::Events(vec![up]));
+                    }
                 }
                 continue;
             }

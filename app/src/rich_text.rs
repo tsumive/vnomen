@@ -770,7 +770,9 @@ impl VnomenApp {
                 let alt = ui.input(|i| i.modifiers.alt);
                 self.end_move(alt);
             }
-            if resp.clicked() {
+            if self.shift_click(&resp, id) {
+                // added to the selection, not opened for typing
+            } else if resp.clicked() {
                 let i = resp
                     .interact_pointer_pos()
                     .map(|p| layout.index_at(local(p)));

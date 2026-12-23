@@ -231,6 +231,7 @@ impl VnomenApp {
             };
             egui::Popup::menu(&name_resp)
                 .open_memory(open)
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
                 .show(|ui| self.section_menu(ui, i, &mut action));
             // folded: a band with what is hidden
             if s.collapsed {
@@ -261,7 +262,7 @@ impl VnomenApp {
                 Id::unique(("vnomen-section-bar", i)),
                 Sense::click(),
             );
-            menu::show(&bar_resp, |ui| self.section_menu(ui, i, &mut action));
+            menu::show_form(&bar_resp, |ui| self.section_menu(ui, i, &mut action));
 
             // the triangle that folds and unfolds it
             if wide_margin {
@@ -304,7 +305,7 @@ impl VnomenApp {
                 if resp.clicked() {
                     action = Some(SectionAction::Toggle(i));
                 }
-                menu::show(&resp, |ui| self.section_menu(ui, i, &mut action));
+                menu::show_form(&resp, |ui| self.section_menu(ui, i, &mut action));
             }
         }
 
@@ -527,15 +528,24 @@ impl VnomenApp {
         ui.horizontal(|ui| {
             ui.add_space(menu::COLUMN);
             ui.label("Title");
-            if ui
-                .add(
-                    egui::TextEdit::singleline(&mut title)
-                        .desired_width(150.0)
-                        .hint_text(format!("Section {}", i + 1)),
-                )
-                .changed()
-            {
+            let field = ui.add(
+                egui::TextEdit::singleline(&mut title)
+                    .desired_width(150.0)
+                    .hint_text(format!("Section {}", i + 1)),
+            );
+            if field.gained_focus() {
+                self.renaming = false;
+            }
+            if field.changed() {
+                // one undo step for the whole new name
+                if !std::mem::replace(&mut self.renaming, true) {
+                    self.push_undo(self.ws.clone());
+                }
                 self.ws.sections[i].title = title.clone();
+                self.dirty = true;
+            }
+            if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                ui.close();
             }
         });
         menu::separator(ui);

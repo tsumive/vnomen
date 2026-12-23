@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageChops
@@ -135,8 +136,10 @@ def main() -> int:
     STORED.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="vnomen-shots-"))
     failed = 0
-    for name in names:
-        png, rects = run_case(exe, name, out)
+    # several windows at once: a case takes seconds, mostly waiting
+    with ThreadPoolExecutor(5) as pool:
+        done = list(pool.map(lambda n: run_case(exe, n, out), names))
+    for name, (png, rects) in zip(names, done):
         want_png, want_rects = STORED / f"{name}.png", STORED / f"{name}.json"
         if args.update or not want_png.exists():
             Image.open(png).save(want_png, optimize=True)

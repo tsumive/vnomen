@@ -49,17 +49,32 @@ CASES = {
     "matrix": ("{new:420,40}{!matrix}1{esc}", 1, True),
     "paste table": ("{paste:a\\tb\\nc\\td}{wait}{esc}", 1, True),
     "setting while typing": ("{new:420,40}a:=1{!decimals}{wait}+2{esc}{esc}", 3, True),
+    # Shift + click adds two regions to the one being typed in, then takes one out
+    "shift click": ("{click:440,210}{wait}{sclick:260,265}{wait}{sclick:620,210}{wait}{sclick:260,265}{wait}{del}", 1, True),
+    # the name of a section, from its own menu and from the one of its triangle
+    "section name": ("{click:960,294}{wait}{click:1100,345}{wait}{end} two{wait}{enter}{wait}", 1, True),
+    "section name, triangle": ("{rclick:187,301}{wait}{wait}{click:333,343}{wait}{end} two{wait}{enter}{wait}", 1, True),
+    "section name, page menu": (
+        "{rclick:700,520}{wait}{wait}{move:760,649}{move:770,650}{wait}{wait}{wait}{click:770,650}{wait}{wait}"
+        "{move:700,652}{move:600,668}{wait}{click:600,668}{wait}{end} two{wait}{enter}{wait}",
+        1,
+        True,
+    ),
     "new worksheet": ("{!new}{wait}a:=1{esc}{esc}", 1, True),
 }
 
 
-def play(script: str, out: Path):
+# worksheets other than report.vnomen
+SHEETS = {n: ROOT / "tests/shots/sections.vnomen" for n in CASES if n.startswith("section")}
+
+
+def play(script: str, out: Path, sheet: Path):
     """The worksheet after `script`."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("VNOMEN_")}
     # a step every 3 frames, some time to start and to finish
     steps = script.count("{") + sum(len(p.split("{")[0]) for p in script.split("}"))
     env |= {
-        "VNOMEN_OPEN": str(SHEET),
+        "VNOMEN_OPEN": str(sheet),
         "VNOMEN_STEPS": "1",
         "VNOMEN_KEYS": script,
         "VNOMEN_SHOT_FRAME": str(30 + 3 * steps),
@@ -82,6 +97,7 @@ def main() -> int:
     )
     names = [a for a in sys.argv[1:] if a != "--motion"] or list(CASES)
     jobs = [("start", "", "{wait}")]
+    jobs += [(n, "start", "{wait}") for n in names if n in SHEETS]
     for n in names:
         script, undos, _ = CASES[n]
         back = "{wait}{!undo}" * undos
@@ -93,13 +109,14 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="vnomen-undo-") as tmp:
         with ThreadPoolExecutor(5) as pool:
             done = pool.map(
-                lambda j: play(j[2], Path(tmp) / f"{j[0]}-{j[1]}.json".replace(" ", "_")), jobs
+                lambda j: play(j[2], Path(tmp) / f"{j[0]}-{j[1]}.json".replace(" ", "_"), SHEETS.get(j[0], SHEET)),
+                jobs,
             )
             got = {(n, what): sheet for (n, what, _), sheet in zip(jobs, done)}
     bad = 0
     for n in names:
         # a new worksheet starts empty; the others from the file
-        start = got["start", ""] if n != "new worksheet" else None
+        start = got.get((n, "start"), got["start", ""]) if n != "new worksheet" else None
         do, undo, redo = got[n, "do"], got[n, "undo"], got[n, "redo"]
         wrong = []
         if start is None:

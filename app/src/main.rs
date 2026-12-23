@@ -205,6 +205,8 @@ pub struct VnomenApp {
     pub(crate) moving: Vec<u64>,
     /// Corner where a selection box was started (page coordinates).
     pub(crate) box_start: Option<egui::Pos2>,
+    /// The section name being typed is already on the undo list.
+    pub(crate) renaming: bool,
     /// Region to focus on the next frame (after it was created).
     pub(crate) focus_next: Option<u64>,
     /// Worksheet as it was when the current text edit started (for undo).
@@ -409,6 +411,7 @@ impl VnomenApp {
             group: Vec::new(),
             moving: Vec::new(),
             box_start: None,
+            renaming: false,
             focus_next: None,
             edit_snapshot: None,
             snapshot_due: false,
@@ -1207,7 +1210,9 @@ impl VnomenApp {
                     let (mouse, keys): (Vec<_>, Vec<_>) = events.into_iter().partition(|e| {
                         matches!(
                             e,
-                            egui::Event::PointerMoved(_) | egui::Event::PointerButton { .. }
+                            egui::Event::PointerMoved(_)
+                                | egui::Event::PointerButton { .. }
+                                | egui::Event::ModifiersChanged(_)
                         )
                     });
                     self.scripted_mouse.extend(mouse);
