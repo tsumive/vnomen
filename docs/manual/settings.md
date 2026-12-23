@@ -51,9 +51,10 @@ These settings are on the ribbon, and vNomen remembers them between sessions:
 | Setting | Where |
 |---|---|
 | Automatic calculation | Home → Calculate → Automatic |
-| Math font (built-in Libertinus Math, or any installed font) | Math → Math font |
-| Text font and size of new text | Home → Text |
+| Math font (built-in Libertinus Math, or any installed font) | Home → Font, second line |
+| Text font and size of new text | Home → Font |
 | Natural view (`:=` drawn as `=`) | View → Show |
-| Dot grid, page view, paper and margins | View |
-| Interface size | View → Interface size |
+| Dot grid, page view, section lines | View |
+| Paper, margins, header and footer (saved in the worksheet) | Page |
+| Interface size | View → Interface |
 | Light or dark theme | View → Theme |

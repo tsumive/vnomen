@@ -25,7 +25,6 @@ pub const MATRIX: ImageSource<'static> = include_image!("../assets/icons/matrix.
 pub const NATURAL: ImageSource<'static> = include_image!("../assets/icons/natural.svg");
 pub const NEW: ImageSource<'static> = include_image!("../assets/icons/new.svg");
 pub const OPEN: ImageSource<'static> = include_image!("../assets/icons/open.svg");
-pub const PI: ImageSource<'static> = include_image!("../assets/icons/pi.svg");
 pub const PLOT: ImageSource<'static> = include_image!("../assets/icons/plot.svg");
 pub const PLOT_GRID: ImageSource<'static> = include_image!("../assets/icons/plot_grid.svg");
 pub const PLOT_LINE: ImageSource<'static> = include_image!("../assets/icons/plot_line.svg");

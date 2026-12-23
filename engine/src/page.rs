@@ -70,16 +70,29 @@ pub struct Margins {
     pub right: f32,
 }
 
+impl Margins {
+    /// Margins to choose from, the same on every side.
+    pub const PRESETS: [(&str, Margins); 4] = [
+        ("Default", Margins::all(40.0 / PX_PER_MM)),
+        ("Narrow", Margins::all(12.7)),
+        ("Normal", Margins::all(25.4)),
+        ("Wide", Margins::all(38.1)),
+    ];
+
+    pub const fn all(mm: f32) -> Self {
+        Self {
+            top: mm,
+            bottom: mm,
+            left: mm,
+            right: mm,
+        }
+    }
+}
+
 impl Default for Margins {
     fn default() -> Self {
         // 40 pt at 96 dpi, the margin of the endless page
-        let m = 40.0 / PX_PER_MM;
-        Self {
-            top: m,
-            bottom: m,
-            left: m,
-            right: m,
-        }
+        Self::all(40.0 / PX_PER_MM)
     }
 }
 

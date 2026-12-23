@@ -66,6 +66,38 @@ impl TableState {
     }
 }
 
+/// A command of the right-click menu, which is also on the Table tab.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum TableChange {
+    RowAbove,
+    RowBelow,
+    ColumnLeft,
+    ColumnRight,
+    DeleteRow,
+    DeleteColumn,
+    HeadingRows(usize),
+    /// Of the texts in the column.
+    Align(CellAlign),
+    Borders(bool),
+}
+
+impl TableChange {
+    /// At cell (`row`, `col`).
+    fn apply(self, t: &mut TableSpec, row: usize, col: usize) {
+        match self {
+            Self::RowAbove => t.insert_row(row),
+            Self::RowBelow => t.insert_row(row + 1),
+            Self::ColumnLeft => t.insert_column(col),
+            Self::ColumnRight => t.insert_column(col + 1),
+            Self::DeleteRow => t.remove_row(row),
+            Self::DeleteColumn => t.remove_column(col),
+            Self::HeadingRows(n) => t.header_rows = n,
+            Self::Align(a) => t.columns[col].align = a,
+            Self::Borders(on) => t.borders = on,
+        }
+    }
+}
+
 /// The content of a cell, laid out.
 enum Content {
     Text(Arc<egui::Galley>, Color32),
@@ -554,39 +586,82 @@ impl VnomenApp {
         }
     }
 
+    /// The selected table, for the ribbon.
+    pub(crate) fn table_context(&self) -> Option<crate::ribbon::TableContext> {
+        let id = self.selected?;
+        let region = self.ws.regions.iter().find(|r| r.id == id)?;
+        let RegionKind::Table(t) = &region.kind else {
+            return None;
+        };
+        let cell = self.tables.cell.filter(|c| c.region == id);
+        let column = cell.and_then(|c| t.columns.get(c.col));
+        Some(crate::ribbon::TableContext {
+            in_cell: cell.is_some(),
+            rows: t.rows(),
+            cols: t.cols(),
+            header_rows: t.header_rows,
+            borders: t.borders,
+            align: column.map(|c| c.align).unwrap_or_default(),
+        })
+    }
+
+    /// A command of the Table tab: at the cell being typed in. Without one, new
+    /// rows and columns go to the outside of the table.
+    pub(crate) fn table_command(&mut self, change: TableChange) {
+        let Some(id) = self.selected else { return };
+        let Some((rows, cols)) = self.table_mut(id).map(|t| (t.rows(), t.cols())) else {
+            return;
+        };
+        let cell = self.tables.cell.filter(|c| c.region == id);
+        let (row, col) = match (cell, change) {
+            (Some(c), _) => (c.row, c.col),
+            (None, TableChange::RowBelow | TableChange::ColumnRight) => (rows - 1, cols - 1),
+            _ => (0, 0),
+        };
+        self.table_change(id, |t| change.apply(t, row, col));
+        // the cell typed in goes with its row or column, and keeps the keyboard
+        if let Some(c) = self.tables.cell.as_mut().filter(|c| c.region == id) {
+            match change {
+                TableChange::RowAbove => c.row += 1,
+                TableChange::ColumnLeft => c.col += 1,
+                _ => {}
+            }
+            self.tables.focus = true;
+        }
+    }
+
     /// Right-click menu of a table.
     fn table_menu(&mut self, ui: &mut Ui, id: u64, spec: &TableSpec) {
         let (row, col) = self.tables.menu;
         let (row, col) = (row.min(spec.rows() - 1), col.min(spec.cols() - 1));
-        type Change = Box<dyn FnOnce(&mut TableSpec)>;
-        let mut change: Option<Change> = None;
+        use TableChange as T;
+        let mut change = None;
         menu::submenu(ui, icons::TABLE_INSERT, "Insert row or column", |ui| {
             if menu::item(ui, icons::ROW_ABOVE, "Row above", "").clicked() {
-                change = Some(Box::new(move |t| t.insert_row(row)));
+                change = Some(T::RowAbove);
             }
             if menu::item(ui, icons::ROW_BELOW, "Row below", "").clicked() {
-                change = Some(Box::new(move |t| t.insert_row(row + 1)));
+                change = Some(T::RowBelow);
             }
             if menu::item(ui, icons::COLUMN_LEFT, "Column left", "").clicked() {
-                change = Some(Box::new(move |t| t.insert_column(col)));
+                change = Some(T::ColumnLeft);
             }
             if menu::item(ui, icons::COLUMN_RIGHT, "Column right", "").clicked() {
-                change = Some(Box::new(move |t| t.insert_column(col + 1)));
+                change = Some(T::ColumnRight);
             }
         });
         menu::submenu(ui, icons::TABLE_DELETE, "Delete row or column", |ui| {
             if menu::item_if(ui, spec.rows() > 1, icons::ROW_DELETE, "Row", "").clicked() {
-                change = Some(Box::new(move |t| t.remove_row(row)));
+                change = Some(T::DeleteRow);
             }
             if menu::item_if(ui, spec.cols() > 1, icons::COLUMN_DELETE, "Column", "").clicked() {
-                change = Some(Box::new(move |t| t.remove_column(col)));
+                change = Some(T::DeleteColumn);
             }
         });
         menu::submenu(ui, icons::ALIGN_LEFT, "Text in this column", |ui| {
             for (a, name) in CellAlign::ALL.iter().zip(["Left", "Centre", "Right"]) {
                 if menu::check(ui, spec.columns[col].align == *a, name).clicked() {
-                    let a = *a;
-                    change = Some(Box::new(move |t| t.columns[col].align = a));
+                    change = Some(T::Align(*a));
                 }
             }
         });
@@ -594,16 +669,15 @@ impl VnomenApp {
             for n in 0..=spec.rows().min(3) {
                 let name = if n == 0 { "None".into() } else { n.to_string() };
                 if menu::check(ui, spec.header_rows == n, &name).clicked() {
-                    change = Some(Box::new(move |t| t.header_rows = n));
+                    change = Some(T::HeadingRows(n));
                 }
             }
         });
-        let borders = !spec.borders;
         if menu::check(ui, spec.borders, "Borders").clicked() {
-            change = Some(Box::new(move |t| t.borders = borders));
+            change = Some(T::Borders(!spec.borders));
         }
-        if let Some(f) = change {
-            self.table_change(id, f);
+        if let Some(c) = change {
+            self.table_change(id, |t| c.apply(t, row, col));
         }
         menu::separator(ui);
     }

@@ -1456,9 +1456,7 @@ fn settings_ui(
                     ui.tick(&mut s.label_name, "File name");
                     ui.tick(&mut s.label_date, "Date");
                 });
-                ui.weak(
-                    "For a header and footer on the pages themselves, use the Header & Footer tab.",
-                );
+                ui.weak("For a header and footer on the pages themselves, use the Page tab.");
                 ui.weak("Pages are sized as on the Size tab.");
             }
         }

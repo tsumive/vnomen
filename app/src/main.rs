@@ -830,7 +830,7 @@ impl VnomenApp {
                 self.prefs.page_view = !self.prefs.page_view;
                 self.prefs.save();
                 self.status = if self.prefs.page_view {
-                    "Page view: regions are kept inside the margins of each sheet (View → Page setup for paper and margins)".into()
+                    "Page view: regions are kept inside the margins of each sheet (paper and margins: Page tab)".into()
                 } else {
                     "Endless page".into()
                 };
@@ -860,6 +860,9 @@ impl VnomenApp {
                 self.set_fsa(&calc, !all);
             }
             Action::SetReport(r) => self.set_report(ctx, *r),
+            Action::SetPage(p) => self.set_page(ctx, p),
+            Action::Align(how) => self.align_selection(how),
+            Action::Table(change) => self.table_command(change),
             Action::HeaderMargins => self.make_room_for_header(ctx),
             Action::PageSetup => self.page_setup.open = !self.page_setup.open,
             Action::Print => {
@@ -1143,6 +1146,17 @@ impl eframe::App for VnomenApp {
     /// or leave the slot), not to egui, which would move the keyboard focus
     /// to the ribbon. Taken out here, before egui handles focus.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        if self.shot.is_some() {
+            // the real mouse may be over the hidden window: only the script counts
+            raw_input.events.retain(|e| {
+                !matches!(
+                    e,
+                    egui::Event::PointerMoved(_)
+                        | egui::Event::MouseMoved(_)
+                        | egui::Event::MouseWheel { .. }
+                )
+            });
+        }
         raw_input.events.append(&mut self.scripted_mouse);
         if self.editor.is_none() || self.dialog.is_some() || ctx.memory(|m| m.focused().is_some()) {
             return;
@@ -1298,6 +1312,9 @@ impl VnomenApp {
                     grid: self.prefs.grid,
                     natural: self.prefs.natural,
                     page_view: self.prefs.page_view,
+                    page: self.ws.page,
+                    table: self.table_context(),
+                    to_align: self.to_align(),
                     report: self.ws.report.clone(),
                     header_tight: self.header_is_tight(),
                     show_sections: self.prefs.show_sections,
@@ -1342,6 +1359,17 @@ impl VnomenApp {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // the zoom first: the rest gets the room that is left, and never lies under it
                 actions.extend(self.zoom_control(ui));
+                let paged = self.prefs.page_view;
+                let view = egui::Button::new("Page view").selected(paged).frame_when_inactive(paged);
+                let tip = if paged {
+                    "Sheets of paper. Click for one endless page"
+                } else {
+                    "One endless page. Click to show sheets of paper"
+                };
+                if ui.add(view).on_hover_text(tip).clicked() {
+                    actions.push(Action::TogglePageView);
+                }
+                ui.separator();
                 if !self.auto_calc {
                     ui.colored_label(ui.visuals().warn_fg_color, "Manual calculation (F9)");
                 }

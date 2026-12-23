@@ -4,8 +4,8 @@
 
 ## Inserting a plot
 
-Select a math region that defines a function, such as `f(x) := sin(x)*x`, and use Insert → **Plot**
-(or Plot → **2-D plot**). A plot of that function appears below the region. On an empty selection you
+Select a math region that defines a function, such as `f(x) := sin(x)*x`, and use Insert → **Plot**.
+A plot of that function appears below the region. On an empty selection you
 get an empty plot: click it and type what to draw.
 
 ## What a plot can draw
@@ -59,7 +59,7 @@ Right-click the plot and choose **Plot options…** (or **Options…** in the st
 | Drag the corner | resize |
 | Double-click | fit the y range to the curves |
 
-The **Plot** tab has zoom, *Fit y*, *Reset view*, **Grid** and **Legend** for the selected plot.
+While a plot is selected, the **Plot** tab at the end of the ribbon has zoom, *Fit y*, *Reset view*, **Grid** and **Legend** for the selected plot.
 Plots print and export to PDF, Word and the web page as you see them.
 
 Next: [Printing and export](export.md).

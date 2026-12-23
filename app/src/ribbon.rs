@@ -2,9 +2,10 @@
 //! tab's groups of large and small icon buttons. Double-click a tab (or use the
 //! chevron on the right) to collapse the ribbon.
 
+use crate::align::How;
 use crate::dialogs::Ticks as _;
-use crate::icons;
-use crate::motion;
+use crate::table_view::TableChange;
+use crate::{icons, menu, motion};
 use eframe::egui::{
     self, Align2, Color32, FontId, ImageSource, Pos2, Rect, RichText, Sense, Stroke, StrokeKind,
     Ui, Vec2, pos2, vec2,
@@ -19,28 +20,40 @@ pub enum Tab {
     Home,
     Insert,
     Math,
-    Units,
-    Matrix,
     Solve,
-    Plot,
-    Header,
+    Matrix,
+    Units,
+    Page,
     View,
     Help,
+    /// Only while a plot is selected.
+    Plot,
+    /// Only while a table is selected.
+    Table,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 10] = [
+    /// The tabs that are always there.
+    pub const FIXED: [Tab; 9] = [
         Tab::Home,
         Tab::Insert,
         Tab::Math,
-        Tab::Units,
-        Tab::Matrix,
         Tab::Solve,
-        Tab::Plot,
-        Tab::Header,
+        Tab::Matrix,
+        Tab::Units,
+        Tab::Page,
         Tab::View,
         Tab::Help,
     ];
+
+    /// The tab of the selected object, if it has one.
+    fn of_selection(c: &RibbonContext) -> Option<Tab> {
+        if c.plot_selected {
+            Some(Tab::Plot)
+        } else {
+            c.table.map(|_| Tab::Table)
+        }
+    }
 
     fn label(self) -> &'static str {
         match self {
@@ -51,7 +64,8 @@ impl Tab {
             Tab::Matrix => "Matrix",
             Tab::Solve => "Solve",
             Tab::Plot => "Plot",
-            Tab::Header => "Header & Footer",
+            Tab::Page => "Page",
+            Tab::Table => "Table",
             Tab::View => "View",
             Tab::Help => "Help",
         }
@@ -80,15 +94,22 @@ pub enum Action {
     PastePicture,
     /// Units → Conversion table (metric ↔ US customary).
     ConversionTable,
-    /// View → Page view on/off, and the Page setup window.
+    /// View → Page view on/off (also in the status bar).
     TogglePageView,
+    /// Page: paper, orientation and margins.
+    SetPage(engine::page::PageSetup),
+    /// Home → Align: line up the selected regions.
+    Align(How),
+    /// Table: rows, columns and look of the selected table.
+    Table(TableChange),
     /// View → Sections: show or hide section lines and their controls.
     ToggleSections,
-    /// Math → FSA: Formula – Substitution – Answer for every calculation
+    /// Home → FSA: Formula – Substitution – Answer for every calculation
     /// (or for none, when all have it).
     ToggleFsaAll,
+    /// Page → Page setup: the window with exact values.
     PageSetup,
-    /// Header & Footer: new texts, project details or on/off.
+    /// Page: new header and footer texts, project details or on/off.
     SetReport(Box<engine::Report>),
     /// Larger top and bottom margins, so that the header and footer fit.
     HeaderMargins,
@@ -183,6 +204,20 @@ fn insert(text: &str, cursor_back: usize) -> Action {
     }
 }
 
+/// The selected table, for its tab.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct TableContext {
+    /// A cell is being typed in: the commands work there. Without one, new
+    /// rows and columns go to the outside of the table.
+    pub in_cell: bool,
+    pub rows: usize,
+    pub cols: usize,
+    pub header_rows: usize,
+    pub borders: bool,
+    /// Of the column being typed in.
+    pub align: engine::table::CellAlign,
+}
+
 /// Read-only app state the ribbon needs to enable/disable buttons.
 pub struct RibbonContext {
     pub can_undo: bool,
@@ -192,6 +227,9 @@ pub struct RibbonContext {
     pub backstage_open: bool,
     pub help_open: bool,
     pub plot_selected: bool,
+    pub table: Option<TableContext>,
+    /// Regions selected, and how many of them have an “=” to line up on.
+    pub to_align: (usize, usize),
     /// The selected plot's traces and how each is drawn.
     pub plot_traces: Vec<(String, engine::TraceStyle)>,
     /// Interface size chosen on the View tab (1.0 = as Windows).
@@ -203,6 +241,7 @@ pub struct RibbonContext {
     pub grid: bool,
     pub natural: bool,
     pub page_view: bool,
+    pub page: engine::page::PageSetup,
     pub report: engine::Report,
     /// The margins are too small for the header or footer shown.
     pub header_tight: bool,
@@ -219,6 +258,8 @@ pub struct RibbonContext {
 
 pub struct Ribbon {
     pub tab: Tab,
+    /// Where the Plot or Table tab was opened from: shown again when it goes.
+    from: Tab,
     pub collapsed: bool,
     /// Scrolled sideways, when the window is too narrow for the tab.
     scroll: SideScroll,
@@ -237,6 +278,7 @@ impl Default for Ribbon {
     fn default() -> Self {
         Self {
             tab: Tab::Home,
+            from: Tab::Home,
             collapsed: false,
             scroll: SideScroll::default(),
         }
@@ -246,6 +288,10 @@ impl Default for Ribbon {
 impl Ribbon {
     pub fn show(&mut self, ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         let mut action = None;
+        let of_selection = Tab::of_selection(c);
+        if !Tab::FIXED.contains(&self.tab) && of_selection != Some(self.tab) {
+            self.tab = self.from;
+        }
 
         // ── Tab strip ───────────────────────────────────────────────
         ui.horizontal(|ui| {
@@ -262,11 +308,18 @@ impl Ribbon {
                 action = Some(Action::ToggleBackstage);
             }
             ui.add_space(6.0);
-            for tab in Tab::ALL {
+            for tab in Tab::FIXED.into_iter().chain(of_selection) {
                 let selected = self.tab == tab && !c.backstage_open;
-                let text = RichText::new(tab.label()).size(if narrow { 13.5 } else { 14.0 });
+                let mut text = RichText::new(tab.label()).size(if narrow { 13.5 } else { 14.0 });
+                if of_selection == Some(tab) {
+                    ui.add_space(6.0);
+                    text = text.strong().color(crate::palette::accent());
+                }
                 let r = ui.selectable_label(selected, text);
                 if r.clicked() {
+                    if Tab::FIXED.contains(&self.tab) {
+                        self.from = self.tab;
+                    }
                     self.tab = tab;
                     if c.backstage_open {
                         action = Some(Action::ToggleBackstage);
@@ -350,18 +403,7 @@ impl Ribbon {
         inner.multiply_opacity(shown * open);
         {
             let ui = &mut inner;
-            let a = match self.tab {
-                Tab::Home => home_tab(ui, c),
-                Tab::Insert => insert_tab(ui),
-                Tab::Math => math_tab(ui, c),
-                Tab::Units => units_tab(ui),
-                Tab::Matrix => matrix_tab(ui),
-                Tab::Solve => solve_tab(ui),
-                Tab::Plot => plot_tab(ui, c),
-                Tab::Header => header_tab(ui, c),
-                Tab::View => view_tab(ui, c),
-                Tab::Help => help_tab(ui, c),
-            };
+            let a = tab_commands(ui, c, self.tab);
             if a.is_some() {
                 action = a;
             }
@@ -375,6 +417,22 @@ impl Ribbon {
             self.scroll.offset += step;
         }
         action
+    }
+}
+
+fn tab_commands(ui: &mut Ui, c: &RibbonContext, tab: Tab) -> Option<Action> {
+    match tab {
+        Tab::Home => home_tab(ui, c),
+        Tab::Insert => insert_tab(ui),
+        Tab::Math => math_tab(ui),
+        Tab::Solve => solve_tab(ui),
+        Tab::Matrix => matrix_tab(ui),
+        Tab::Units => units_tab(ui),
+        Tab::Page => page_tab(ui, c),
+        Tab::View => view_tab(ui, c),
+        Tab::Help => help_tab(ui, c),
+        Tab::Plot => plot_tab(ui, c),
+        Tab::Table => c.table.and_then(|t| table_tab(ui, t)),
     }
 }
 
@@ -453,27 +511,44 @@ fn home_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             ) {
                 a = Some(Action::Delete);
             }
-            if small_button(
-                ui,
-                icons::COPY,
-                "Copy results",
-                true,
-                "Copy all results as text",
-            ) {
-                a = Some(Action::CopyResults);
-            }
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                if small_button(
+                    ui,
+                    icons::FIND,
+                    "Find",
+                    true,
+                    "Find text in the worksheet (Ctrl+F)",
+                ) {
+                    a = Some(Action::Find);
+                }
+                if small_button(ui, icons::COPY, "", true, "Copy all results as text") {
+                    a = Some(Action::CopyResults);
+                }
+            });
         });
-        ui.vertical(|ui| {
-            if small_button(
-                ui,
-                icons::FIND,
-                "Find",
-                true,
-                "Find text in the worksheet (Ctrl+F)",
-            ) {
-                a = Some(Action::Find);
-            }
-        });
+    });
+    group(ui, "Arrange", |ui| {
+        let (regions, equals) = c.to_align;
+        big_menu(
+            ui,
+            icons::REGIONS_LEFT,
+            "Align",
+            regions > 0,
+            "Line up the selected regions, or one region on the page",
+            |ui| {
+                for (how, icon, name, on) in [
+                    (How::Left, icons::REGIONS_LEFT, "Left", true),
+                    (How::Equal, icons::REGIONS_EQUAL, "On the “=”", equals > 1),
+                    (How::Middle, icons::REGIONS_MIDDLE, "Middle", true),
+                    (How::Right, icons::REGIONS_RIGHT, "Right", true),
+                ] {
+                    if pressed(&menu::item_if(ui, on, icon, name, "")) {
+                        a = Some(Action::Align(how));
+                    }
+                }
+            },
+        );
     });
     group(ui, "Calculate", |ui| {
         if big_button(
@@ -485,23 +560,43 @@ fn home_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         ) {
             a = Some(Action::Recalculate);
         }
+        if fsa_button(ui, c.fsa) {
+            a = Some(Action::ToggleFsaAll);
+        }
         ui.vertical(|ui| {
+            ui.add_space(4.0);
             let mut auto = c.auto_calc;
-            if ui
+            let tick = ui
                 .tick(&mut auto, "Automatic")
-                .on_hover_text("Recalculate after every edit")
-                .changed()
-            {
+                .on_hover_text("Recalculate after every edit");
+            if pressed(&tick) {
                 a = Some(Action::ToggleAutoCalc);
             }
         });
     });
-    group(ui, "Text", |ui| {
-        if let Some(cmd) = text_group(ui, c) {
-            a = Some(Action::Text(cmd));
+    group(ui, "Font", |ui| {
+        if let Some(x) = font_group(ui, c) {
+            a = Some(x);
         }
     });
     a
+}
+
+/// Formula – Substitution – Answer for all calculations: `on` of `total` have it.
+fn fsa_button(ui: &mut Ui, (on, total): (usize, usize)) -> bool {
+    let tip = match (on, total) {
+        (_, 0) => "Formula – Substitution – Answer: no calculations on the page yet".to_string(),
+        (0, _) => format!(
+            "Show all {total} calculations as Formula – Substitution – Answer (the = signs lined up). Right-click one calculation to switch only that one"
+        ),
+        (o, t) if o == t => format!(
+            "All {t} calculations show Formula – Substitution – Answer. Click to show them on one line again"
+        ),
+        (o, t) => format!(
+            "Mixed: {o} of {t} calculations show Formula – Substitution – Answer. Click to switch all of them on"
+        ),
+    };
+    tri_button(ui, icons::FSA, "FSA", on, total, &tip)
 }
 
 /// A small square toggle: a glyph (B, I, U, x², x₂) or an icon.
@@ -553,14 +648,16 @@ fn format_toggle(
                 .galley(rect.center() - galley.size() / 2.0, galley, color);
         }
     }
-    enabled && resp.clicked()
+    enabled && pressed(&resp)
 }
 
-/// Home → Text: font and size, B I U x² x₂, alignment and line spacing.
-fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCommand> {
+/// Home → Font: of text (font, size, B I U x² x₂, alignment, line spacing), and
+/// under it the font of the math.
+fn font_group(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     use crate::rich_text::{SIZES, SPACINGS, TEXT_SIZE, TextCommand as T};
     use engine::{Script, TextAlign};
     let mut cmd = None;
+    let mut math_font = None;
     let enabled = c.text.is_some();
     let st = c.text.clone().unwrap_or_default();
     ui.vertical(|ui| {
@@ -576,7 +673,8 @@ fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCo
                 let filter_id = egui::Id::unique("vnomen-text-font-filter");
                 let r = egui::ComboBox::from_id_salt("vnomen-text-font")
                     .selected_text(&font)
-                    .width(150.0)
+                    .width(126.0)
+                    .truncate()
                     .height(360.0)
                     .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
                     .show_ui(ui, |ui| {
@@ -604,8 +702,7 @@ fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCo
                     })
                     .response
                     .on_hover_text("Font size (points)");
-            });
-            ui.horizontal(|ui| {
+                ui.add_space(4.0);
                 ui.spacing_mut().item_spacing.x = 1.0;
                 let s = &st.style;
                 if format_toggle(
@@ -658,7 +755,13 @@ fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCo
                 ) {
                     cmd = Some(T::Sub);
                 }
-                ui.add_space(8.0);
+            });
+        });
+        ui.horizontal(|ui| {
+            math_font = font_menu(ui, c);
+            ui.add_space(4.0);
+            ui.add_enabled_ui(enabled, |ui| {
+                ui.spacing_mut().item_spacing.x = 1.0;
                 let al = st.paragraph.align;
                 for (icon, a, tip) in [
                     (icons::ALIGN_LEFT, TextAlign::Left, "Align left (Ctrl+L)"),
@@ -702,34 +805,34 @@ fn text_group(ui: &mut Ui, c: &RibbonContext) -> Option<crate::rich_text::TextCo
             });
         });
     });
-    cmd
+    cmd.map(Action::Text).or(math_font.map(Action::MathFont))
 }
 
 /// The math font picker: the built-in Libertinus Math, then every installed
 /// family, with a search box. `Some(None)` picks the built-in font.
 fn font_menu(ui: &mut Ui, c: &RibbonContext) -> Option<Option<String>> {
     let mut pick = None;
-    ui.vertical(|ui| {
-        ui.add_space(6.0);
-        let filter_id = egui::Id::unique("vnomen-font-filter");
-        let builtin = crate::fonts::BUILTIN;
-        let r = egui::ComboBox::from_id_salt("vnomen-math-font")
-            .selected_text(&c.math_font)
-            .width(190.0)
-            .height(360.0)
-            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-            .show_ui(ui, |ui| {
-                let built_in = format!("{builtin} (built-in)");
-                if let Some(name) = font_list(ui, filter_id, &c.math_font, Some((builtin, &built_in)), &[], &c.font_names) {
-                    pick = Some(Some(name).filter(|n| n != builtin));
-                }
-            });
-        if r.inner.is_none() {
-            ui.data_mut(|d| d.remove::<String>(filter_id));
-        }
-        r.response
-            .on_hover_text("Font for the math on the page. Fonts with math support (Libertinus Math, Cambria Math, STIX Two Math) look best.");
-    });
+    let filter_id = egui::Id::unique("vnomen-font-filter");
+    let builtin = crate::fonts::BUILTIN;
+    let r = egui::ComboBox::from_id_salt("vnomen-math-font")
+        .selected_text(format!("Math: {}", c.math_font))
+        .width(198.0)
+        .height(360.0)
+        .truncate()
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show_ui(ui, |ui| {
+            let built_in = format!("{builtin} (built-in)");
+            let first = Some((builtin, built_in.as_str()));
+            if let Some(name) = font_list(ui, filter_id, &c.math_font, first, &[], &c.font_names) {
+                pick = Some(Some(name).filter(|n| n != builtin));
+            }
+        });
+    if r.inner.is_none() {
+        ui.data_mut(|d| d.remove::<String>(filter_id));
+    }
+    r.response.on_hover_text(
+        "Font for the math on the page. Fonts with math support (Libertinus Math, Cambria Math, STIX Two Math) look best.",
+    );
     pick
 }
 
@@ -832,26 +935,8 @@ fn insert_tab(ui: &mut Ui) -> Option<Action> {
         ) {
             a = Some(Action::InsertTable);
         }
-        if big_button(
-            ui,
-            icons::INCLUDE,
-            "Include",
-            true,
-            "Bring in the variables, functions and units of another worksheet: include \"materials.vnomen\"",
-        ) {
-            a = Some(Action::InsertInclude);
-        }
-        if big_button(
-            ui,
-            icons::MATRIX,
-            "Matrix",
-            true,
-            "Insert a 2×2 matrix (Ctrl+M); more sizes on the Matrix tab",
-        ) {
-            a = Some(Action::InsertMatrix { rows: 2, cols: 2 });
-        }
     });
-    group(ui, "Illustrations", |ui| {
+    group(ui, "Pictures", |ui| {
         if big_button(
             ui,
             icons::PICTURE,
@@ -861,97 +946,35 @@ fn insert_tab(ui: &mut Ui) -> Option<Action> {
         ) {
             a = Some(Action::InsertPictureFile);
         }
-        ui.vertical(|ui| {
-            if small_button(
-                ui,
-                icons::COPY,
-                "Paste picture",
-                true,
-                "Paste a copied picture or picture files (Ctrl+V pastes copied bitmaps)",
-            ) {
-                a = Some(Action::PastePicture);
-            }
-        });
+        if big_button(
+            ui,
+            icons::PASTE,
+            "Paste\npicture",
+            true,
+            "Paste a copied picture or picture files (Ctrl+V pastes copied bitmaps)",
+        ) {
+            a = Some(Action::PastePicture);
+        }
+    });
+    group(ui, "Other worksheet", |ui| {
+        ui.add_space(14.0); // the name is wider than the button
+        if big_button(
+            ui,
+            icons::INCLUDE,
+            "Include",
+            true,
+            "Bring in the variables, functions and units of another worksheet: include \"materials.vnomen\"",
+        ) {
+            a = Some(Action::InsertInclude);
+        }
+        ui.add_space(14.0);
     });
     a
 }
 
 fn units_tab(ui: &mut Ui) -> Option<Action> {
     let mut a = None;
-    let mut unit_grid = |ui: &mut Ui, caption: &str, rows: &[&[&str]], width: f32| {
-        group(ui, caption, |ui| {
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
-                for row in rows {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 1.0;
-                        for u in *row {
-                            if text_button(ui, u, width) {
-                                a = Some(Action::InsertUnit((*u).to_string()));
-                            }
-                        }
-                    });
-                }
-            });
-        });
-    };
-    unit_grid(
-        ui,
-        "Length & area",
-        &[
-            &["mm", "cm", "m"],
-            &["km", "in", "ft"],
-            &["m^2", "mm^2", "ha"],
-        ],
-        40.0,
-    );
-    unit_grid(
-        ui,
-        "Mass & time",
-        &[&["g", "kg", "t"], &["s", "min", "h"], &["lb", "day", "Hz"]],
-        36.0,
-    );
-    unit_grid(
-        ui,
-        "Force & moment",
-        &[
-            &["N", "kN", "MN"],
-            &["kN*m", "N*m", "kgf"],
-            &["kN/m", "lbf", "kip"],
-        ],
-        44.0,
-    );
-    unit_grid(
-        ui,
-        "Pressure & stress",
-        &[
-            &["Pa", "kPa", "MPa"],
-            &["GPa", "bar", "atm"],
-            &["N/mm^2", "psi", "ksi"],
-        ],
-        52.0,
-    );
-    unit_grid(
-        ui,
-        "US loads",
-        &[
-            &["plf", "klf", "psf"],
-            &["ksf", "pcf", "kip*ft"],
-            &["lb", "ton", "mph"],
-        ],
-        44.0,
-    );
-    unit_grid(
-        ui,
-        "Energy & other",
-        &[
-            &["J", "kJ", "kWh"],
-            &["W", "kW", "hp"],
-            &["deg", "rad", "K"],
-        ],
-        40.0,
-    );
-    group(ui, "Names", |ui| {
+    group(ui, "Tools", |ui| {
         if big_button(
             ui,
             icons::NAMES,
@@ -961,30 +984,16 @@ fn units_tab(ui: &mut Ui) -> Option<Action> {
         ) {
             a = Some(Action::NamesWindow);
         }
-    });
-    group(ui, "Convert", |ui| {
         if big_button(
             ui,
             icons::UNITS_TABLE,
-            "Conversion
-table",
+            "Conversion\ntable",
             true,
             "Metric ↔ US customary table and a quick converter",
         ) {
             a = Some(Action::ConversionTable);
         }
-    });
-    group(ui, "Display", |ui| {
         ui.vertical(|ui| {
-            if small_button(
-                ui,
-                icons::MATH,
-                "Show in unit",
-                true,
-                "Type '= kN*m' to show a result in that unit",
-            ) {
-                a = Some(insert(" =", 0));
-            }
             ui.add_space(2.0);
             ui.menu_button(RichText::new("All units ▾"), |ui| {
                 ui.set_max_height(420.0);
@@ -1005,6 +1014,63 @@ table",
             });
         });
     });
+    let mut unit_grid = |ui: &mut Ui, caption: &str, rows: &[&[&str]], width: f32| {
+        group(ui, caption, |ui| {
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                for row in rows {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 1.0;
+                        for u in *row {
+                            if text_button(ui, u, width) {
+                                a = Some(Action::InsertUnit((*u).to_string()));
+                            }
+                        }
+                    });
+                }
+            });
+        });
+    };
+    unit_grid(
+        ui,
+        "Length & area",
+        &[&["mm", "cm", "m"], &["km", "ha"], &["mm^2", "m^2"]],
+        33.0,
+    );
+    unit_grid(
+        ui,
+        "Mass & time",
+        &[&["g", "kg", "t"], &["s", "min", "h"], &["day", "Hz"]],
+        30.0,
+    );
+    unit_grid(
+        ui,
+        "Force & moment",
+        &[&["N", "kN", "MN"], &["N*m", "kN*m"], &["kN/m", "kgf"]],
+        38.0,
+    );
+    unit_grid(
+        ui,
+        "Pressure & stress",
+        &[&["Pa", "kPa", "MPa"], &["GPa", "bar", "atm"], &["N/mm^2"]],
+        44.0,
+    );
+    unit_grid(
+        ui,
+        "Energy & angle",
+        &[&["J", "kJ", "kWh"], &["W", "kW", "K"], &["deg", "rad"]],
+        33.0,
+    );
+    unit_grid(
+        ui,
+        "US customary",
+        &[
+            &["in", "ft", "lb", "ton", "mph", "hp"],
+            &["lbf", "kip", "kip*ft", "plf", "klf", "pcf"],
+            &["psi", "ksi", "psf", "ksf"],
+        ],
+        38.0,
+    );
     a
 }
 
@@ -1133,20 +1199,15 @@ fn matrix_tab(ui: &mut Ui) -> Option<Action> {
                 ("det", "det()", 1),
                 ("inverse", "inverse()", 1),
                 ("Aᵀ", "^T", 0),
-                ("lsolve", "lsolve(,)", 2),
+                ("identity", "identity()", 1),
             ],
             &[
-                ("identity", "identity()", 1),
                 ("augment", "augment(,)", 2),
                 ("stack", "stack(,)", 2),
-                ("transpose", "transpose()", 1),
-            ],
-            &[
-                ("rows", "rows()", 1),
-                ("cols", "cols()", 1),
                 ("norm", "norm()", 1),
                 ("cross", "cross(,)", 2),
             ],
+            &[("rows", "rows()", 1), ("cols", "cols()", 1)],
         ];
         if let Some(x) = template_grid(ui, rows, 62.0) {
             a = Some(x);
@@ -1156,7 +1217,7 @@ fn matrix_tab(ui: &mut Ui) -> Option<Action> {
         let rows: &[&[(&str, &str, usize)]] = &[
             &[("1..n", "..", 0), ("range", "range(,,)", 3)],
             &[("sum", "sum()", 1), ("mean", "mean()", 1)],
-            &[("sort", "sort()", 1), ("max", "max()", 1)],
+            &[("sort", "sort()", 1), ("length", "length()", 1)],
         ];
         if let Some(x) = template_grid(ui, rows, 50.0) {
             a = Some(x);
@@ -1168,17 +1229,6 @@ fn matrix_tab(ui: &mut Ui) -> Option<Action> {
 fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     let mut a = None;
     let on = c.plot_selected;
-    group(ui, "Insert", |ui| {
-        if big_button(
-            ui,
-            icons::PLOT,
-            "2-D plot",
-            true,
-            "Insert a plot under the selected region",
-        ) {
-            a = Some(Action::InsertPlot);
-        }
-    });
     group(ui, "View", |ui| {
         ui.vertical(|ui| {
             if small_button(
@@ -1186,7 +1236,11 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
                 icons::ZOOM_IN,
                 "Zoom in",
                 on,
-                "Zoom in (or the mouse wheel on a selected plot)",
+                "Zoom in. On a selected plot the mouse works too:\n\
+                 Wheel: zoom (with Shift only x, with Ctrl only y)\n\
+                 Drag inside: pan\n\
+                 Drag the margin: move the plot; the corner: resize it\n\
+                 Double-click: fit y",
             ) {
                 a = Some(Action::PlotZoom(0.8));
             }
@@ -1299,16 +1353,125 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             }
         });
     });
-    group(ui, "Mouse", |ui| {
+    a
+}
+
+/// The commands of a table's right-click menu.
+fn table_tab(ui: &mut Ui, t: TableContext) -> Option<Action> {
+    use TableChange as T;
+    let mut a = None;
+    let hint = if t.in_cell {
+        ""
+    } else {
+        ". Click in a cell to choose where"
+    };
+    let mut button = |ui: &mut Ui, icon, label: &str, on: bool, tip: &str, change: T| {
+        if big_button(ui, icon, label, on, &format!("{tip}{hint}")) {
+            a = Some(Action::Table(change));
+        }
+    };
+    group(ui, "Rows", |ui| {
+        button(
+            ui,
+            icons::ROW_ABOVE,
+            "Above",
+            true,
+            "Insert a row above",
+            T::RowAbove,
+        );
+        button(
+            ui,
+            icons::ROW_BELOW,
+            "Below",
+            true,
+            "Insert a row below",
+            T::RowBelow,
+        );
+    });
+    group(ui, "Columns", |ui| {
+        button(
+            ui,
+            icons::COLUMN_LEFT,
+            "Left",
+            true,
+            "Insert a column to the left",
+            T::ColumnLeft,
+        );
+        button(
+            ui,
+            icons::COLUMN_RIGHT,
+            "Right",
+            true,
+            "Insert a column to the right",
+            T::ColumnRight,
+        );
+    });
+    group(ui, "Delete", |ui| {
+        let (row, column) = (t.in_cell && t.rows > 1, t.in_cell && t.cols > 1);
+        button(
+            ui,
+            icons::ROW_DELETE,
+            "Row",
+            row,
+            "Delete the row of the cell",
+            T::DeleteRow,
+        );
+        button(
+            ui,
+            icons::COLUMN_DELETE,
+            "Column",
+            column,
+            "Delete the column of the cell",
+            T::DeleteColumn,
+        );
+    });
+    group(ui, "Look", |ui| {
+        big_menu(
+            ui,
+            icons::HEADING_ROWS,
+            "Headings",
+            true,
+            "Rows at the top that are headings; repeated on the next page",
+            |ui| {
+                for n in 0..=t.rows.min(3) {
+                    let name = if n == 0 { "None".into() } else { n.to_string() };
+                    if pressed(&menu::check(ui, t.header_rows == n, &name)) {
+                        a = Some(Action::Table(T::HeadingRows(n)));
+                    }
+                }
+            },
+        );
         ui.vertical(|ui| {
-            let weak = ui.visuals().weak_text_color();
-            for line in [
-                "Wheel: zoom (Shift x, Ctrl y)",
-                "Drag inside: pan",
-                "Drag margin: move · corner: resize",
-                "Double-click: fit y",
-            ] {
-                ui.label(RichText::new(line).small().color(weak));
+            ui.spacing_mut().item_spacing.y = 4.0;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 1.0;
+                use engine::table::CellAlign as C;
+                for (icon, align, tip) in [
+                    (
+                        icons::ALIGN_LEFT,
+                        C::Left,
+                        "Text of this column to the left",
+                    ),
+                    (
+                        icons::ALIGN_CENTER,
+                        C::Center,
+                        "Text of this column centred",
+                    ),
+                    (
+                        icons::ALIGN_RIGHT,
+                        C::Right,
+                        "Text of this column to the right",
+                    ),
+                ] {
+                    let on = t.in_cell && t.align == align;
+                    if format_toggle(ui, None, Some(icon), on, t.in_cell, tip) {
+                        a = Some(Action::Table(T::Align(align)));
+                    }
+                }
+            });
+            let mut borders = t.borders;
+            if pressed(&ui.tick(&mut borders, "Borders")) {
+                a = Some(Action::Table(T::Borders(!t.borders)));
             }
         });
     });
@@ -1317,93 +1480,60 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
 
 fn solve_tab(ui: &mut Ui) -> Option<Action> {
     let mut a = None;
-    group(ui, "Symbolic", |ui| {
-        let rows: &[&[(&str, &str, usize)]] = &[
+    let mut grid = |ui: &mut Ui, name: &str, width: f32, rows: &[&[(&str, &str, usize)]]| {
+        group(ui, name, |ui| {
+            if let Some(x) = template_grid(ui, rows, width) {
+                a = Some(x);
+            }
+        });
+    };
+    grid(
+        ui,
+        "Equations",
+        104.0,
+        &[
+            &[("solve(f, x)", "solve(,x)", 3), ("== equation", "==", 0)],
+            &[
+                ("solve in [a, b]", "solve(,x,0,10)", 8),
+                ("lsolve(A, b)", "lsolve(,)", 2),
+            ],
+            &[("polyroots", "polyroots()", 1)],
+        ],
+    );
+    grid(
+        ui,
+        "Calculus",
+        84.0,
+        &[
+            &[
+                ("∫ integral", "integral(,x,0,1)", 7),
+                ("∑ sum", "sum(,k,1,n)", 7),
+            ],
+            &[
+                ("d/dx diff", "diff(,x)", 3),
+                ("∏ product", "product(,k,1,n)", 7),
+            ],
+            &[("d/dx at a", "diff(,x,0)", 5)],
+        ],
+    );
+    grid(
+        ui,
+        "Symbolic",
+        80.0,
+        &[
             &[("→ symbolic", "→", 0), ("expand", "expand()", 1)],
             &[("factor", "factor()", 1), ("simplify", "simplify()", 1)],
             &[
                 ("∫ f dx", "integral(,x)", 3),
                 ("substitute", "substitute(,x,)", 4),
             ],
-        ];
-        if let Some(x) = template_grid(ui, rows, 80.0) {
-            a = Some(x);
-        }
-    });
-    group(ui, "Solve", |ui| {
-        let rows: &[&[(&str, &str, usize)]] = &[
-            &[("solve(f, x)", "solve(,x)", 3)],
-            &[("solve in [a, b]", "solve(,x,0,10)", 8)],
-            &[("polyroots", "polyroots()", 1)],
-        ];
-        if let Some(x) = template_grid(ui, rows, 104.0) {
-            a = Some(x);
-        }
-    });
-    group(ui, "Calculus", |ui| {
-        let rows: &[&[(&str, &str, usize)]] = &[
-            &[
-                ("∫ integral", "integral(,x,0,1)", 7),
-                ("d/dx diff", "diff(,x)", 3),
-            ],
-            &[
-                ("∑ sum", "sum(,k,1,n)", 7),
-                ("∏ product", "product(,k,1,n)", 7),
-            ],
-            &[("== equation", "==", 0), ("d/dx at a", "diff(,x,0)", 5)],
-        ];
-        if let Some(x) = template_grid(ui, rows, 84.0) {
-            a = Some(x);
-        }
-    });
-    group(ui, "Programming", |ui| {
-        let rows: &[&[(&str, &str, usize)]] = &[
-            &[("line", "line()", 1), ("if", "if(,,)", 3)],
-            &[("for", "for(k,1..n,)", 1), ("while", "while(,)", 2)],
-            &[(":= local", ":=", 0), ("v[i]", "[", 0)],
-        ];
-        if let Some(x) = template_grid(ui, rows, 62.0) {
-            a = Some(x);
-        }
-    });
-    group(ui, "Complex", |ui| {
-        let rows: &[&[(&str, &str, usize)]] = &[
-            &[("i", "i", 0), ("re", "re()", 1), ("im", "im()", 1)],
-            &[
-                ("abs", "abs()", 1),
-                ("arg", "arg()", 1),
-                ("conj", "conj()", 1),
-            ],
-        ];
-        if let Some(x) = template_grid(ui, rows, 40.0) {
-            a = Some(x);
-        }
-    });
+        ],
+    );
     a
 }
 
-fn math_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
+fn math_tab(ui: &mut Ui) -> Option<Action> {
     let mut a = None;
-    group(ui, "Calculations", |ui| {
-        let (on, total) = c.fsa;
-        let tip = match (on, total) {
-            (_, 0) => {
-                "Formula – Substitution – Answer: no calculations on the page yet".to_string()
-            }
-            (0, _) => format!(
-                "Show all {total} calculations as Formula – Substitution – Answer (the = signs lined up). Right-click one calculation to switch only that one"
-            ),
-            (o, t) if o == t => format!(
-                "All {t} calculations show Formula – Substitution – Answer. Click to show them on one line again"
-            ),
-            (o, t) => format!(
-                "Mixed: {o} of {t} calculations show Formula – Substitution – Answer. Click to switch all of them on"
-            ),
-        };
-        if tri_button(ui, icons::FSA, "FSA", on, total, &tip) {
-            a = Some(Action::ToggleFsaAll);
-        }
-    });
     group(ui, "Operators", |ui| {
         if big_button(ui, icons::SQRT, "Root", true, "Square root: sqrt()") {
             a = Some(insert("sqrt()", 1));
@@ -1423,22 +1553,25 @@ fn math_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
                 icons::FUNCTION,
                 "Define",
                 true,
-                "Definition operator :=",
+                "Give a value to a name: := (type : for it), also inside line(…) and loops",
             ) {
                 a = Some(insert(" := ", 0));
             }
-            if small_button(ui, icons::MATH, "Evaluate", true, "Show result: =") {
+            if small_button(
+                ui,
+                icons::MATH,
+                "Result",
+                true,
+                "Show the result: =. Type a unit after it to see the result in that unit, such as = kN*m",
+            ) {
                 a = Some(insert(" =", 0));
             }
         });
     });
-    group(ui, "Constants & Greek", |ui| {
-        if big_button(ui, icons::PI, "Pi", true, "Insert π") {
-            a = Some(insert("π", 0));
-        }
+    group(ui, "Greek", |ui| {
         let letters = [
-            ["π", "α", "β", "γ", "δ", "ε"],
-            ["θ", "λ", "μ", "ρ", "σ", "τ"],
+            ["α", "β", "γ", "δ", "ε", "θ"],
+            ["λ", "μ", "π", "ρ", "σ", "τ"],
             ["φ", "ω", "Δ", "Σ", "Ω", "e"],
         ];
         ui.vertical(|ui| {
@@ -1456,24 +1589,22 @@ fn math_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         });
     });
     group(ui, "Functions", |ui| {
-        let common = [
-            ["sin", "cos", "tan"],
-            ["ln", "log", "exp"],
-            ["abs", "max", "if"],
+        let rows: &[&[(&str, &str, usize)]] = &[
+            &[
+                ("sin", "sin()", 1),
+                ("cos", "cos()", 1),
+                ("tan", "tan()", 1),
+            ],
+            &[("ln", "ln()", 1), ("log", "log()", 1), ("exp", "exp()", 1)],
+            &[
+                ("abs", "abs()", 1),
+                ("min", "min()", 1),
+                ("max", "max()", 1),
+            ],
         ];
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 1.0;
-            for row in common {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 1.0;
-                    for f in row {
-                        if text_button(ui, f, 34.0) {
-                            a = Some(insert(&format!("{f}()"), 1));
-                        }
-                    }
-                });
-            }
-        });
+        if let Some(x) = template_grid(ui, rows, 38.0) {
+            a = Some(x);
+        }
         ui.vertical(|ui| {
             ui.add_space(2.0);
             ui.menu_button(RichText::new("All functions ▾"), |ui| {
@@ -1491,16 +1622,32 @@ fn math_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             });
         });
     });
-    group(ui, "Math font", |ui| {
-        if let Some(choice) = font_menu(ui, c) {
-            a = Some(Action::MathFont(choice));
+    group(ui, "Programming", |ui| {
+        let rows: &[&[(&str, &str, usize)]] = &[
+            &[("line", "line()", 1), ("if", "if(,,)", 3)],
+            &[("for", "for(k,1..n,)", 1), ("while", "while(,)", 2)],
+            &[("v[i]", "[", 0)],
+        ];
+        if let Some(x) = template_grid(ui, rows, 62.0) {
+            a = Some(x);
+        }
+    });
+    group(ui, "Complex", |ui| {
+        let rows: &[&[(&str, &str, usize)]] = &[
+            &[("i", "i", 0), ("arg", "arg()", 1)],
+            &[("re", "re()", 1), ("im", "im()", 1)],
+            &[("conj", "conj()", 1)],
+        ];
+        if let Some(x) = template_grid(ui, rows, 42.0) {
+            a = Some(x);
         }
     });
     a
 }
 
-/// The six texts of the header and footer, the details they show, and on/off.
-fn header_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
+/// Paper and margins; the six texts of the header and footer, the details they
+/// show, and on/off.
+fn page_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     let mut a = None;
     let mut r = c.report.clone();
     let field = |ui: &mut Ui, v: &mut String, id: egui::Id, w: f32, hint: &str| {
@@ -1521,7 +1668,12 @@ fn header_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             ui.visuals().text_color(),
         );
     };
-    group(ui, "Show", |ui| {
+    group(ui, "Paper", |ui| {
+        if let Some(x) = paper_group(ui, c) {
+            a = Some(x);
+        }
+    });
+    group(ui, "Header & footer", |ui| {
         let (header, footer) = (r.has_header(), r.has_footer());
         if toggle_button(
             ui,
@@ -1550,7 +1702,7 @@ fn header_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             ui.horizontal(|ui| {
                 row_label(ui, 44.0, "");
                 for name in ["Left", "Centre", "Right"] {
-                    row_label(ui, 112.0, name);
+                    row_label(ui, 92.0, name);
                 }
             });
             let (header, footer) = (r.has_header(), r.has_footer());
@@ -1565,7 +1717,7 @@ fn header_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
                     let blank = line.iter().all(|t| t.trim().is_empty());
                     ui.add_enabled_ui(shown || blank, |ui| {
                         for (k, text) in line.iter_mut().enumerate() {
-                            let resp = field(ui, text, texts(first + k), 112.0, "");
+                            let resp = field(ui, text, texts(first + k), 92.0, "");
                             if resp.has_focus() {
                                 ui.data_mut(|d| d.insert_temp(last, first + k));
                             }
@@ -1621,7 +1773,7 @@ fn header_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             ] {
                 ui.horizontal(|ui| {
                     row_label(ui, 44.0, name);
-                    field(ui, text, id(k), 140.0, hint);
+                    field(ui, text, id(k), 112.0, hint);
                 });
             }
         });
@@ -1646,38 +1798,71 @@ fn header_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             }
         });
     });
-    group(ui, "Page", |ui| {
-        ui.vertical(|ui| {
-            let mut paged = c.page_view;
-            if ui
-                .tick(&mut paged, "Page view")
-                .on_hover_text("Show the worksheet as sheets of paper, with the header and footer on each")
-                .changed()
-            {
-                a = Some(Action::TogglePageView);
-            }
-            if small_button(
-                ui,
-                icons::PAGE_SETUP,
-                "Page setup",
-                true,
-                "Paper size, orientation and margins",
-            ) {
-                a = Some(Action::PageSetup);
-            }
-            let warn = RichText::new("Use 20 mm").color(ui.visuals().warn_fg_color);
-            if c.header_tight
-                && ui
-                    .button(warn)
-                    .on_hover_text("The margins are tight for a header or footer: make the top and bottom ones 20 mm")
-                    .clicked()
-            {
-                a = Some(Action::HeaderMargins);
-            }
-        });
-    });
     if r != c.report {
         a = Some(Action::SetReport(Box::new(r)));
+    }
+    a
+}
+
+/// Paper size, orientation and margins in a click, exact values in the window.
+fn paper_group(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
+    use engine::page::{Margins, Paper};
+    let mut a = None;
+    let mut page = c.page;
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        egui::ComboBox::from_id_salt("vnomen-page-paper")
+            .selected_text(page.paper.name())
+            .width(150.0)
+            .truncate()
+            .show_ui(ui, |ui| {
+                for p in Paper::ALL {
+                    ui.selectable_value(&mut page.paper, p, p.name());
+                }
+            })
+            .response
+            .on_hover_text("Paper size, saved in the worksheet");
+        let name = Margins::PRESETS.iter().find(|p| p.1 == page.margins);
+        let name = name.map_or("own values", |p| p.0);
+        egui::ComboBox::from_id_salt("vnomen-page-margins")
+            .selected_text(format!("Margins: {}", name.to_lowercase()))
+            .width(150.0)
+            .show_ui(ui, |ui| {
+                for (name, m) in Margins::PRESETS {
+                    let label = format!("{name}  ({:.1} mm)", m.top);
+                    if ui.selectable_label(page.margins == m, label).clicked() {
+                        page.margins = m;
+                    }
+                }
+            })
+            .response
+            .on_hover_text("Margins, the same all round. Page setup has a value for each side");
+        if c.header_tight {
+            let warn = RichText::new("Use 20 mm").color(ui.visuals().warn_fg_color);
+            let b = egui::Button::new(warn).min_size(vec2(0.0, SMALL_H));
+            let tip =
+                "The margins are tight for a header or footer: make the top and bottom ones 20 mm";
+            if pressed(&ui.add(b).on_hover_text(tip)) {
+                a = Some(Action::HeaderMargins);
+            }
+        }
+    });
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        ui.dot_value(&mut page.landscape, false, "Portrait");
+        ui.dot_value(&mut page.landscape, true, "Landscape");
+        if small_button(
+            ui,
+            icons::PAGE_SETUP,
+            "Page setup…",
+            true,
+            "Exact margins for each side, and all paper settings in a window",
+        ) {
+            a = Some(Action::PageSetup);
+        }
+    });
+    if page != c.page {
+        a = Some(Action::SetPage(page));
     }
     a
 }
@@ -1694,6 +1879,17 @@ fn insert_at_caret(ctx: &egui::Context, id: egui::Id, text: &mut String, piece: 
 
 fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     let mut a = None;
+    group(ui, "Layout", |ui| {
+        if toggle_button(
+            ui,
+            icons::PAGES,
+            "Page view",
+            c.page_view,
+            "Show the worksheet as sheets of paper; regions are kept inside the margins. Also in the status bar",
+        ) {
+            a = Some(Action::TogglePageView);
+        }
+    });
     group(ui, "Page zoom", |ui| {
         if big_button(
             ui,
@@ -1723,26 +1919,6 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             a = Some(Action::ZoomReset);
         }
     });
-    group(ui, "Interface size", |ui| {
-        ui.vertical(|ui| {
-            ui.add_space(6.0);
-            let name = |s: f32| if (s - 1.0).abs() < 1e-3 { "100 % (as the system)".to_string() } else { format!("{:.0} %", s * 100.0) };
-            egui::ComboBox::from_id_salt("vnomen-ui-scale")
-                .selected_text(name(c.ui_scale))
-                .width(150.0)
-                .show_ui(ui, |ui| {
-                    for s in crate::UI_SCALES {
-                        if ui.selectable_label((c.ui_scale - s).abs() < 1e-3, name(s)).clicked() {
-                            a = Some(Action::UiScale(s));
-                        }
-                    }
-                })
-                .response
-                .on_hover_text("Size of the ribbon, menus and panels. The page has its own zoom (bottom right).");
-            ui.add_space(4.0);
-            ui.weak(format!("System display scale: {:.0} %", c.os_scale * 100.0));
-        });
-    });
     group(ui, "Show", |ui| {
         if toggle_button(
             ui,
@@ -1762,8 +1938,6 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         ) {
             a = Some(Action::ToggleNatural);
         }
-    });
-    group(ui, "Sections", |ui| {
         if toggle_button(
             ui,
             icons::SECTIONS,
@@ -1774,27 +1948,25 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             a = Some(Action::ToggleSections);
         }
     });
-    group(ui, "Page", |ui| {
-        if toggle_button(
-            ui,
-            icons::PAGES,
-            "Page view",
-            c.page_view,
-            "Show the worksheet as sheets of paper; regions are kept inside the margins",
-        ) {
-            a = Some(Action::TogglePageView);
-        }
-        if big_button(
-            ui,
-            icons::PAGE_SETUP,
-            "Page setup",
-            true,
-            "Paper size, orientation and margins",
-        ) {
-            a = Some(Action::PageSetup);
-        }
-    });
-    group(ui, "Appearance", |ui| {
+    group(ui, "Interface", |ui| {
+        ui.vertical(|ui| {
+            ui.add_space(6.0);
+            let name = |s: f32| if (s - 1.0).abs() < 1e-3 { "100 % (as the system)".to_string() } else { format!("{:.0} %", s * 100.0) };
+            egui::ComboBox::from_id_salt("vnomen-ui-scale")
+                .selected_text(name(c.ui_scale))
+                .width(150.0)
+                .show_ui(ui, |ui| {
+                    for s in crate::UI_SCALES {
+                        if ui.selectable_label((c.ui_scale - s).abs() < 1e-3, name(s)).clicked() {
+                            a = Some(Action::UiScale(s));
+                        }
+                    }
+                })
+                .response
+                .on_hover_text("Size of the ribbon, menus and panels. The page has its own zoom (bottom right).");
+            ui.add_space(4.0);
+            ui.weak(format!("System display scale: {:.0} %", c.os_scale * 100.0));
+        });
         if big_button(ui, icons::THEME, "Theme", true, "Switch light / dark") {
             a = Some(Action::ToggleTheme);
         }
@@ -1844,6 +2016,15 @@ fn help_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
         }
     });
     a
+}
+
+/// Was this command clicked? The tests press them one after another.
+fn pressed(resp: &egui::Response) -> bool {
+    #[cfg(test)]
+    if tests::press_next() {
+        return true;
+    }
+    resp.clicked()
 }
 
 // ── Building blocks ─────────────────────────────────────────────────
@@ -1906,6 +2087,17 @@ fn big_button(
     enabled: bool,
     tip: &str,
 ) -> bool {
+    let resp = big(ui, icon, label, enabled, tip);
+    enabled && pressed(&resp)
+}
+
+fn big(
+    ui: &mut Ui,
+    icon: ImageSource<'static>,
+    label: &str,
+    enabled: bool,
+    tip: &str,
+) -> egui::Response {
     let galley = ui.painter().layout_no_wrap(
         label.to_string(),
         FontId::proportional(12.0),
@@ -1924,8 +2116,16 @@ fn big_button(
             paint_hover(ui, rect, &resp);
         }
         let color = button_colors(ui, enabled);
-        let icon_rect =
-            Rect::from_center_size(pos2(rect.center().x, rect.top() + 22.0), Vec2::splat(30.0));
+        // two lines of text leave less room for the icon
+        let (middle, side) = if label.contains('\n') {
+            (17.0, 26.0)
+        } else {
+            (22.0, 30.0)
+        };
+        let icon_rect = Rect::from_center_size(
+            pos2(rect.center().x, rect.top() + middle),
+            Vec2::splat(side),
+        );
         icons::paint(ui, icon, icon_rect, color, enabled);
         let text_pos = Pos2::new(
             rect.center().x - galley.size().x / 2.0,
@@ -1933,7 +2133,26 @@ fn big_button(
         );
         ui.painter().galley(text_pos, galley, color);
     }
-    enabled && resp.clicked()
+    resp
+}
+
+/// A big button that opens a menu under it.
+fn big_menu(
+    ui: &mut Ui,
+    icon: ImageSource<'static>,
+    label: &str,
+    enabled: bool,
+    tip: &str,
+    add: impl FnOnce(&mut Ui),
+) {
+    #[cfg(test)]
+    if tests::pressing() {
+        return add(ui);
+    }
+    let resp = big(ui, icon, &format!("{label} ▾"), enabled, tip);
+    if enabled {
+        menu::under(&resp, add);
+    }
 }
 
 /// A big button that stays highlighted while its setting is on.
@@ -2036,7 +2255,7 @@ fn small_button(
         let text_pos = pos2(rect.left() + 24.0, rect.center().y - galley.size().y / 2.0);
         ui.painter().galley(text_pos, galley, color);
     }
-    enabled && resp.clicked()
+    enabled && pressed(&resp)
 }
 
 /// Square button showing a single glyph (Greek letters). Fonts are vectors too.
@@ -2059,7 +2278,7 @@ fn text_button(ui: &mut Ui, text: &str, width: f32) -> bool {
             ui.visuals().text_color(),
         );
     }
-    resp.clicked()
+    pressed(&resp)
 }
 
 /// Which way an arrow points.
@@ -2093,3 +2312,7 @@ fn paint_arrow(ui: &Ui, c: Pos2, arrow: Arrow) {
         ui.painter().line_segment([end, c + tip], stroke);
     }
 }
+
+#[cfg(test)]
+#[path = "ribbon_tests.rs"]
+mod tests;

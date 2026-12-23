@@ -49,7 +49,7 @@ wins. The setting is saved with the worksheet; only how results are shown change
 
 ## Converting
 
-Units → **Conversion** opens a small converter: type a value, pick two units, and copy the result.
+Units → **Conversion table** opens a small converter: type a value, pick two units, and copy the result.
 
 ## A variable and a unit with the same name
 

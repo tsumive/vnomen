@@ -4,16 +4,16 @@
 
 - **Start window:** opens when vNomen starts. It has **New**, **Open…**, **New from template…** and the worksheets you used recently.
 - **Ribbon:** the tabs across the top.
-  - **Home:** files, undo, recalculate, text formatting.
-  - **Insert:** math, text, plot, table, include, matrix, picture.
-  - **Math:** operators, Greek letters, functions, the math font, Formula – Substitution – Answer.
-  - **Units:** units by quantity, conversion.
-  - **Matrix:** matrix and vector tools.
-  - **Solve:** symbolic math, solvers, calculus, programming.
-  - **Plot:** zoom, grid and legend of the selected plot.
-  - **Header & Footer:** what every page shows at its top and bottom.
-  - **View:** page zoom, interface size, grid, page view, sections, theme.
+  - **Home:** new, open, save and PDF, undo, find, lining up regions, calculating, and the fonts of text and math.
+  - **Insert:** math, text, plots, tables, pictures, and the definitions of another worksheet.
+  - **Math:** what you type into a formula: roots, fractions, Greek letters, functions, loops.
+  - **Solve:** equations, integrals, derivatives, sums, and symbolic math.
+  - **Matrix:** matrices and vectors, their rows, columns and functions.
+  - **Units:** the variables and units there are, a converter, and the common units.
+  - **Page:** what the printed page looks like: paper, margins, header and footer.
+  - **View:** what only the screen shows: page view, zoom, grid, sections, theme.
   - **Help:** this guide, the syntax reference, and **About** (what vNomen is, and the licences).
+  - **Plot** and **Table** appear at the end, in blue, while a plot or a table is selected.
 
   Double-click a tab to fold the ribbon away, and again to bring it back.
 - **File (blue tab):** New, Open, Save, Save as, Save as template. It also has four pages: **Recent**, **New from template**, **Export** (PDF, Word, web page) and **Settings**.

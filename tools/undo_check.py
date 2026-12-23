@@ -61,6 +61,11 @@ CASES = {
         1,
         True,
     ),
+    # the ribbon: the Table tab with a cell open, paper on the Page tab, Align on Home
+    "table tab, row below": ("{!table}{wait}{wait}{click:573,18}{wait}{click:91,60}{wait}", 2, True),
+    "table tab, delete column": ("{!table}{wait}{wait}{click:573,18}{wait}{click:361,60}{wait}", 2, True),
+    "page tab, landscape": ("{click:419,18}{wait}{click:173,64}{wait}", 1, True),
+    "ribbon, align right": ("{ctrl+A}{wait}{click:480,60}{wait}{wait}{click:510,209}{wait}", 1, True),
     # regions right of the page: a click in the status bar selects and shows them
     "beyond, onto the page": (BEYOND + "{rclick:705,210}{wait}{wait}{click:806,441}{wait}", 1, True),
     "beyond, box and drag": (
@@ -94,7 +99,9 @@ def play(script: str, out: Path, sheet: Path):
     }
     if "--motion" in sys.argv:
         env["VNOMEN_MOTION"] = "1"
-    subprocess.run([str(EXE)], env=env, timeout=60, capture_output=True, check=True)
+    r = subprocess.run([str(EXE)], env=env, timeout=60, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        raise SystemExit(f"vNomen stopped on {script}\n{r.stderr[-1500:]}")
     sheet = json.loads(out.read_text(encoding="utf8"))
     # the file version depends on what is in it
     return {k: v for k, v in sheet.items() if k not in ("next_id", "file_version")}

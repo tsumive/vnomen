@@ -455,7 +455,7 @@ impl VnomenApp {
         }
     }
 
-    /// The Page setup window (View → Page setup).
+    /// The Page setup window (Page → Page setup).
     pub(crate) fn page_setup_window(&mut self, ctx: &egui::Context) {
         if !self.page_setup.open {
             return;
@@ -492,6 +492,15 @@ impl VnomenApp {
         }
     }
 
+    /// Paper or margins chosen on the Page tab.
+    pub(crate) fn set_page(&mut self, ctx: &egui::Context, page: PageSetup) {
+        if page != self.ws.page {
+            self.page_undo(ctx);
+            self.ws.page = page;
+            self.dirty = true;
+        }
+    }
+
     /// Before the page, its header or the number format changes: an undo step, one for changes in
     /// quick succession.
     pub(crate) fn page_undo(&mut self, ctx: &egui::Context) {
@@ -502,7 +511,7 @@ impl VnomenApp {
         }
     }
 
-    /// Changes made on the Header & Footer tab.
+    /// Header and footer changed on the Page tab.
     pub(crate) fn set_report(&mut self, ctx: &egui::Context, report: Report) {
         if report == self.ws.report {
             return;
@@ -587,26 +596,14 @@ pub(crate) fn page_setup_ui(ui: &mut Ui, setup: &mut PageSetup) {
             ui.end_row();
             ui.label("");
             ui.horizontal(|ui| {
-                for (name, mm) in [("Narrow", 12.7), ("Normal", 25.4), ("Wide", 38.1)] {
+                for (name, preset) in Margins::PRESETS {
                     if ui
                         .small_button(name)
-                        .on_hover_text(format!("{mm} mm all round"))
+                        .on_hover_text(format!("{:.1} mm all round", preset.top))
                         .clicked()
                     {
-                        *m = Margins {
-                            top: mm,
-                            bottom: mm,
-                            left: mm,
-                            right: mm,
-                        };
+                        *m = preset;
                     }
-                }
-                if ui
-                    .small_button("Default")
-                    .on_hover_text("10.6 mm (40 pt), as the endless page")
-                    .clicked()
-                {
-                    *m = Margins::default();
                 }
             });
             ui.end_row();

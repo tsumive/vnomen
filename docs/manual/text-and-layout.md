@@ -9,7 +9,7 @@ You can start a text region in three ways:
 - use Insert → **Text**;
 - type a word followed by a space: `Beam ` becomes text by itself, because math does not start like that.
 
-Text is not calculated. Home → **Text** formats it:
+Text is not calculated. Home → **Font** formats it:
 - font and size;
 - **bold**, *italic* and underline;
 - superscript and subscript (x², x₂);
@@ -20,7 +20,8 @@ The text font, Plus Jakarta Sans, is built into vNomen, so a worksheet looks the
 
 ## Lining regions up
 
-Select regions with a box (drag on the empty page), right-click one of them and choose under **Align**:
+Select regions with a box (drag on the empty page), right-click one of them and choose under **Align**
+(or use Home → **Align**):
 
 | | Several regions | One region |
 |---|---|---|
@@ -46,7 +47,7 @@ A cell holds text, or a formula that begins with `=` and uses the names defined 
 | `=M_u <= M_n` | **OK** or **NOT OK** |
 
 - **Move:** Tab goes to the next cell, Enter to the one below. Tab in the last cell adds a row.
-- **Right-click a cell** to add or delete rows and columns, align a column, choose how many rows are
+- **Right-click a cell**, or use the **Table** tab while you are in one, to add or delete rows and columns, align a column, choose how many rows are
   headings, or switch the borders off.
 - **Drag a column's edge** to set its width.
 
@@ -70,12 +71,13 @@ View → **Sections** shows or hides the section lines.
 
 ## Page view and paper
 
-- **Page view** (View tab) shows the worksheet as sheets of paper. Regions stay inside the margins, and you see where the pages break.
-- **Page setup** sets the paper size (A4, A3, Letter, …), the orientation and the margins.
+- **Page view** (View tab, or the button beside the zoom at the bottom) shows the worksheet as sheets of paper. Regions stay inside the margins, and you see where the pages break.
+- The **Page** tab sets the paper size (A4, A3, Letter, …), the orientation and the margins. **Page setup…** has a
+  margin for each side.
 
 ## Header and footer
 
-The **Header & Footer** tab sets what each page shows at its top and bottom.
+The **Page** tab also sets what each page shows at its top and bottom.
 
 - **Header** and **Footer** switch each one on or off. Switched off, the texts are kept for later. The
   first time you switch one on, it gets the usual texts.
@@ -98,6 +100,6 @@ top and once at the bottom, without page numbers.
 ## Zoom
 
 - **Page zoom:** Ctrl+Plus, Ctrl+Minus or Ctrl+wheel, or the slider at the bottom right. Ctrl+0 returns to 100 %.
-- **Interface size:** View → Interface size scales the ribbon and menus. The page has its own zoom.
+- **Interface size:** View → Interface scales the ribbon and menus. The page has its own zoom.
 
 Next: [Plots](plots.md).

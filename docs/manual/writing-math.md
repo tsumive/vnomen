@@ -92,7 +92,7 @@ results are drawn in blue. The worksheet itself does not change.
 
 ![Turning Formula – Substitution – Answer on for every calculation](img/fsa.gif)
 
-Math → **FSA** shows every calculation three times, with the `=` signs lined up:
+Home → **FSA** shows every calculation three times, with the `=` signs lined up:
 
 ```
 M := F·L/4

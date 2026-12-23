@@ -169,6 +169,13 @@ impl VnomenApp {
         });
     }
 
+    /// Regions selected, and how many of them have an “=” to line up on.
+    pub(crate) fn to_align(&self) -> (usize, usize) {
+        let items = self.items_to_align();
+        let equals = items.iter().filter(|i| i.equal.is_some()).count();
+        (items.len(), equals)
+    }
+
     fn align_menu(&mut self, ui: &mut Ui) {
         let items = self.items_to_align();
         let several = items.len() > 1;

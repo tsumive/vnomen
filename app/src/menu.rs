@@ -49,6 +49,14 @@ fn popup(resp: &Response, close: PopupCloseBehavior, add: impl FnOnce(&mut Ui)) 
         });
 }
 
+/// A menu under a button, opened by a click on it.
+pub(crate) fn under(button: &Response, add: impl FnOnce(&mut Ui)) {
+    Popup::menu(button).style(look).show(|ui| {
+        ui.set_min_width(150.0);
+        add(ui);
+    });
+}
+
 /// What stands at the right end of a line.
 enum End<'a> {
     Shortcut(&'a str),

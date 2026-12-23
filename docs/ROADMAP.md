@@ -215,15 +215,15 @@ Rules, also for commands added later:
 | **Plot** (selected) | View, Style, Report | the mouse hints move to a tooltip and the user guide |
 | **Table** (selected) | Rows, Columns, Delete | new, with the commands of the right-click menu |
 
-- [ ] **Page tab** (H, M): paper size, orientation and margins in one click each, *Page setup…* for exact values, and
+- [x] **Page tab** (H, M): paper size, orientation and margins in one click each, *Page setup…* for exact values, and
       the "Use 20 mm" warning beside the margins.
-- [ ] **Page view in one place** (H, S): on View, plus a button in the status bar beside the zoom, so that it is in
+- [x] **Page view in one place** (H, S): on View, plus a button in the status bar beside the zoom, so that it is in
       reach from every tab. Switching on a header or footer still switches page view on.
-- [ ] **Commands sorted, duplicates removed** (H, M): Home, Insert, Math, Solve, Matrix and Units as in the table.
+- [x] **Commands sorted, duplicates removed** (H, M): Home, Insert, Math, Solve, Matrix and Units as in the table.
       *Evaluate* and *Show in unit* become one command.
-- [ ] **Plot and Table tabs only when selected** (M, M): at the end of the row in an accent colour. vNomen does not
+- [x] **Plot and Table tabs only when selected** (M, M): at the end of the row in an accent colour. vNomen does not
       switch to them by itself.
-- [ ] **Everything fits** (M, S): each tab is complete in a 1200-point window. On Home, *Copy results* becomes
+- [x] **Everything fits** (M, S): each tab is complete in a 1200-point window. On Home, *Copy results* becomes
       icon-only first.
 - [ ] **User guide and pictures** (M, S): where each moved command is now.
 
