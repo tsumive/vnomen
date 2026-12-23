@@ -126,15 +126,50 @@ What a checker sees: page furniture, tables and pass/fail at a glance.
       shared materials sheet), recalculated when it changes.
 - [x] **Templates** (L, S): File → New from template, with the bundled RC examples as the first ones.
 
-## v0.5.0: distribution
+## v0.5.0: polish and macOS preview
 
-- [ ] **Code-signed Windows builds** (M, M; cost of a certificate), so SmartScreen stops warning.
-      (Known limitation 5.)
-- [ ] **macOS build** (M, M): universal binary and `.dmg`, plus a rich clipboard for macOS.
-      Out of scope in SRS 1.2, so this needs a scope change.
-- [ ] **Flatpak or AppImage for Linux** (L, M).
-- [ ] **Update notice** (L, S). Must stay opt-in and off by default: NFR-SE-1 promises no network
-      connections, so this needs a decision first.
+Build plan: [PLAN-0.5.md](PLAN-0.5.md).
+
+- [ ] **Edge cases** (H, M): first the ones that can lose work (auto-save of untitled worksheets, a file
+      changed by another program), then misleading results and messages.
+- [ ] **Polish** (M, M): go through every window, tab and message on all three systems, and fix what looks or
+      behaves unevenly.
+- [ ] **macOS build, preview** (H, L): universal binary and `.dmg`, plus a rich clipboard for macOS. Marked as a
+      preview, because it is tested only on GitHub's macOS machines, never by hand on a real Mac.
+      Out of scope in SRS 1.2; the scope change was decided on 2026-12-23.
+
+Decided on 2026-12-23: **vNomen does not need to be code-signed**, on any system. Windows SmartScreen and
+macOS keep warning the first time, and the README says how to go on. (Known limitation 5 stays.)
+
+## v0.6.0: motion
+
+Animation throughout the program, following the
+[Fluent 2 motion principles](https://fluent2.microsoft.design/motion). Today only a few things move (caret,
+page zoom, the flash on "go to error", the loading look, the start backdrop), each with its own timing.
+
+| Principle | In vNomen |
+|---|---|
+| **Functional** | Motion explains what happened: where a region went, what recalculated, which check failed. Nothing moves only for show. |
+| **Natural** | Things speed up and slow down as real objects do. Small things move faster than large ones. |
+| **Consistent** | One shared set of durations and curves. The same action moves the same way everywhere. |
+| **Appealing** | Smooth and quiet, with a little delight where it does not get in the way, such as the start page. |
+
+- [ ] **Shared motion module** (H, M): Fluent's durations (50 to 500 ms) and curves in one place. The five
+      animations above move over to it.
+- [ ] **Animation setting** (H, S): on, off, or as the system says ("Animation effects" in Windows, "Reduce
+      motion" on macOS). With it off everything still works and nothing is hidden.
+- [ ] **Windows, menus and messages** (H, M): dialogs, menus, tooltips, the suggestion list and status
+      messages appear and leave softly.
+- [ ] **Ribbon, File window and start page** (M, M): a quick fade between tabs and pages, not large slides;
+      hover and pressed states of buttons.
+- [ ] **The worksheet** (H, L): regions glide when others make room, on undo and redo, and when dropped; new
+      regions appear and deleted ones fade; scrolling to a search result or an error eases.
+- [ ] **Results and checks** (M, M): a changed result is briefly marked; OK turning into NOT OK is noticeable.
+- [ ] **Plots, tables and panels** (L, M): zoom and "fit" of plots, new table rows, side panels.
+
+Rules for all of it: typing, the caret and calculation never wait for an animation; a new action cuts a
+running one short; nothing flashes; an idle window draws nothing extra (0.3 worked to get the graphics load
+down); PDF, Word, print and screenshot runs never catch a half-finished animation.
 
 ## v1.0: stable
 
@@ -156,6 +191,8 @@ What a checker sees: page furniture, tables and pass/fail at a glance.
 | Units in matrix columns | Units | Different unit per column, e.g. a load table. |
 | Excel export of results | IO | Names, values and units as rows. |
 | More MCP tools | CLI | e.g. `export_docx`, `export_pdf`, `list_units`. |
+| Flatpak or AppImage | Linux | Was in v0.5.0. AppImage first: Flathub refuses AI-written manifests and very new projects. |
+| Update notice | App | Was in v0.5.0. Opt-in and off by default, or only a link to the releases page: NFR-SE-1 promises no network connections. |
 
 ## How to update this list
 
