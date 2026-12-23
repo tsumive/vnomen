@@ -16,6 +16,7 @@ pub const FACTORIAL: ImageSource<'static> = include_image!("../assets/icons/fact
 pub const FRACTION: ImageSource<'static> = include_image!("../assets/icons/fraction.svg");
 pub const FUNCTION: ImageSource<'static> = include_image!("../assets/icons/function.svg");
 pub const GRID: ImageSource<'static> = include_image!("../assets/icons/grid.svg");
+pub const INTRODUCTION: ImageSource<'static> = include_image!("../assets/icons/introduction.svg");
 pub const GUIDE: ImageSource<'static> = include_image!("../assets/icons/guide.svg");
 pub const NAMES: ImageSource<'static> = include_image!("../assets/icons/names.svg");
 pub const ABOUT: ImageSource<'static> = include_image!("../assets/icons/about.svg");

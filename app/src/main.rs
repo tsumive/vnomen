@@ -531,6 +531,9 @@ impl VnomenApp {
         if let Some(path) = std::env::var_os("VNOMEN_OPEN").filter(|_| app.shot.is_some()) {
             app.open_path(std::path::Path::new(&path));
         }
+        if app.shot.is_none() || std::env::var_os("VNOMEN_PREFS").is_some() {
+            app.introduce();
+        }
         // screenshots show the worksheet, unless VNOMEN_START=1 asks for the start window
         if app.shot.is_some() && std::env::var_os("VNOMEN_START").is_none() {
             app.start_open = false;
@@ -1104,6 +1107,12 @@ impl VnomenApp {
             }
             if sc(Modifiers::COMMAND, Key::N) {
                 return Some(Action::New);
+            }
+            if !typing && sc(Modifiers::COMMAND, Key::G) {
+                return Some(Action::InsertPlot(engine::PlotForm::Curve));
+            }
+            if !typing && sc(Modifiers::COMMAND, Key::T) {
+                return Some(Action::InsertTable);
             }
             if !typing && sc(Modifiers::COMMAND, Key::M) {
                 return Some(Action::InsertMatrix { rows: 2, cols: 2 });

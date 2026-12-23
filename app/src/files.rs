@@ -42,6 +42,8 @@ pub struct Prefs {
     pub animation: crate::motion::Mode,
     /// Copied math keeps the definition sign `:=` (otherwise it is pasted as `=`).
     pub copy_define: bool,
+    /// The version whose first start showed the introduction.
+    pub introduced: String,
 }
 
 impl Default for Prefs {
@@ -60,6 +62,7 @@ impl Default for Prefs {
             grid: true,
             page_view: false,
             copy_define: false,
+            introduced: String::new(),
             animation: crate::motion::Mode::default(),
         }
     }
@@ -128,12 +131,18 @@ fn prefs_path() -> Option<PathBuf> {
     Some(path)
 }
 
+/// The settings to read and write. A screenshot run must not touch the
+/// user's: it has the defaults, or the file named by `VNOMEN_PREFS`.
+fn settings_file() -> Option<PathBuf> {
+    if std::env::var_os("VNOMEN_SCREENSHOT").is_some() {
+        return std::env::var_os("VNOMEN_PREFS").map(PathBuf::from);
+    }
+    prefs_path()
+}
+
 impl Prefs {
     pub fn load() -> Self {
-        if std::env::var_os("VNOMEN_SCREENSHOT").is_some() {
-            return Self::default();
-        }
-        prefs_path()
+        settings_file()
             .and_then(|p| std::fs::read_to_string(p).ok())
             .and_then(|t| serde_json::from_str::<Self>(&t).ok())
             .map(|mut p| {
@@ -147,11 +156,7 @@ impl Prefs {
     }
 
     pub fn save(&self) {
-        // screenshot runs must not touch the user's settings
-        if std::env::var_os("VNOMEN_SCREENSHOT").is_some() {
-            return;
-        }
-        let Some(path) = prefs_path() else { return };
+        let Some(path) = settings_file() else { return };
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }

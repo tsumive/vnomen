@@ -12,6 +12,9 @@
 //! a person would, instead of all of them in one frame and commands last. Start
 //! with `{new:x,y}` to type math. Needs a late `VNOMEN_SHOT_FRAME`.
 //!
+//! `VNOMEN_PREFS=settings.json`: read and write these settings, and start as a
+//! user does (the introduction, once per version); see tools/start_check.py.
+//!
 //! `VNOMEN_GIF=dir`: record instead of one screenshot. The keys are typed one
 //! step at a time (a character or a `{…}` token) and the window is saved as
 //! `dir/f0000.png`, `f0001.png`, … after each step; `tools/make_gifs.py` turns

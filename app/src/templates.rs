@@ -1,5 +1,5 @@
-//! Templates: worksheets to start from. The design examples are built into
-//! the program; the user's own are the files in `%APPDATA%\vNomen\templates`.
+//! Templates: worksheets to start from. The introduction and the design examples
+//! are built into the program; the user's own are the files in `%APPDATA%\vNomen\templates`.
 //! A template opens as a new, untitled worksheet, so it is never overwritten
 //! by Save.
 
@@ -27,7 +27,15 @@ struct BuiltIn {
     json: &'static str,
 }
 
-const BUILT_IN: [BuiltIn; 4] = [
+/// The introduction: the first of [`BUILT_IN`].
+pub(crate) const INTRODUCTION: Template = Template::BuiltIn(0);
+
+const BUILT_IN: [BuiltIn; 5] = [
+    BuiltIn {
+        name: "Introduction",
+        about: "How to use vNomen: calculate, write, and insert tables and plots",
+        json: include_str!("../../examples/introduction.vnomen"),
+    },
     BuiltIn {
         name: "Concrete beam, special moment frame",
         about: "Flexure and shear design with checks and a summary",
@@ -97,8 +105,42 @@ impl Template {
 
     fn worksheet(&self) -> Result<engine::Worksheet, String> {
         match self {
-            Template::BuiltIn(i) => document::parse(BUILT_IN[*i].json),
+            Template::BuiltIn(i) => document::parse(BUILT_IN[*i].json).map(|mut ws| {
+                if cfg!(target_os = "macos") {
+                    mac_keys(&mut ws);
+                }
+                ws
+            }),
             Template::File(p) => document::load(p),
+        }
+    }
+}
+
+/// Ctrl is Cmd on a Mac, also in the texts of a worksheet; the formatting
+/// behind each one moves along.
+fn mac_keys(ws: &mut engine::Worksheet) {
+    use engine::RegionKind;
+    for r in &mut ws.regions {
+        match &mut r.kind {
+            RegionKind::Text { text, format } => {
+                while let Some(at) = text.find("Ctrl") {
+                    let start = text[..at].chars().count();
+                    text.replace_range(at..at + 4, "Cmd");
+                    for run in &mut format.runs {
+                        for edge in [&mut run.start, &mut run.end] {
+                            if *edge > start + 3 {
+                                *edge -= 1;
+                            }
+                        }
+                    }
+                }
+            }
+            RegionKind::Table(t) => {
+                for cell in t.cells.iter_mut().flatten() {
+                    *cell = cell.replace("Ctrl", "Cmd");
+                }
+            }
+            _ => {}
         }
     }
 }
@@ -115,6 +157,19 @@ impl VnomenApp {
             }
             Err(e) => self.error = Some(Problem::new("The template could not be opened", e)),
         }
+    }
+
+    /// The first start of this version opens the introduction instead of the
+    /// start window, unless a file was opened: then it waits for the next start.
+    pub(crate) fn introduce(&mut self) {
+        let version = env!("CARGO_PKG_VERSION");
+        if !self.start_open || self.prefs.introduced == version {
+            return;
+        }
+        self.open_template(&INTRODUCTION);
+        self.status = "Welcome! This page is also at Help → Introduction".into();
+        self.prefs.introduced = version.into();
+        self.prefs.save();
     }
 
     /// File → Save as template. The worksheet stays the file it was.
@@ -229,6 +284,53 @@ mod tests {
                 .find(|r| r.kind == engine::ResultKind::Error);
             assert!(bad.is_none(), "{}: {bad:?}", t.name);
         }
+    }
+
+    #[test]
+    fn a_mac_reads_cmd_and_the_formatting_stays_in_place() {
+        let read = |ws: &engine::Worksheet| -> Vec<Vec<String>> {
+            (ws.regions.iter())
+                .filter_map(|r| match &r.kind {
+                    engine::RegionKind::Text { text, format } => Some((text, format)),
+                    _ => None,
+                })
+                .map(|(text, format)| {
+                    (format.runs.iter())
+                        .map(|run| text.chars().take(run.end).skip(run.start).collect())
+                        .collect()
+                })
+                .collect()
+        };
+        let mut ws = document::parse(BUILT_IN[0].json).unwrap();
+        let want: Vec<Vec<String>> = read(&ws)
+            .into_iter()
+            .map(|t| t.iter().map(|s| s.replace("Ctrl", "Cmd")).collect())
+            .collect();
+        mac_keys(&mut ws);
+        assert_eq!(read(&ws), want);
+        assert!(!document::to_json(&ws).contains("Ctrl"));
+    }
+
+    #[test]
+    fn the_introduction_names_every_shortcut_and_ends_with_a_new_file() {
+        let ws = document::parse(BUILT_IN[0].json).unwrap();
+        let json = document::to_json(&ws);
+        for key in [
+            "Ctrl+T",
+            "Ctrl+G",
+            "Ctrl+N",
+            "Ctrl+Z",
+            "Enter",
+            "F1",
+            "\\\\alpha",
+        ] {
+            assert!(json.contains(key), "{key}");
+        }
+        let last = ws.regions.iter().max_by(|a, b| a.y.total_cmp(&b.y));
+        assert!(matches!(
+            &last.unwrap().kind,
+            engine::RegionKind::Text { text, .. } if text == "Ctrl+N to make a new file"
+        ));
     }
 
     #[test]

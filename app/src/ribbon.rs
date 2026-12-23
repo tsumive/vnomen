@@ -929,7 +929,7 @@ fn insert_tab(ui: &mut Ui) -> Option<Action> {
             icons::PLOT,
             "Plot",
             true,
-            "Insert a plot, of the selected function if there is one",
+            "Insert a plot, of the selected function if there is one (Ctrl+G)",
             |ui| {
                 for (form, name) in [
                     (PlotForm::Curve, "Curve"),
@@ -947,7 +947,7 @@ fn insert_tab(ui: &mut Ui) -> Option<Action> {
             icons::TABLE,
             "Table",
             true,
-            "Insert a table: text cells, and formulas beginning with = (rows copied in Excel paste as a table)",
+            "Insert a table: text cells, and formulas beginning with = (rows copied in Excel paste as a table) (Ctrl+T)",
         ) {
             a = Some(Action::InsertTable);
         }
@@ -2120,6 +2120,15 @@ fn view_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
 fn help_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
     let mut a = None;
     group(ui, "Help", |ui| {
+        if big_button(
+            ui,
+            icons::INTRODUCTION,
+            "Introduction",
+            true,
+            "A worksheet that shows how to use vNomen, with things to try. It opens as a new, untitled one",
+        ) {
+            a = Some(Action::NewFrom(crate::templates::INTRODUCTION));
+        }
         if big_button(
             ui,
             icons::GUIDE,

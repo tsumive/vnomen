@@ -51,7 +51,7 @@ jobs:
       - name: The examples calculate and pass their checks
         shell: bash
         run: |
-          for name in rc_beam_smf rc_column_aci frame_seismic retaining_wall; do
+          for name in introduction rc_beam_smf rc_column_aci frame_seismic retaining_wall; do
             cargo run -q -p cli -- run "examples/$name.vnomen" --checks | tail -n 1
           done
       # what vNomen puts on the clipboard, read back on a real X11 display

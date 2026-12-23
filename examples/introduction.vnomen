@@ -1,0 +1,734 @@
+{
+  "app": "vNomen",
+  "file_version": 2,
+  "regions": [
+    {
+      "id": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "kind": {
+        "type": "text",
+        "text": "Welcome to vNomen",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 17,
+              "bold": true,
+              "size": 17.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 1,
+      "x": 0.0,
+      "y": 48.66,
+      "kind": {
+        "type": "text",
+        "text": "This page is a worksheet. Everything on it is a region: math, text, a table or a plot. Click one and change it: this is a copy, so nothing can break, and Ctrl+Z takes back any change.",
+        "format": {
+          "runs": [
+            {
+              "start": 154,
+              "end": 160,
+              "bold": true
+            }
+          ],
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 2,
+      "x": 0.0,
+      "y": 125.31,
+      "kind": {
+        "type": "text",
+        "text": "1  Your first calculation: click and type",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 41,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 3,
+      "x": 0.0,
+      "y": 174.66,
+      "kind": {
+        "type": "text",
+        "text": "Click on empty space and type P=12 kN. A new name with = after it gets that value, and the sign becomes :=. Enter finishes the region; Enter again starts the next one below. A name that has a value already shows it: type P=, then a unit if you like.",
+        "format": {
+          "runs": [
+            {
+              "start": 30,
+              "end": 37,
+              "bold": true
+            },
+            {
+              "start": 108,
+              "end": 113,
+              "bold": true
+            },
+            {
+              "start": 221,
+              "end": 223,
+              "bold": true
+            }
+          ],
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 4,
+      "x": 0.0,
+      "y": 266.66,
+      "kind": {
+        "type": "math",
+        "source": "F := 12 kN"
+      }
+    },
+    {
+      "id": 5,
+      "x": 170.0,
+      "y": 266.66,
+      "kind": {
+        "type": "math",
+        "source": "L := 5 m"
+      }
+    },
+    {
+      "id": 6,
+      "x": 0.0,
+      "y": 308.66,
+      "kind": {
+        "type": "math",
+        "source": "M := F*L/4 = kN*m"
+      }
+    },
+    {
+      "id": 7,
+      "x": 0.0,
+      "y": 370.1,
+      "kind": {
+        "type": "text",
+        "text": "Try it: click just behind the 12, press Backspace twice and type 20. M follows at once, and the checks in the table below turn red.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 131,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 8,
+      "x": 0.0,
+      "y": 440.1,
+      "kind": {
+        "type": "text",
+        "text": "2  Text: \"",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 10,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 9,
+      "x": 0.0,
+      "y": 489.45,
+      "kind": {
+        "type": "text",
+        "text": "Type a quotation mark, \", in a new region to write text, like this. A word followed by a space becomes text by itself. The buttons for bold, size, font and subscripts such as x1 are on the Home tab.",
+        "format": {
+          "runs": [
+            {
+              "start": 23,
+              "end": 24,
+              "bold": true
+            },
+            {
+              "start": 135,
+              "end": 139,
+              "bold": true
+            },
+            {
+              "start": 176,
+              "end": 177,
+              "script": "sub"
+            }
+          ],
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 10,
+      "x": 0.0,
+      "y": 589.45,
+      "kind": {
+        "type": "text",
+        "text": "3  Greek letters and structures: \\",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 34,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 11,
+      "x": 0.0,
+      "y": 638.79,
+      "kind": {
+        "type": "text",
+        "text": "Type a backslash and a name: \\sigma becomes σ, \\Delta becomes Δ, and so on. The other structures have a key each:",
+        "format": {
+          "runs": [
+            {
+              "start": 29,
+              "end": 35,
+              "bold": true
+            },
+            {
+              "start": 47,
+              "end": 53,
+              "bold": true
+            }
+          ],
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 12,
+      "x": 0.0,
+      "y": 707.45,
+      "kind": {
+        "type": "table",
+        "cells": [
+          [
+            "Type",
+            "You get",
+            "Type",
+            "You get"
+          ],
+          [
+            "\\alpha",
+            "α",
+            "/",
+            "a fraction"
+          ],
+          [
+            "\\Delta",
+            "Δ",
+            "^",
+            "a power"
+          ],
+          [
+            "\\sqrt",
+            "a square root",
+            "\\sum",
+            "Σ with its bounds"
+          ]
+        ],
+        "columns": [
+          {
+            "width": 110.0
+          },
+          {
+            "width": 200.0
+          },
+          {
+            "width": 110.0
+          },
+          {
+            "width": 200.0
+          }
+        ],
+        "header_rows": 1
+      }
+    },
+    {
+      "id": 13,
+      "x": 0.0,
+      "y": 825.45,
+      "kind": {
+        "type": "math",
+        "source": "b := 100 mm"
+      }
+    },
+    {
+      "id": 14,
+      "x": 170.0,
+      "y": 825.45,
+      "kind": {
+        "type": "math",
+        "source": "h := 200 mm"
+      }
+    },
+    {
+      "id": 15,
+      "x": 0.0,
+      "y": 867.45,
+      "kind": {
+        "type": "math",
+        "source": "σ_max := M/(b*h^2/6) = MPa"
+      }
+    },
+    {
+      "id": 16,
+      "x": 280.0,
+      "y": 890.02,
+      "kind": {
+        "type": "math",
+        "source": "sqrt(3^2 + 4^2) ="
+      }
+    },
+    {
+      "id": 17,
+      "x": 480.0,
+      "y": 875.89,
+      "kind": {
+        "type": "math",
+        "source": "sum(1/k^2, k, 1, 10) ="
+      }
+    },
+    {
+      "id": 18,
+      "x": 0.0,
+      "y": 959.23,
+      "kind": {
+        "type": "text",
+        "text": "Space or → leaves a fraction, a power or a root. An underscore makes a subscript: σ_max.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 88,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 19,
+      "x": 0.0,
+      "y": 1122.52,
+      "kind": {
+        "type": "text",
+        "text": "4  Table: Ctrl+T",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 16,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 20,
+      "x": 0.0,
+      "y": 1171.86,
+      "kind": {
+        "type": "text",
+        "text": "Ctrl+T inserts a table. A cell that begins with = calculates, with the values above it; Tab goes to the next cell.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 6,
+              "bold": true
+            },
+            {
+              "start": 88,
+              "end": 91,
+              "bold": true
+            }
+          ],
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 21,
+      "x": 0.0,
+      "y": 1240.52,
+      "kind": {
+        "type": "table",
+        "cells": [
+          [
+            "Quantity",
+            "Value",
+            "Allowed",
+            "Check"
+          ],
+          [
+            "Moment",
+            "=M = kN*m",
+            "=20 kN*m = kN*m",
+            "=M <= 20 kN*m"
+          ],
+          [
+            "Stress",
+            "=σ_max = MPa",
+            "=30 MPa = MPa",
+            "=σ_max <= 30 MPa"
+          ]
+        ],
+        "columns": [
+          {
+            "width": 170.0
+          },
+          {
+            "width": 150.0,
+            "align": "right"
+          },
+          {
+            "width": 150.0,
+            "align": "right"
+          },
+          {
+            "width": 130.0,
+            "align": "center"
+          }
+        ],
+        "header_rows": 1
+      }
+    },
+    {
+      "id": 22,
+      "x": 0.0,
+      "y": 1340.52,
+      "kind": {
+        "type": "text",
+        "text": "5  Plot: Ctrl+G",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 15,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 23,
+      "x": 0.0,
+      "y": 1389.86,
+      "kind": {
+        "type": "text",
+        "text": "Click a function, then press Ctrl+G: its graph appears below. Click a plot to select it; then drag moves the curve and the wheel zooms.",
+        "format": {
+          "runs": [
+            {
+              "start": 29,
+              "end": 35,
+              "bold": true
+            }
+          ],
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 24,
+      "x": 0.0,
+      "y": 1458.52,
+      "kind": {
+        "type": "math",
+        "source": "m(x) := if(x < L/2, F*x/2, F*(L - x)/2)"
+      }
+    },
+    {
+      "id": 25,
+      "x": 380.0,
+      "y": 1471.57,
+      "kind": {
+        "type": "math",
+        "source": "z(x, y) := sin(x)*cos(y)"
+      }
+    },
+    {
+      "id": 26,
+      "x": 0.0,
+      "y": 1527.97,
+      "kind": {
+        "type": "plot",
+        "grid": true,
+        "legend": false,
+        "traces": [
+          "m(x)"
+        ],
+        "x_min": 0.0,
+        "x_max": 5.0,
+        "y_min": 0.0,
+        "width": 330.0,
+        "height": 250.0,
+        "x_unit": "m",
+        "y_unit": "kN*m",
+        "x_title": "Along the beam",
+        "y_title": "Moment"
+      }
+    },
+    {
+      "id": 27,
+      "x": 360.0,
+      "y": 1527.97,
+      "kind": {
+        "type": "plot",
+        "grid": true,
+        "legend": true,
+        "traces": [
+          "z"
+        ],
+        "form": "surface",
+        "x_min": -3.0,
+        "x_max": 3.0,
+        "surface": {},
+        "width": 330.0,
+        "height": 250.0
+      }
+    },
+    {
+      "id": 28,
+      "x": 0.0,
+      "y": 1785.97,
+      "kind": {
+        "type": "text",
+        "text": "A function of two variables gives a surface: drag it to turn it. Insert → Plot also has contour lines.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 102,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 29,
+      "x": 0.0,
+      "y": 1835.97,
+      "kind": {
+        "type": "text",
+        "text": "6  Moving regions",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 17,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 30,
+      "x": 0.0,
+      "y": 1885.31,
+      "kind": {
+        "type": "table",
+        "cells": [
+          [
+            "Do this",
+            "Result"
+          ],
+          [
+            "Drag on empty space",
+            "selects the regions in the rectangle"
+          ],
+          [
+            "Shift+click",
+            "adds a region to the selection, or takes it out"
+          ],
+          [
+            "Drag a selected region",
+            "moves the selection"
+          ],
+          [
+            "Alt+drag",
+            "copies"
+          ],
+          [
+            "Delete",
+            "deletes"
+          ],
+          [
+            "Ctrl+S",
+            "saves the worksheet"
+          ]
+        ],
+        "columns": [
+          {
+            "width": 230.0
+          },
+          {
+            "width": 390.0
+          }
+        ],
+        "header_rows": 1
+      }
+    },
+    {
+      "id": 31,
+      "x": 0.0,
+      "y": 2245.04,
+      "kind": {
+        "type": "text",
+        "text": "7  Where to go next",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 19,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 32,
+      "x": 0.0,
+      "y": 2294.38,
+      "kind": {
+        "type": "text",
+        "text": "F1 opens the user guide and Shift+F1 the list of functions. File → New from template has complete examples: a beam, a column, a frame in an earthquake and a retaining wall. This page is always at Help → Introduction.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 2,
+              "bold": true
+            },
+            {
+              "start": 28,
+              "end": 36,
+              "bold": true
+            }
+          ],
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 33,
+      "x": 0.0,
+      "y": 2398.38,
+      "kind": {
+        "type": "text",
+        "text": "Ctrl+N to make a new file",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 25,
+              "bold": true,
+              "size": 15.0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "next_id": 34,
+  "format": {
+    "decimals": 3,
+    "sci_above": 1000000000000.0,
+    "sci_below": 0.0001
+  },
+  "sections": [],
+  "report": {
+    "project": "vNomen examples",
+    "title": "Introduction",
+    "header": [
+      "",
+      "",
+      "{title}"
+    ],
+    "footer": [
+      "{file}",
+      "",
+      "page {page} of {pages}"
+    ]
+  }
+}

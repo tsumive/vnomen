@@ -2403,6 +2403,8 @@ pub fn help_ui(ui: &mut Ui) {
     for (k, what) in [
         ("Enter", "new math region below"),
         ("Ctrl+M", "insert a 2×2 matrix"),
+        ("Ctrl+G", "insert a plot, of the selected function"),
+        ("Ctrl+T", "insert a table"),
         ("Ctrl+.", "symbolic arrow →"),
         (
             "Wheel on a plot",

@@ -2,7 +2,8 @@
 
 ## The window
 
-- **Start window:** opens when vNomen starts. It has **New**, **Open…**, **New from template…** and the worksheets you used recently.
+- **Introduction:** the first start of a new version opens a worksheet that shows how to use vNomen, with things to try. It is always at Help → **Introduction**.
+- **Start window:** opens when vNomen starts after that. It has **New**, **Open…**, **New from template…** and the worksheets you used recently.
 - **Ribbon:** the tabs across the top.
   - **Home:** new, open, save and PDF, undo, find, lining up regions, calculating, and the fonts of text and math.
   - **Insert:** math, text, plots, tables, pictures, and the definitions of another worksheet.
@@ -12,7 +13,7 @@
   - **Units:** the variables and units there are, a converter, and the common units.
   - **Page:** what the printed page looks like: paper, margins, header and footer.
   - **View:** what only the screen shows: page view, zoom, grid, sections, theme.
-  - **Help:** this guide, the syntax reference, and **About** (what vNomen is, and the licences).
+  - **Help:** the introduction, this guide, the syntax reference, and **About** (what vNomen is, and the licences).
   - **Plot** and **Table** appear at the end, in blue, while a plot or a table is selected.
 
   Double-click a tab to fold the ribbon away, and again to bring it back.
@@ -37,7 +38,7 @@ Now change `F` to `20 kN`: `M` follows at once. **F9** recalculates by hand when
 ## Moving things around
 
 - **Select a region:** click it. Drag it by its edge to move it. **Delete** removes it.
-- **Select several:** drag a rectangle around them on empty space, and hold Shift to add to the selection. Then move them together.
+- **Select several:** drag a rectangle around them on empty space, and hold Shift to add to the selection. **Shift+click** adds one region, or takes it out. Then move them together.
 - **Copy a region:** Alt+drag it.
 - **Undo, redo:** Ctrl+Z and Ctrl+Y undo and redo anything.
 - **Overlaps:** regions that overlap are outlined in orange. The status bar counts them, and clicking the count jumps to the next one.
@@ -50,8 +51,9 @@ Now change `F` to `20 kN`: `M` follows at once. **F9** recalculates by hand when
 
 ## Templates
 
-File → **New from template** starts a new, untitled worksheet from a finished one. Two are built in: a
-concrete beam of a special moment frame and a concrete column. Your own are listed below them.
+File → **New from template** starts a new, untitled worksheet from a finished one. Five are built in: the
+introduction, a concrete beam of a special moment frame, a concrete column, a 3-storey concrete frame in an
+earthquake, and a retaining wall. Your own are listed below them.
 
 To make one, open a worksheet and choose File → **Save as template…**. Templates are ordinary
 `.vnomen` files in one folder (`%APPDATA%\vNomen\templates` on Windows): delete or rename them there.
