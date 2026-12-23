@@ -66,9 +66,6 @@ impl Default for Prefs {
 /// there any more: the same file with the new extension, or in a folder
 /// named `rustmath` that is now `vnomen`, when that one exists.
 fn renamed(path: &Path) -> PathBuf {
-    if path.exists() {
-        return path.to_path_buf();
-    }
     let folder: PathBuf = path
         .components()
         .map(|c| match c {
@@ -78,14 +75,19 @@ fn renamed(path: &Path) -> PathBuf {
             c => c,
         })
         .collect();
+    let is_old = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(document::OLD_EXTENSION));
+    // a name from after the rename is not looked up: on a network drive that is
+    // gone each look takes many seconds, and the window waits for it
+    if (!is_old && folder == path) || path.exists() {
+        return path.to_path_buf();
+    }
     let candidates = [
         path.with_extension(document::EXTENSION),
         folder.clone(),
         folder.with_extension(document::EXTENSION),
     ];
-    let is_old = path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case(document::OLD_EXTENSION));
     candidates
         .into_iter()
         .filter(|c| is_old || c.extension() == path.extension())
@@ -274,8 +276,10 @@ impl VnomenApp {
         let mut ws = Worksheet::new();
         ws.format = self.prefs.format;
         self.load_sheet(ws, None);
+        let before = self.ws.clone();
         let id = self.ws.add_math(0.0, 0.0, "");
         self.saved = Saved::of(&self.ws);
+        self.edit_snapshot = Some(before);
         self.editor = Some(self.new_editor(id, ""));
         self.selected = Some(id);
         self.editing = Some(id);

@@ -41,6 +41,14 @@ pub(crate) fn is_blank(kind: &RegionKind) -> bool {
     }
 }
 
+/// Do the regions differ, apart from empty ones (about to be typed in)?
+pub(crate) fn regions_differ(a: &engine::Worksheet, b: &engine::Worksheet) -> bool {
+    fn filled(ws: &engine::Worksheet) -> impl Iterator<Item = &engine::Region> {
+        ws.regions.iter().filter(|r| !is_blank(&r.kind))
+    }
+    filled(a).ne(filled(b))
+}
+
 /// A Ctrl + wheel zoom on its way: the zoom aimed at, the zoom drawn now, and
 /// the screen point that stays still.
 #[derive(Clone, Copy)]
@@ -1626,6 +1634,9 @@ impl VnomenApp {
     /// Keyboard input for the structured math editor. Called at the start of a
     /// frame; it consumes the events it handles so nothing else reacts to them.
     pub(crate) fn editor_keyboard(&mut self, ctx: &egui::Context) {
+        if std::mem::take(&mut self.snapshot_due) && self.editing.is_some() {
+            self.edit_snapshot = Some(self.ws.clone());
+        }
         if self.editor.is_none() || ctx.memory(|m| m.focused().is_some()) {
             return;
         }
@@ -1964,10 +1975,12 @@ impl VnomenApp {
     /// an undo step of its own, and so does the change itself.
     pub(crate) fn edit_checkpoint(&mut self) {
         if let Some(before) = self.edit_snapshot.take() {
-            if before.regions != self.ws.regions {
+            self.edit_snapshot = Some(if regions_differ(&before, &self.ws) {
                 self.push_undo(before);
-            }
-            self.edit_snapshot = Some(self.ws.clone());
+                self.ws.clone()
+            } else {
+                before
+            });
         }
     }
 
@@ -1977,8 +1990,9 @@ impl VnomenApp {
         self.text_editor = None;
         self.editing = None;
         self.tables.leave();
+        self.snapshot_due = false;
         if let Some(before) = self.edit_snapshot.take()
-            && before.regions != self.ws.regions
+            && regions_differ(&before, &self.ws)
         {
             self.push_undo(before);
         }
@@ -2008,7 +2022,8 @@ impl VnomenApp {
     /// Create a region at page position (x, y) and start editing it.
     pub(crate) fn new_region_at(&mut self, x: f32, y: f32, text: bool) {
         self.stop_editing();
-        self.push_undo(self.ws.clone());
+        // an undo step once something is typed; a region left empty is none
+        let before = self.ws.clone();
         let id = if text {
             self.ws.add_text(x, y, "")
         } else {
@@ -2019,6 +2034,7 @@ impl VnomenApp {
         } else {
             self.editor = Some(self.new_editor(id, ""));
         }
+        self.edit_snapshot = Some(before);
         self.editing = Some(id);
         self.selected = Some(id);
         self.dirty = true;
@@ -2053,6 +2069,7 @@ impl VnomenApp {
             .region_rects
             .iter()
             .any(|(id, r)| Some(*id) != anchor && r.intersects(spot));
+        let before = taken.then(|| self.ws.clone());
         if taken {
             let shift = NEW_REGION_HEIGHT + GRID;
             for r in self.ws.regions.iter_mut().filter(|r| r.y >= y - 1.0) {
@@ -2063,6 +2080,10 @@ impl VnomenApp {
             }
         }
         self.new_region_at(x, y, text);
+        if before.is_some() {
+            // making room is part of the same step
+            self.edit_snapshot = before;
+        }
     }
 
     /// Ribbon "Insert → Math/Text": below the selected region, or at the end.
@@ -2388,5 +2409,24 @@ mod fix_tests {
         assert!(after[2].error.is_some());
         assert_eq!(source(&ws, ws.regions[0].id), "1 A =");
         assert!(fixable_regions(&ws, &results(&ws), None).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod undo_tests {
+    use super::*;
+
+    #[test]
+    fn an_empty_region_is_no_change() {
+        let a = engine::Worksheet::from_script("x := 1");
+        let mut b = a.clone();
+        let id = b.add_text(0.0, 50.0, " ");
+        assert!(!regions_differ(&a, &b));
+        if let Some(r) = b.region_mut(id) {
+            r.kind = RegionKind::Math {
+                source: "y := 2".into(),
+            };
+        }
+        assert!(regions_differ(&a, &b));
     }
 }

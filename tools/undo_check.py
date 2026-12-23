@@ -1,0 +1,112 @@
+"""Check that undo and redo work after every kind of edit, in the real app.
+
+    python tools/undo_check.py [name ...]
+
+Each case plays a key script (see app/src/shot.rs) on tests/shots/report.vnomen,
+then the same script with Undo, and with Undo and Redo, and compares the
+worksheets. `undos` is the number of steps the edit counts for.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SHEET = ROOT / "tests/shots/report.vnomen"
+EXE = ROOT / "target/shot/debug" / ("vnomen.exe" if os.name == "nt" else "vnomen")
+CLICK_L = "{move:440,210}{press:440,210}{release:440,210}{wait}{esc}{wait}{esc}"
+
+# name: (script, undos, does it change the worksheet)
+CASES = {
+    "type math": ("{new:420,40}a:=1{esc}", 1, True),
+    "empty region": ("{new:420,40}{esc}", 1, False),
+    "text": ("{!text}abc{esc}", 1, True),
+    "plot": ("{!plot}{wait}{esc}{esc}", 1, True),
+    "table": ("{!table}xy{tab}z{wait}{esc}{esc}", 3, True),
+    "fsa": ("{!fsa}", 1, True),
+    "decimals": ("{!decimals}", 1, True),
+    "units": ("{!unitsystem}", 1, True),
+    "edit math": ("{dclick:440,210}{end}+1{enter}", 1, True),
+    "region below": ("{dclick:440,210}{end}{enter}{enter}b:=2{esc}{esc}", 1, True),
+    "delete": (CLICK_L + "{wait}{del}", 1, True),
+    "move": (
+        "{move:440,211}{press:440,211}{move:440,230}{move:440,300}{move:440,411}{release:440,411}{wait}",
+        1,
+        True,
+    ),
+    "plot style": ("{move:300,500}{press:300,500}{release:300,500}{wait}{!dots}", 1, True),
+    "matrix": ("{new:420,40}{!matrix}1{esc}", 1, True),
+    "paste table": ("{paste:a\\tb\\nc\\td}{wait}{esc}", 1, True),
+    "setting while typing": ("{new:420,40}a:=1{!decimals}{wait}+2{esc}{esc}", 3, True),
+    "new worksheet": ("{!new}{wait}a:=1{esc}{esc}", 1, True),
+}
+
+
+def play(script: str, out: Path):
+    """The worksheet after `script`."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("VNOMEN_")}
+    # a step every 3 frames, some time to start and to finish
+    steps = script.count("{") + sum(len(p.split("{")[0]) for p in script.split("}"))
+    env |= {
+        "VNOMEN_OPEN": str(SHEET),
+        "VNOMEN_STEPS": "1",
+        "VNOMEN_KEYS": script,
+        "VNOMEN_SHOT_FRAME": str(30 + 3 * steps),
+        "VNOMEN_SHEET": str(out),
+        "VNOMEN_SCREENSHOT": str(out.with_suffix(".png")),
+    }
+    subprocess.run([str(EXE)], env=env, timeout=60, capture_output=True, check=True)
+    sheet = json.loads(out.read_text(encoding="utf8"))
+    # the file version depends on what is in it
+    return {k: v for k, v in sheet.items() if k not in ("next_id", "file_version")}
+
+
+def main() -> int:
+    subprocess.run(
+        ["cargo", "build", "-q", "-p", "app", "--target-dir", "target/shot"],
+        cwd=ROOT,
+        check=True,
+    )
+    names = sys.argv[1:] or list(CASES)
+    jobs = [("start", "", "{wait}")]
+    for n in names:
+        script, undos, _ = CASES[n]
+        back = "{wait}{!undo}" * undos
+        jobs += [
+            (n, "do", script + "{wait}"),
+            (n, "undo", script + back + "{wait}"),
+            (n, "redo", script + back + "{wait}{!redo}" * undos + "{wait}"),
+        ]
+    with tempfile.TemporaryDirectory(prefix="vnomen-undo-") as tmp:
+        with ThreadPoolExecutor(5) as pool:
+            done = pool.map(
+                lambda j: play(j[2], Path(tmp) / f"{j[0]}-{j[1]}.json".replace(" ", "_")), jobs
+            )
+            got = {(n, what): sheet for (n, what, _), sheet in zip(jobs, done)}
+    bad = 0
+    for n in names:
+        # a new worksheet starts empty; the others from the file
+        start = got["start", ""] if n != "new worksheet" else None
+        do, undo, redo = got[n, "do"], got[n, "undo"], got[n, "redo"]
+        wrong = []
+        if start is None:
+            if undo["regions"]:
+                wrong.append("undo leaves something")
+        else:
+            if (do != start) != CASES[n][2]:
+                wrong.append("the edit did not do what it should")
+            if undo != start:
+                wrong.append("undo does not restore the worksheet")
+        if redo != do:
+            wrong.append("redo does not bring the edit back")
+        bad += bool(wrong)
+        print(f"{'FAILED' if wrong else 'ok':8}{n}" + (": " + "; ".join(wrong) if wrong else ""))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

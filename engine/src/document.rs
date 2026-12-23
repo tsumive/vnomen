@@ -120,12 +120,19 @@ pub fn folder_of(path: &Path) -> std::path::PathBuf {
 /// leaves a half-written file behind.
 pub fn write_atomic(path: &Path, content: impl AsRef<[u8]>) -> Result<(), String> {
     let content = content.as_ref();
+    let failed = |e: &dyn std::fmt::Display| format!("cannot write {}: {e}", path.display());
+    // renaming over a read-only file works on Linux and macOS: ask first
+    if std::fs::metadata(path).is_ok_and(|m| m.permissions().readonly()) {
+        return Err(failed(&"the file is read-only"));
+    }
     let tmp = path.with_extension("tmp~");
-    std::fs::write(&tmp, content).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        format!("cannot write {}: {e}", path.display())
-    })
+    std::fs::write(&tmp, content)
+        .and_then(|()| std::fs::rename(&tmp, path))
+        .map_err(|e| {
+            // a full disk leaves a part of it
+            let _ = std::fs::remove_file(&tmp);
+            failed(&e)
+        })
 }
 
 pub fn save(path: &Path, ws: &Worksheet) -> Result<(), String> {
@@ -153,6 +160,27 @@ mod tests {
         let mut back = back;
         let id = back.add_math(0.0, 0.0, "1");
         assert!(ws.regions.iter().all(|r| r.id < id));
+    }
+
+    #[test]
+    fn a_read_only_file_is_kept() {
+        let dir = std::env::temp_dir().join(format!("vnomen-คาน é {}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("สะพาน à.vnomen");
+        let ws = Worksheet::from_script("a := 2");
+        save(&path, &ws).unwrap();
+        assert_eq!(load(&path).unwrap().regions, ws.regions);
+
+        let writable = std::fs::metadata(&path).unwrap().permissions();
+        let mut locked = writable.clone();
+        locked.set_readonly(true);
+        std::fs::set_permissions(&path, locked).unwrap();
+        let e = save(&path, &Worksheet::from_script("a := 3")).unwrap_err();
+        assert!(e.contains("cannot write") && e.contains("read-only"), "{e}");
+        assert_eq!(load(&path).unwrap().regions, ws.regions);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no leftovers");
+        std::fs::set_permissions(&path, writable).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

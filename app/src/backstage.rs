@@ -52,35 +52,43 @@ impl VnomenApp {
         // ── the command column ──────────────────────────────────────
         let mut nav =
             ui.new_child(egui::UiBuilder::new().max_rect(nav_rect.shrink2(vec2(10.0, 14.0))));
-        nav.spacing_mut().item_spacing.y = 2.0;
-        if nav_item(&mut nav, "←  Back to worksheet", "Esc", false).clicked() {
-            action = Some(Action::ToggleBackstage);
-        }
-        nav.add_space(10.0);
-        for (label, key, a) in [
-            ("New", "Ctrl+N", Action::New),
-            ("Open…", "Ctrl+O", Action::Open),
-            ("Save", "Ctrl+S", Action::Save),
-            ("Save as…", "", Action::SaveAs),
-            ("Save as template…", "", Action::SaveAsTemplate),
-        ] {
-            if nav_item(&mut nav, label, &crate::keys(key), false).clicked() {
-                action = Some(a);
-            }
-        }
-        nav.add_space(8.0);
-        nav.separator();
-        nav.add_space(8.0);
-        for (label, page) in [
-            ("Recent", Page::Recent),
-            ("New from template", Page::Templates),
-            ("Export", Page::Export),
-            ("Settings", Page::Settings),
-        ] {
-            if nav_item(&mut nav, label, "", self.file_page == page).clicked() {
-                self.file_page = page;
-            }
-        }
+        // above the version at the bottom; a low window scrolls
+        let height = nav_rect.height() - 14.0 - 48.0;
+        egui::ScrollArea::vertical()
+            .id_salt("vnomen-file-commands")
+            .max_height(height)
+            .auto_shrink(false)
+            .show(&mut nav, |nav| {
+                nav.spacing_mut().item_spacing.y = 2.0;
+                if nav_item(nav, "←  Back to worksheet", "Esc", false).clicked() {
+                    action = Some(Action::ToggleBackstage);
+                }
+                nav.add_space(10.0);
+                for (label, key, a) in [
+                    ("New", "Ctrl+N", Action::New),
+                    ("Open…", "Ctrl+O", Action::Open),
+                    ("Save", "Ctrl+S", Action::Save),
+                    ("Save as…", "", Action::SaveAs),
+                    ("Save as template…", "", Action::SaveAsTemplate),
+                ] {
+                    if nav_item(nav, label, &crate::keys(key), false).clicked() {
+                        action = Some(a);
+                    }
+                }
+                nav.add_space(8.0);
+                nav.separator();
+                nav.add_space(8.0);
+                for (label, page) in [
+                    ("Recent", Page::Recent),
+                    ("New from template", Page::Templates),
+                    ("Export", Page::Export),
+                    ("Settings", Page::Settings),
+                ] {
+                    if nav_item(nav, label, "", self.file_page == page).clicked() {
+                        self.file_page = page;
+                    }
+                }
+            });
         let version = egui::Rect::from_min_max(
             nav_rect.left_bottom() + vec2(20.0, -40.0),
             nav_rect.right_bottom(),
@@ -108,7 +116,7 @@ impl VnomenApp {
                         bottom: 24,
                     })
                     .show(ui, |ui| {
-                        ui.set_max_width(620.0);
+                        ui.set_max_width(ui.available_width().min(620.0));
                         let a = match self.file_page {
                             Page::Recent => self.recent_page(ui),
                             Page::Templates => {
@@ -311,19 +319,28 @@ fn card(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
 
 /// One setting: its name and a note on the left, the control on the right.
 fn setting(ui: &mut Ui, name: &str, note: &str, control: impl FnOnce(&mut Ui)) {
+    let text = |ui: &mut Ui| {
+        ui.label(RichText::new(name).size(14.5));
+        ui.add(
+            egui::Label::new(
+                RichText::new(note)
+                    .size(12.0)
+                    .color(ui.visuals().weak_text_color()),
+            )
+            .wrap(),
+        );
+    };
+    // no room beside the text: the control goes below it
+    if ui.available_width() < 380.0 {
+        text(ui);
+        ui.horizontal(control);
+        return;
+    }
     ui.horizontal(|ui| {
-        let text_width = (ui.available_width() - 200.0).max(160.0);
+        let text_width = ui.available_width() - 200.0;
         ui.vertical(|ui| {
             ui.set_width(text_width);
-            ui.label(RichText::new(name).size(14.5));
-            ui.add(
-                egui::Label::new(
-                    RichText::new(note)
-                        .size(12.0)
-                        .color(ui.visuals().weak_text_color()),
-                )
-                .wrap(),
-            );
+            text(ui);
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), control);
     });

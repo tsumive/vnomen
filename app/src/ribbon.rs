@@ -246,6 +246,12 @@ impl Ribbon {
 
         // ── Tab strip ───────────────────────────────────────────────
         ui.horizontal(|ui| {
+            // a window too narrow for all the tabs: closer together
+            let narrow = ui.available_width() < TABS_WIDTH;
+            if narrow {
+                ui.spacing_mut().button_padding.x = 3.0;
+                ui.spacing_mut().item_spacing.x = 3.0;
+            }
             let file = egui::Button::new(RichText::new("  File  ").color(Color32::WHITE).strong())
                 .fill(crate::palette::main_button())
                 .corner_radius(3);
@@ -255,7 +261,7 @@ impl Ribbon {
             ui.add_space(6.0);
             for tab in Tab::ALL {
                 let selected = self.tab == tab && !c.backstage_open;
-                let text = RichText::new(tab.label()).size(14.0);
+                let text = RichText::new(tab.label()).size(if narrow { 13.5 } else { 14.0 });
                 let r = ui.selectable_label(selected, text);
                 if r.clicked() {
                     self.tab = tab;
@@ -357,6 +363,9 @@ impl Ribbon {
         action
     }
 }
+
+/// Width of the row of tabs at its normal spacing.
+const TABS_WIDTH: f32 = 725.0;
 
 /// The arrow over the left or right end of a tab that does not fit.
 fn ribbon_end(ui: &mut Ui, body: Rect, arrow: Arrow) -> bool {

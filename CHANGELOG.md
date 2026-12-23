@@ -27,6 +27,12 @@ All notable changes to vNomen. Downloads for each version are on the
 - Auto-save: a second untitled worksheet no longer overwrites the saved copy of the first one.
 - Saving a file that another program or window has changed asks first, and auto-save leaves it alone.
 - The Syntax panel was cut off at its left side.
+- Undo takes back a new text region in one step, the room made for a new region, the first thing typed in a new
+  worksheet, and changes of decimals and units. Clicking an empty spot of the page no longer clears Redo.
+- The window no longer stands still for many seconds when a recent file is on a network drive that is gone.
+- Linux and macOS: saving no longer replaces a read-only file. A failed save leaves no temporary file behind.
+- Save as PDF warns about regions wider than the sheet, and leaves out the hint of an empty plot.
+- Small windows and display scales up to 200 %: every ribbon tab, File command and dialog button can be reached.
 - Crash reports no longer call the local time UTC.
 
 ## 0.4.0

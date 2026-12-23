@@ -653,6 +653,14 @@ impl VnomenApp {
             .filter(|r| r.kind == engine::ResultKind::Error)
             .count();
         let overlaps = self.overlapping.len();
+        let sheet = PageGeom::of(&self.ws.page, true);
+        let edge = sheet.width - sheet.margin_left;
+        let cut = self
+            .region_rects
+            .values()
+            .filter(|r| r.max.x > edge + 1.0)
+            .count();
+        let screen = ctx.content_rect();
         let shown = dialogs::dialog(ctx, "Save as PDF", egui::vec2(880.0, 600.0))
             .open(&mut open)
             .resizable(true)
@@ -662,6 +670,8 @@ impl VnomenApp {
                 ui.horizontal_top(|ui| {
                     ui.vertical(|ui| {
                         ui.set_width(440.0);
+                        // the buttons stay in sight in a low window
+                        egui::ScrollArea::vertical().id_salt("vnomen-pdf-settings").max_height((screen.height() - 110.0).max(150.0)).show(ui, |ui| {
                         settings_ui(ui, &mut p.settings, count, current, &mut page_setup, errors, overlaps);
                         if !paged {
                             ui.add_space(4.0);
@@ -687,6 +697,11 @@ impl VnomenApp {
                             };
                             ui.colored_label(warn, format!("⚠ {} overlap{}: {what}.", dialogs::count(overlaps, "region"), if overlaps == 1 { "s" } else { "" }));
                         }
+                        if cut > 0 {
+                            ui.add_space(4.0);
+                            ui.colored_label(warn, format!("⚠ {} wider than the sheet: the rest is cut off. Move or split {}, or choose larger paper.", if cut == 1 { "1 region is".into() } else { format!("{cut} regions are") }, if cut == 1 { "it" } else { "them" }));
+                        }
+                        });
                         ui.add_space(10.0);
                         ui.horizontal(|ui| {
                             let save = dialogs::main_button("Save PDF…");
@@ -1460,9 +1475,11 @@ fn settings_ui(
 }
 
 fn preview_ui(ui: &mut Ui, p: &mut PrintDialog, sheets: &[OutSheet]) {
+    let screen = ui.ctx().content_rect();
     let avail = vec2(
-        ui.available_width().max(300.0),
-        (ui.available_height() - 40.0).max(380.0),
+        ui.available_width()
+            .max(300.0_f32.min(screen.width() - 500.0)),
+        (ui.available_height() - 40.0).max(380.0_f32.min(screen.height() - 120.0)),
     );
     let n = sheets.len();
     p.shown = p.shown.min(n.saturating_sub(1));

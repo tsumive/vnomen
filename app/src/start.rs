@@ -2,6 +2,11 @@
 //! just the logo, two big buttons (New, Open), the worksheets opened recently
 //! and a word on the name.
 
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, FontId, ImageSource, Rect, RichText, Sense, Stroke,
     StrokeKind, Ui, Vec2, vec2,
@@ -198,10 +203,39 @@ fn big_button(
     resp
 }
 
+/// Is `path` there? Looked up beside the window, because a network drive that is
+/// gone takes many seconds to answer; until the answer comes, the last one
+/// counts (at first: yes).
+fn is_there(ctx: &egui::Context, path: &Path) -> bool {
+    /// The last answer, and when it was asked for (`None`: an answer is on its way).
+    type Known = HashMap<PathBuf, (bool, Option<Instant>)>;
+    static KNOWN: LazyLock<Mutex<Known>> = LazyLock::new(Mutex::default);
+    const FRESH: Duration = Duration::from_secs(5);
+    let known = || KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    let last = known().get(path).copied();
+    let there = last.is_none_or(|(there, _)| there);
+    let ask = match last {
+        None => true,
+        Some((_, at)) => at.is_some_and(|t| t.elapsed() > FRESH),
+    };
+    if ask {
+        known().insert(path.to_path_buf(), (there, None));
+        let (path, ctx) = (path.to_path_buf(), ctx.clone());
+        std::thread::spawn(move || {
+            let now = path.exists();
+            known().insert(path, (now, Some(Instant::now())));
+            if now != there {
+                ctx.request_repaint();
+            }
+        });
+    }
+    there
+}
+
 /// One recent worksheet: its name as a link, the folder under it. A file
 /// that is no longer there is greyed out.
 pub(crate) fn recent_row(ui: &mut Ui, path: &std::path::Path, width: f32) -> egui::Response {
-    let there = path.exists();
+    let there = is_there(ui.ctx(), path);
     let name = files::display_name(Some(path));
     let dir = path
         .parent()
@@ -457,4 +491,21 @@ fn soft_disc(
         }
     }
     painter.add(mesh);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_file_is_found_out_without_waiting() {
+        let ctx = egui::Context::default();
+        let gone = std::env::temp_dir().join("vnomen-no-such-file.vnomen");
+        assert!(is_there(&ctx, &gone), "not known yet");
+        let start = Instant::now();
+        while is_there(&ctx, &gone) {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
 }

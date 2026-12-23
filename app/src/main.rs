@@ -206,6 +206,8 @@ pub struct VnomenApp {
     pub(crate) focus_next: Option<u64>,
     /// Worksheet as it was when the current text edit started (for undo).
     pub(crate) edit_snapshot: Option<Worksheet>,
+    /// Something else changed during an edit: take a new `edit_snapshot`.
+    pub(crate) snapshot_due: bool,
     pub(crate) dirty: bool,
     /// Region currently shown as a text box (being typed into).
     pub(crate) editing: Option<u64>,
@@ -400,6 +402,7 @@ impl VnomenApp {
             box_start: None,
             focus_next: None,
             edit_snapshot: None,
+            snapshot_due: false,
             dirty: true,
             editing: None,
             editor: None,
@@ -574,7 +577,21 @@ impl VnomenApp {
     }
 
     /// Save the current worksheet so the next change can be undone.
+    /// While a region is being edited, what was typed so far becomes a step of
+    /// its own first, so that the steps stay in order.
     pub(crate) fn push_undo(&mut self, before: Worksheet) {
+        if let Some(typed) = self.edit_snapshot.take() {
+            if canvas::regions_differ(&typed, &before) {
+                self.record_undo(typed);
+            }
+            self.snapshot_due = true;
+        }
+        self.record_undo(before);
+    }
+
+    fn record_undo(&mut self, mut before: Worksheet) {
+        // an empty region being typed in is not worth coming back to
+        before.regions.retain(|r| !canvas::is_blank(&r.kind));
         self.undo.push(before);
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);
@@ -844,12 +861,14 @@ impl VnomenApp {
                 self.prefs.save();
             }
             Action::Decimals(n) => {
+                self.page_undo(ctx);
                 self.ws.format.decimals = n;
                 self.prefs.format.decimals = n;
                 self.prefs.save();
                 self.dirty = true;
             }
             Action::UnitSystem(u) => {
+                self.page_undo(ctx);
                 self.ws.format.units = u;
                 self.prefs.format.units = u;
                 self.prefs.save();
@@ -857,10 +876,12 @@ impl VnomenApp {
             }
             Action::Undo => {
                 self.stop_editing();
+                self.prune_empty(None);
                 self.undo();
             }
             Action::Redo => {
                 self.stop_editing();
+                self.prune_empty(None);
                 self.redo();
             }
             Action::Delete => self.delete_selection(),
@@ -1201,7 +1222,11 @@ impl VnomenApp {
             )
             .show(ui, |ui| {
                 let rc = RibbonContext {
-                    can_undo: !self.undo.is_empty(),
+                    can_undo: !self.undo.is_empty()
+                        || self
+                            .edit_snapshot
+                            .as_ref()
+                            .is_some_and(|typed| canvas::regions_differ(typed, &self.ws)),
                     can_redo: !self.redo.is_empty(),
                     has_selection: self.selected.is_some() || !self.group.is_empty(),
                     auto_calc: self.auto_calc,
@@ -1272,7 +1297,7 @@ impl VnomenApp {
                 let msg = loading.clone().unwrap_or_else(|| self.status_text(ui.ctx()));
                 let h = ui.spacing().interact_size.y;
                 // narrower in a narrow window, where the counts matter more
-                let slot = (ui.available_width() - 440.0).clamp(90.0, 360.0);
+                let slot = (ui.available_width() - 440.0).clamp(60.0, 360.0);
                 ui.allocate_ui_with_layout(egui::vec2(slot, h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.set_min_width(slot);
                     if loading.is_some() {
@@ -1434,6 +1459,13 @@ fn script_action(name: &str) -> Option<Action> {
         "names" => Action::NamesWindow,
         "help" => Action::ToggleHelp,
         "conversion" => Action::ConversionTable,
+        "redo" => Action::Redo,
+        "save" => Action::Save,
+        "new" => Action::New,
+        "decimals" => Action::Decimals(2),
+        "unitsystem" => Action::UnitSystem(engine::units::UnitSystem::ALL[1]),
+        "matrix" => Action::InsertMatrix { rows: 2, cols: 2 },
+        "reset" => Action::PlotReset,
         "plotoptions" => Action::PlotOptions,
         "plotcopy" => Action::PlotCopy,
         "pagesetup" => Action::PageSetup,

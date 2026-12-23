@@ -137,15 +137,7 @@ fn paint(
         }
     }
 
-    if data.traces.is_empty() {
-        painter.text(
-            area.center(),
-            Align2::CENTER_CENTER,
-            "click, then type functions of x",
-            font,
-            visuals.weak_text_color(),
-        );
-    } else if spec.legend {
+    if spec.legend {
         let mut y = area.min.y + 6.0 * z;
         for (k, t) in data.traces.iter().enumerate() {
             let (label, color) = match &t.error {
@@ -409,6 +401,16 @@ impl VnomenApp {
         let placed = Placed::new(outer, spec, data, z);
         let area = placed.area();
         paint(ui.painter(), &placed, spec, data, ui.visuals());
+        // what to do with an empty plot: not on paper
+        if !self.printing && data.is_some_and(|d| d.traces.is_empty()) {
+            ui.painter().text(
+                area.center(),
+                Align2::CENTER_CENTER,
+                "click, then type functions of x",
+                FontId::proportional(11.0 * z),
+                ui.visuals().weak_text_color(),
+            );
+        }
 
         let editing = self.editing == Some(id);
         let selected = self.is_selected(id);

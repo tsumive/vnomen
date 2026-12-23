@@ -70,6 +70,20 @@ export; read-only files and folders, a full disk, a missing network drive; names
 accents in paths; undo and redo after every kind of edit; a table or plot with no data; very long formulas;
 display scales from 100 % to 200 %; light and dark. Add what turns up to this list, with a test for each fix.
 
+What the sweep found, all fixed (`tools/undo_check.py`, `tools/shot_check.py` and unit tests cover them, except
+where noted):
+
+- [x] Undo: a new text region took two steps and left an empty one behind; room made for a new region, the first
+      typing in a new worksheet, and changes of decimals and units could not be undone; a click on the empty page
+      cleared Redo.
+- [x] A recent file on a server that does not answer stopped the window for 21 s at a time.
+- [x] Linux and macOS: Save replaced a read-only file. A failed write could leave a `.tmp~` file.
+- [x] Save as PDF cut wide regions without a word, and printed the hint of an empty plot (checked by eye).
+- [x] At 640 × 420, the smallest window: tabs, File commands, settings and the Save PDF button out of reach.
+
+Known limits: a region wider than the sheet is cut (there is a warning now); opening or saving a file on a
+server that does not answer still waits for it. A really full disk was not tried.
+
 Done when: every item above is fixed with a test, or listed as a known limit.
 
 ## Phase 2: polish (M)

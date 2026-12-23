@@ -72,7 +72,7 @@ impl VnomenApp {
                 });
                 ui.add_space(4.0);
                 let needle = w.filter.trim().to_lowercase();
-                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
                     egui::Grid::new("conv-grid").striped(true).spacing([14.0, 4.0]).show(ui, |ui| {
                         for h in ["Quantity", "Metric", "", "US customary", "", ""] {
                             ui.label(RichText::new(h).strong());

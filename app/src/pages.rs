@@ -463,9 +463,9 @@ impl VnomenApp {
         }
     }
 
-    /// Before the page or its header changes: an undo step, one for changes in
+    /// Before the page, its header or the number format changes: an undo step, one for changes in
     /// quick succession.
-    fn page_undo(&mut self, ctx: &egui::Context) {
+    pub(crate) fn page_undo(&mut self, ctx: &egui::Context) {
         let now = ctx.input(|i| i.time);
         let last = self.page_setup.changed_at.replace(now);
         if last.is_none_or(|t| now - t > UNDO_PAUSE) {

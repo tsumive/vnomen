@@ -79,6 +79,10 @@ impl Problem {
                 "Check that the file is still there and that you are allowed to open it.",
             ),
             (
+                "file is read-only",
+                "Save it under another name (File → Save as), or allow changes to it in the file's properties.",
+            ),
+            (
                 "cannot write",
                 "Check that the folder is still there, is not read-only and has space left, and that no other \
                  program has the file open. Or save under another name or in another folder.",
@@ -253,6 +257,8 @@ fn dim(ctx: &egui::Context, name: &str) {
 pub(crate) fn dialog<'a>(ctx: &egui::Context, title: &'a str, size: Vec2) -> egui::Window<'a> {
     dim(ctx, title);
     let screen = ctx.content_rect();
+    // no larger than the window, with its title and frame
+    let size = size.min(screen.size() - egui::vec2(28.0, 60.0));
     let at = screen.center() - size / 2.0;
     egui::Window::new(title)
         .order(egui::Order::Foreground)
