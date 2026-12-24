@@ -257,6 +257,48 @@ fn cursor_at(i: usize, next_row: bool) -> CCursor {
     c
 }
 
+/// Size of a sub- or superscript, and how far its baseline is above or below
+/// that of the text beside it, as parts of the size of that text.
+const SCRIPT_SIZE: f32 = 0.66;
+const SUPER_UP: f32 = 0.36;
+const SUB_DOWN: f32 = 0.16;
+
+/// Where a font has its baseline below the top of its line, and the height of
+/// that line.
+fn font_metrics(ctx: &egui::Context, font: &FontId) -> (f32, f32) {
+    let g = ctx.fonts_mut(|f| f.layout_no_wrap("x".into(), font.clone(), Color32::BLACK));
+    let glyph = g.rows.first().and_then(|r| r.row.glyphs.first());
+    glyph.map_or((font.size, font.size * 1.25), |g| {
+        let ascent = g.font_face_ascent + 0.5 * (g.font_height - g.font_face_height);
+        (ascent, g.font_height)
+    })
+}
+
+/// The line height and alignment that put small text `up` above the baseline
+/// (below it when negative) of the text it belongs to. egui has no setting for
+/// that: it centres text in its own line height and lines that height up with
+/// the top or the bottom of the row. `font` and `small` are [`font_metrics`],
+/// `line` the line height of the text, `tallest` that of the row. The result is
+/// not taller than the row, so that the lines keep their distance.
+fn script_line(
+    font: (f32, f32),
+    small: (f32, f32),
+    line: f32,
+    up: f32,
+    tallest: f32,
+) -> (f32, Align) {
+    // the baseline above the bottom of the row, for the text and the small text
+    let base = line - font.0 - 0.5 * (line - font.1);
+    let bottom = 2.0 * (base + up + small.0) - small.1;
+    if bottom <= tallest {
+        (bottom, Align::BOTTOM)
+    } else {
+        // from the top
+        let y = tallest - base - up;
+        (2.0 * (y - small.0) + small.1, Align::TOP)
+    }
+}
+
 impl TextLayout {
     fn para_at_index(&self, idx: usize) -> Option<&Para> {
         self.paras
@@ -413,6 +455,7 @@ impl VnomenApp {
         z: f32,
         color: Color32,
         spacing: f32,
+        tallest: f32,
     ) -> Look {
         let size = style.size.unwrap_or(TEXT_SIZE) * PT * z;
         let family = self.text_face(ctx, style);
@@ -424,12 +467,24 @@ impl VnomenApp {
         }
         match style.script {
             Script::Super | Script::Sub => {
-                look.font_id = FontId::new(size * 0.66, family);
-                look.valign = if style.script == Script::Super {
-                    Align::TOP
+                let up = if style.script == Script::Super {
+                    SUPER_UP
                 } else {
-                    Align::BOTTOM
+                    -SUB_DOWN
                 };
+                look.font_id = FontId::new(size * SCRIPT_SIZE, family);
+                let line = look
+                    .line_height
+                    .unwrap_or_else(|| ctx.fonts_mut(|f| f.row_height(&base)));
+                let (height, valign) = script_line(
+                    font_metrics(ctx, &base),
+                    font_metrics(ctx, &look.font_id),
+                    line,
+                    up * size,
+                    tallest,
+                );
+                look.line_height = Some(height);
+                look.valign = valign;
             }
             Script::Normal => {}
         }
@@ -437,6 +492,14 @@ impl VnomenApp {
             look.underline = Stroke::new((size / 15.0).max(1.0), color);
         }
         look
+    }
+
+    /// The height of a line of text in this style (of the text it belongs to,
+    /// for a sub- or superscript).
+    fn line_height(&mut self, ctx: &egui::Context, style: &TextStyle, z: f32, spacing: f32) -> f32 {
+        let size = style.size.unwrap_or(TEXT_SIZE) * PT * z;
+        let font = FontId::new(size, self.text_face(ctx, style));
+        ctx.fonts_mut(|f| f.row_height(&font)) * spacing
     }
 
     /// Lay out a text region at zoom `z`.
@@ -467,13 +530,27 @@ impl VnomenApp {
                 _ => Align::LEFT,
             };
             job.justify = ps.align == TextAlign::Justify;
+            // sub- and superscripts are placed in the height of the line
+            let here = &styles[start..start + len];
+            let mut tallest: f32 = 0.0;
+            if here.iter().any(|s| s.script != Script::Normal) {
+                for (i, s) in here.iter().enumerate() {
+                    if i == 0 || here[i - 1] != *s {
+                        tallest = tallest.max(self.line_height(ctx, s, z, ps.spacing));
+                    }
+                }
+                if here[0].script != Script::Normal {
+                    job.first_row_min_height = self.line_height(ctx, &here[0], z, ps.spacing);
+                }
+            }
             if len == 0 {
                 // an empty paragraph still has the height of a line
                 let s = styles
                     .get(start.saturating_sub(1))
                     .cloned()
                     .unwrap_or_default();
-                let look = self.look(ctx, &s, z, color, ps.spacing);
+                let tallest = self.line_height(ctx, &s, z, ps.spacing);
+                let look = self.look(ctx, &s, z, color, ps.spacing, tallest);
                 job.append("", 0.0, look);
             }
             let mut i = start;
@@ -482,7 +559,7 @@ impl VnomenApp {
                 while j < start + len && styles[j] == styles[i] {
                     j += 1;
                 }
-                let look = self.look(ctx, &styles[i], z, color, ps.spacing);
+                let look = self.look(ctx, &styles[i], z, color, ps.spacing, tallest);
                 job.append(&chars[i..j].iter().collect::<String>(), 0.0, look);
                 i = j;
             }
@@ -1223,5 +1300,33 @@ impl VnomenApp {
             change(s, on);
         }
         self.store_doc(id, doc);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Small text is `up` above the baseline beside it at any line spacing, and
+    /// does not make the row taller.
+    #[test]
+    fn scripts_are_off_the_baseline() {
+        let (font, small) = ((16.0, 20.0), (10.5, 13.0));
+        // as egui places a glyph: from the top of the row to its baseline
+        let place = |(ascent, height): (f32, f32), line: f32, align: Align, row: f32| {
+            ascent + align.to_factor() * (row - line) + 0.5 * (line - height)
+        };
+        for spacing in [1.0, 1.15, 1.5, 2.0] {
+            let line = font.1 * spacing;
+            for row in [line, line + 3.0, line + 30.0] {
+                for up in [SUPER_UP * 16.0, -SUB_DOWN * 16.0] {
+                    let (h, align) = script_line(font, small, line, up, row);
+                    let beside = place(font, line, Align::BOTTOM, row);
+                    let y = place(small, h, align, row);
+                    assert!((beside - y - up).abs() < 1e-3, "{spacing} {row} {up}: {y}");
+                    assert!(h <= row, "{spacing} {row} {up}: {h}");
+                }
+            }
+        }
     }
 }

@@ -32,6 +32,8 @@ surface or contour plot needs 0.6.0 or newer; all others keep their format.
 
 ### Fixed
 - The name of a section can be typed again: a click into the field closed the menu. Renaming is one step for Undo.
+- Subscripts and superscripts in text are low and high beside the text, at every line spacing. They were small letters
+  in the middle of the line.
 
 ## 0.5.1
 

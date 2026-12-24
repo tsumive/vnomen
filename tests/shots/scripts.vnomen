@@ -1,0 +1,490 @@
+{
+ "app": "vNomen",
+ "file_version": 2,
+ "regions": [
+  {
+   "id": 1,
+   "x": 0,
+   "y": 0,
+   "kind": {
+    "type": "text",
+    "text": "Hx area As,min = 5 cm2 and fc′ gq",
+    "format": {
+     "runs": [
+      {
+       "start": 9,
+       "end": 14,
+       "script": "sub"
+      },
+      {
+       "start": 21,
+       "end": 22,
+       "script": "super"
+      },
+      {
+       "start": 28,
+       "end": 29,
+       "script": "sub"
+      },
+      {
+       "start": 29,
+       "end": 30,
+       "script": "super"
+      }
+     ],
+     "paragraphs": [
+      {
+       "spacing": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 2,
+   "x": 0,
+   "y": 45,
+   "kind": {
+    "type": "text",
+    "text": "Hx area As,min = 5 cm2 and fc′ gq",
+    "format": {
+     "runs": [
+      {
+       "start": 9,
+       "end": 14,
+       "script": "sub",
+       "underline": true
+      },
+      {
+       "start": 21,
+       "end": 22,
+       "script": "super",
+       "underline": true
+      },
+      {
+       "start": 28,
+       "end": 29,
+       "script": "sub",
+       "underline": true
+      },
+      {
+       "start": 29,
+       "end": 30,
+       "script": "super",
+       "underline": true
+      }
+     ],
+     "paragraphs": [
+      {
+       "spacing": 1.15
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 3,
+   "x": 0,
+   "y": 95,
+   "kind": {
+    "type": "text",
+    "text": "Hx area As,min = 5 cm2 and fc′ gq",
+    "format": {
+     "runs": [
+      {
+       "start": 9,
+       "end": 14,
+       "script": "sub"
+      },
+      {
+       "start": 21,
+       "end": 22,
+       "script": "super"
+      },
+      {
+       "start": 28,
+       "end": 29,
+       "script": "sub"
+      },
+      {
+       "start": 29,
+       "end": 30,
+       "script": "super"
+      }
+     ],
+     "paragraphs": [
+      {
+       "spacing": 1.5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 4,
+   "x": 0,
+   "y": 150,
+   "kind": {
+    "type": "text",
+    "text": "Hx area As,min = 5 cm2 and fc′ gq",
+    "format": {
+     "runs": [
+      {
+       "start": 9,
+       "end": 14,
+       "script": "sub"
+      },
+      {
+       "start": 21,
+       "end": 22,
+       "script": "super"
+      },
+      {
+       "start": 28,
+       "end": 29,
+       "script": "sub"
+      },
+      {
+       "start": 29,
+       "end": 30,
+       "script": "super"
+      }
+     ],
+     "paragraphs": [
+      {
+       "spacing": 2
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 5,
+   "x": 0,
+   "y": 220,
+   "kind": {
+    "type": "text",
+    "text": "Hx area As,min = 5 cm2 and fc′ gq",
+    "format": {
+     "runs": [
+      {
+       "start": 0,
+       "end": 9,
+       "size": 24
+      },
+      {
+       "start": 9,
+       "end": 14,
+       "script": "sub",
+       "size": 24
+      },
+      {
+       "start": 14,
+       "end": 21,
+       "size": 24
+      },
+      {
+       "start": 21,
+       "end": 22,
+       "script": "super",
+       "size": 24
+      },
+      {
+       "start": 22,
+       "end": 28,
+       "size": 24
+      },
+      {
+       "start": 28,
+       "end": 29,
+       "script": "sub",
+       "size": 24
+      },
+      {
+       "start": 29,
+       "end": 30,
+       "script": "super",
+       "size": 24
+      },
+      {
+       "start": 30,
+       "end": 33,
+       "size": 24
+      }
+     ],
+     "paragraphs": [
+      {
+       "spacing": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 6,
+   "x": 0,
+   "y": 280,
+   "kind": {
+    "type": "text",
+    "text": "Hx area As,min = 5 cm2 and fc′ gq",
+    "format": {
+     "runs": [
+      {
+       "start": 0,
+       "end": 9,
+       "size": 24
+      },
+      {
+       "start": 9,
+       "end": 14,
+       "script": "sub",
+       "size": 24
+      },
+      {
+       "start": 14,
+       "end": 21,
+       "size": 24
+      },
+      {
+       "start": 21,
+       "end": 22,
+       "script": "super",
+       "size": 24
+      },
+      {
+       "start": 22,
+       "end": 28,
+       "size": 24
+      },
+      {
+       "start": 28,
+       "end": 29,
+       "script": "sub",
+       "size": 24
+      },
+      {
+       "start": 29,
+       "end": 30,
+       "script": "super",
+       "size": 24
+      },
+      {
+       "start": 30,
+       "end": 33,
+       "size": 24
+      }
+     ],
+     "paragraphs": [
+      {
+       "spacing": 1.5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 8,
+   "x": 0,
+   "y": 390,
+   "kind": {
+    "type": "text",
+    "text": "Big cm2 and As",
+    "format": {
+     "runs": [
+      {
+       "start": 0,
+       "end": 4,
+       "size": 28
+      },
+      {
+       "start": 6,
+       "end": 7,
+       "script": "super"
+      },
+      {
+       "start": 13,
+       "end": 14,
+       "script": "sub"
+      }
+     ],
+     "paragraphs": [
+      {
+       "spacing": 1.15
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 9,
+   "x": 0,
+   "y": 470,
+   "kind": {
+    "type": "text",
+    "text": "only",
+    "format": {
+     "runs": [
+      {
+       "start": 0,
+       "end": 4,
+       "script": "super"
+      }
+     ],
+     "paragraphs": [
+      {
+       "spacing": 1.15
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 10,
+   "x": 60,
+   "y": 470,
+   "kind": {
+    "type": "text",
+    "text": "only",
+    "format": {
+     "runs": [
+      {
+       "start": 0,
+       "end": 4,
+       "script": "sub"
+      }
+     ],
+     "paragraphs": [
+      {
+       "spacing": 1.15
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 11,
+   "x": 120,
+   "y": 470,
+   "kind": {
+    "type": "text",
+    "text": "plain",
+    "format": {
+     "runs": [],
+     "paragraphs": [
+      {
+       "spacing": 1.15
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 12,
+   "x": 0,
+   "y": 520,
+   "kind": {
+    "type": "text",
+    "text": "Hx area As,min = 5 cm2 and fc′ gqHx area As,min = 5 cm2 and fc′ gqHx area As,min = 5 cm2 and fc′ gqHx area As,min = 5 cm2 and fc′ gq",
+    "format": {
+     "runs": [
+      {
+       "start": 9,
+       "end": 14,
+       "script": "sub"
+      },
+      {
+       "start": 21,
+       "end": 22,
+       "script": "super"
+      },
+      {
+       "start": 28,
+       "end": 29,
+       "script": "sub"
+      },
+      {
+       "start": 29,
+       "end": 30,
+       "script": "super"
+      },
+      {
+       "start": 42,
+       "end": 47,
+       "script": "sub"
+      },
+      {
+       "start": 54,
+       "end": 55,
+       "script": "super"
+      },
+      {
+       "start": 61,
+       "end": 62,
+       "script": "sub"
+      },
+      {
+       "start": 62,
+       "end": 63,
+       "script": "super"
+      },
+      {
+       "start": 75,
+       "end": 80,
+       "script": "sub"
+      },
+      {
+       "start": 87,
+       "end": 88,
+       "script": "super"
+      },
+      {
+       "start": 94,
+       "end": 95,
+       "script": "sub"
+      },
+      {
+       "start": 95,
+       "end": 96,
+       "script": "super"
+      },
+      {
+       "start": 108,
+       "end": 113,
+       "script": "sub"
+      },
+      {
+       "start": 120,
+       "end": 121,
+       "script": "super"
+      },
+      {
+       "start": 127,
+       "end": 128,
+       "script": "sub"
+      },
+      {
+       "start": 128,
+       "end": 129,
+       "script": "super"
+      }
+     ],
+     "paragraphs": [
+      {
+       "spacing": 1.15
+      }
+     ],
+     "width": 300
+    }
+   }
+  },
+  {
+   "id": 7,
+   "x": 0,
+   "y": 350,
+   "kind": {
+    "type": "math",
+    "source": "A_smin := 5 cm^2"
+   }
+  }
+ ]
+}
