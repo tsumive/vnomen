@@ -3,7 +3,10 @@
     cargo build --release -p app --target-dir target/soak
     python tools/soak_check.py [--minutes 240] [--log folder]
 
-Two windows run at the same time (not shown, see hidden.py):
+Three windows run at the same time (not shown, see hidden.py), each drawing in another way: "back" as
+vNomen does by itself (Vulkan on Windows), "free" with DirectX 12, and "low" as "back" on the low-power
+graphics chip. When the graphics card is lost (see docs/PLAN-1.0.md, phase 1) that is noted with the time,
+what was unsaved must have been kept, and the window starts again:
 
 - "back": edits from undo_check.py in random order, each undone, redone and undone
   again, then saved. Every saved file must be the worksheet it started with.
@@ -108,20 +111,38 @@ def content(path: Path) -> dict:
     return {k: v for k, v in sheet.items() if k not in ("next_id", "file_version")}
 
 
+DRAWN = {"back": {}, "free": {"WGPU_BACKEND": "dx12"}, "low": {"WGPU_POWER_PREF": "low"}}
+
+
 def soak(name: str, exe: Path, cli: Path, folder: Path, log: Path, minutes: float) -> list[str]:
-    folder.mkdir()
+    """One window after the other until the time is over; a lost graphics card is no failure of its own."""
+    end, lost, problems = time.time() + minutes * 60, [], []
+    while (left := (end - time.time()) / 60) > 0.2 and not problems:
+        part = folder / str(len(lost))
+        part.mkdir(parents=True)
+        problems, card = window(name, exe, cli, part, log, left, len(lost))
+        if not card:
+            break
+        lost.append(card)
+        print(f"lost {name}: {card}", flush=True)
+    if lost:
+        print(f"     {name}: the graphics card was lost {len(lost)} times", flush=True)
+    return problems
+
+
+def window(name: str, exe: Path, cli: Path, folder: Path, log: Path, minutes: float, part: int) -> tuple[list[str], str]:
     sheet, keys = folder / "sheet.vnomen", folder / "keys.txt"
     # written by vNomen itself, so that it has the defaults that the file leaves out
     subprocess.run([str(cli), "export", str(ROOT / "tests/shots/report.vnomen"), str(sheet)], check=True, capture_output=True)
     first = content(sheet)
     seed = random.randrange(10**6)
-    script = (back if name == "back" else free)(random.Random(seed), int(minutes * 60) + 200)
+    script = (free if name == "free" else back)(random.Random(seed), int(minutes * 60) + 200)
     keys.write_text(script, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if not k.startswith("VNOMEN_")}
     env |= {"APPDATA": str(folder), "XDG_CONFIG_HOME": str(folder), "HOME": str(folder)}
     env |= {"VNOMEN_OPEN": str(sheet), "VNOMEN_STEPS": "1", "VNOMEN_KEYS": f"@{keys}"}
     env |= {"VNOMEN_SHOT_AFTER": str(minutes * 60), "VNOMEN_SCREENSHOT": str(log / f"{name}.png")}
-    env |= {"VNOMEN_STATUS": str(folder / "status.txt")} if minutes < 1 else {}
+    env |= DRAWN[name] | ({"VNOMEN_FPS": "1"} if minutes < 1.1 else {})
     if name == "free":
         env |= {"VNOMEN_MOTION": "1", "VNOMEN_ASYNC": "1"}
     saves, wrong, problems, table = 0, [], [], []
@@ -135,21 +156,27 @@ def soak(name: str, exe: Path, cli: Path, folder: Path, log: Path, minutes: floa
             if now - noted >= 60 or not table:
                 noted = now
                 table.append((round((now - start) / 60, 1), *memory(p), saves, len(wrong)))
-                with open(log / f"{name}.csv", "w", newline="") as f:
+                with open(log / f"{name}-{part}.csv", "w", newline="") as f:
                     csv.writer(f).writerows([("minute", "private MB", "handles", "saves", "wrong"), *table])
             if sheet.exists() and sheet.stat().st_mtime_ns != seen:
                 seen, saved, saves = sheet.stat().st_mtime_ns, now, saves + 1
                 copy = folder / "copy.vnomen"
+                for attempt in range(5):
+                    try:
+                        shutil.copy(sheet, copy)
+                        break
+                    except PermissionError:
+                        # Windows: it is being replaced at this very moment
+                        time.sleep(0.02)
                 try:
-                    shutil.copy(sheet, copy)
                     now_is = content(copy)
                 except (OSError, ValueError) as e:
                     problems.append(f"save {saves} cannot be read: {e}")
                     continue
-                if name == "back":
+                if name != "free":
                     if now_is != first:
                         wrong.append(saves)
-                        shutil.copy(copy, log / f"back-{saves}.vnomen")
+                        shutil.copy(copy, log / f"{name}-{saves}.vnomen")
                         if len(wrong) > 20:
                             p.kill()
                 elif saves % 10 == 0:
@@ -163,12 +190,21 @@ def soak(name: str, exe: Path, cli: Path, folder: Path, log: Path, minutes: floa
                 break
         code = p.wait()
     lived = (time.time() - start) / 60
+    crashes = folder / "vNomen/crashes"
+    reports = [r.read_text(encoding="utf-8") for r in crashes.glob("crash *.txt")]
+    card = next((line.strip() for r in reports for line in r.splitlines() if "graphics card lost" in line), "")
+    if card:
+        for r in crashes.glob("crash *.txt"):
+            shutil.copy(r, log / f"{name} {r.name}")
+        for kept in crashes.glob("*recovered*.vnomen"):
+            ran = subprocess.run([str(cli), "run", str(kept), "--timeout", "20"], capture_output=True)
+            card += f"; kept worksheet opens: {ran.returncode in (0, 1)}"
+            problems += [] if ran.returncode in (0, 1) else ["the kept worksheet does not open"]
+        code, reports = 0, []
     if code:
         problems.append(f"it ended with {code} after {lived:.1f} min")
         problems.append((folder / "err.txt").read_text(errors="replace")[-1500:])
-    for report in (folder / "vNomen/crashes").glob("crash *.txt"):
-        shutil.copy(report, log)
-        problems.append(report.read_text(encoding="utf-8")[:3000])
+    problems += [r[:3000] for r in reports]
     if wrong:
         problems.append(f"{len(wrong)} of {saves} saves are not the worksheet it started with: {wrong[:10]}")
     q = len(table) // 4
@@ -178,8 +214,8 @@ def soak(name: str, exe: Path, cli: Path, folder: Path, log: Path, minutes: floa
         note = f"memory {early:.0f} MB in the second quarter, {late:.0f} MB in the last; handles {table[q][2]} and {table[-1][2]}"
         if late > early * 1.15:
             problems.append("memory grows")
-    print(f"{'FAIL' if problems else 'ok  '} {name}: {lived:.1f} min, {saves} saves, seed {seed}; {note}", *problems, sep="\n     ")
-    return problems
+    print(f"{'FAIL' if problems else 'ok  '} {name}: {lived:.1f} min, {saves} saves, seed {seed}; {note}", *problems, sep="\n     ", flush=True)
+    return problems, card
 
 
 def main() -> int:
@@ -192,8 +228,8 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="vnomen-soak-", ignore_cleanup_errors=True) as tmp:
         # copies, so that a build in the meantime does not get in the way
         exe, cli = (Path(shutil.copy(f, tmp)) for f in (EXE, CLI))
-        names = [a.only] if a.only else ["back", "free"]
-        with ThreadPoolExecutor(2) as pool:
+        names = [a.only] if a.only else ["back", "free", "low"]
+        with ThreadPoolExecutor(3) as pool:
             jobs = [pool.submit(soak, n, exe, cli, Path(tmp) / n, a.log.resolve(), a.minutes) for n in names]
             return 1 if any([j.result() for j in jobs]) else 0
 

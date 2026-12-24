@@ -150,6 +150,16 @@ Never tried so far. **You** means it needs your hands or programs; each gets a s
 
 What turns up is fixed here. A problem that loses work or gives a wrong number stops the release; others may wait for 1.0.1.
 
+**Claude's part, on 2026-12-24.** What came out of it:
+
+- **Word documents cut off formulas and plots** when a region was close below them: 0.6.0 had this too. Regions are now put
+  in lines and columns by where they really can be. The examples were laid out by Word itself (without a window) and looked
+  at page by page; the check is not automatic, only the arrangement has a test.
+- **An undo that did nothing:** a setting changed within 1.5 s of an undo or another edit joined the step before it. Found by
+  `tools/soak_check.py`, which plays edits, undos and saves for hours; four cases in `tools/undo_check.py` cover it.
+- Notes in three examples touched a formula on web pages, where the math font is wider; moved. PDF and screen were right.
+- Checklists for the other rows: [HAND-CHECKS-1.0.md](HAND-CHECKS-1.0.md).
+
 ## Phase 6: release (S)
 
 - Version 1.0.0, changelog, roadmap, new pictures. The backlog loses *3-D plots*, which shipped in 0.6.
