@@ -99,7 +99,7 @@ cd vnomen-<version>-linux-x86_64
 To add vNomen to your application menu, run `./install.sh` from the same folder. It copies the
 app to `~/.local/bin` and adds a menu entry with the icon; nothing needs root.
 vNomen runs on Wayland and X11. File dialogs use your desktop's portal (GNOME, KDE and
-others), so they look native.
+others), so they look native. Pasting formulas into LibreOffice in a Wayland session is untested.
 
 ### macOS (preview)
 

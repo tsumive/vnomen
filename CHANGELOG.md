@@ -3,7 +3,7 @@
 All notable changes to vNomen. Downloads for each version are on the
 [Releases page](https://github.com/tsumive/vnomen/releases).
 
-## 1.0.0 (not released yet)
+## 1.0.0
 
 The worksheet file, the command line, the JSON lines and the MCP tools are now a promise: what works with 1.0 works with
 every 1.x. See [FILE-FORMAT.md](docs/FILE-FORMAT.md) and [CLI.md](docs/CLI.md).
@@ -36,6 +36,10 @@ every 1.x. See [FILE-FORMAT.md](docs/FILE-FORMAT.md) and [CLI.md](docs/CLI.md).
   names the region.
 
 ### Fixed
+- **Word documents:** a formula or plot with another region close below it could end up in a column too narrow to show
+  it. Regions below each other now share a column, and a note beside a formula is as far down as on the page.
+- A setting changed within a moment of an undo or of another edit could not be undone: decimals, units, paper, header and
+  plot options.
 - `vnomen-cli … | head` no longer ends with a crash message.
 - A crash while the window was painted lost the changes that were not saved. It happened when Windows took the
   graphics card away, for example in a sleeping laptop. The crash report now names the reason.

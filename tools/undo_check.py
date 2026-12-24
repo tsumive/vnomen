@@ -53,6 +53,15 @@ CASES = {
     "matrix": ("{new:420,40}{!matrix}1{esc}", 1, True),
     "paste table": ("{paste:a\\tb\\nc\\td}{wait}{esc}", 1, True),
     "setting while typing": ("{new:420,40}a:=1{!decimals}{wait}+2{esc}{esc}", 3, True),
+    # one step for settings changed quickly, but not across an undo or another edit
+    "two settings": ("{!decimals}{!unitsystem}", 1, True),
+    "setting after an undo": ("{!decimals}{wait}{!undo}{!unitsystem}", 1, True),
+    "setting, edit, setting": ("{!decimals}{wait}{!fsa}{wait}{!unitsystem}", 3, True),
+    "plot option after an undo": (
+        "{move:300,500}{press:300,500}{release:300,500}{wait}{esc}{!plotoptions}{wait}{wait}{click:622,393}{wait}{!undo}{wait}{click:672,393}{wait}",
+        1,
+        True,
+    ),
     # Shift + click adds two regions to the one being typed in, then takes one out
     "shift click": ("{click:440,210}{wait}{sclick:260,265}{wait}{sclick:620,210}{wait}{sclick:260,265}{wait}{del}", 1, True),
     # the name of a section, from its own menu and from the one of its triangle

@@ -270,6 +270,7 @@ Each requirement reads "The system shall …".
 | NFR-PE-5 | Do not draw while nothing changes | Medium | 0.5.1 | `tools/motion_check.py` |
 | NFR-RE-1 | Never leave a half-written file | High | 0.1 | `atomic_write` |
 | NFR-RE-2 | Lose no work in a crash, also when the graphics card is lost | High | 1.0 | `tools/crash_check.py` |
+| NFR-RE-6 | Hours of editing, undoing and saving do not crash, slow down or fill the memory, and every undo restores the worksheet | High | 1.0 | `tools/soak_check.py`, `tools/undo_check.py` |
 | NFR-RE-3 | An error in one region does not stop the later ones | High | 0.1 | `errors_do_not_stop_later_regions` |
 | NFR-RE-4 | Never trust results from a file; calculate them again | High | 0.1 | Inspection |
 | NFR-RE-5 | Give a result or an error for any damaged input, never a crash | High | 1.0 | `damaged_input_never_crashes`, `deep_nesting_is_an_error_not_a_crash` |

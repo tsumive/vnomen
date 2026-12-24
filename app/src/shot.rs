@@ -12,6 +12,10 @@
 //! a person would, instead of all of them in one frame and commands last. Start
 //! with `{new:x,y}` to type math. Needs a late `VNOMEN_SHOT_FRAME`.
 //!
+//! `VNOMEN_KEYS=@keys.txt`: the keys are in this file, for a script too long for
+//! a variable. `VNOMEN_SHOT_AFTER=600`: play for so many seconds, then stop typing
+//! and take the picture, whatever the frame (tools/soak_check.py).
+//!
 //! `VNOMEN_PREFS=settings.json`: read and write these settings, and start as a
 //! user does (the introduction, once per version); see tools/start_check.py.
 //!
@@ -98,7 +102,10 @@ impl ShotRequest {
             tab,
             edit_first: std::env::var("VNOMEN_EDIT").is_ok(),
             dark: std::env::var("VNOMEN_DARK").is_ok(),
-            keys: std::env::var("VNOMEN_KEYS").ok(),
+            keys: std::env::var("VNOMEN_KEYS").ok().map(|k| {
+                let file = k.strip_prefix('@').map(std::fs::read_to_string);
+                file.and_then(Result::ok).unwrap_or(k)
+            }),
             scroll: std::env::var("VNOMEN_SCROLL")
                 .ok()
                 .and_then(|z| z.parse().ok()),
@@ -119,7 +126,7 @@ impl ShotRequest {
                 let keys = self.keys.take().unwrap_or_default();
                 self.steps = parse(&keys).into();
             }
-            let due = self.frame.is_multiple_of(SETTLE);
+            let due = self.frame.is_multiple_of(SETTLE) && !self.requested;
             return due
                 .then(|| self.steps.pop_front())
                 .flatten()
@@ -191,7 +198,14 @@ impl ShotRequest {
             .ok()
             .and_then(|n| n.parse().ok())
             .unwrap_or(12);
-        if self.frame >= at && !self.requested {
+        let after = std::env::var("VNOMEN_SHOT_AFTER")
+            .ok()
+            .and_then(|s| s.parse::<f64>().ok());
+        let due = match after {
+            Some(seconds) => ctx.input(|i| i.time) >= seconds,
+            None => self.frame >= at,
+        };
+        if due && !self.requested {
             self.requested = true;
             let slot = self.image.clone();
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(egui::ScreenshotCallback::new(

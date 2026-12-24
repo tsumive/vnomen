@@ -89,7 +89,7 @@ pub(crate) struct PageSetupWindow {
     pub open: bool,
     /// When the last change was made here: changes made within a moment of
     /// each other (typing a title) are undone together.
-    changed_at: Option<f64>,
+    pub(crate) changed_at: Option<f64>,
 }
 
 /// Seconds between changes that make them separate undo steps.
@@ -504,13 +504,13 @@ impl VnomenApp {
     }
 
     /// Before the page, its header or the number format changes: an undo step, one for changes in
-    /// quick succession.
+    /// quick succession. Another undo step, an undo or a redo in between ends such a row of changes.
     pub(crate) fn page_undo(&mut self, ctx: &egui::Context) {
         let now = ctx.input(|i| i.time);
-        let last = self.page_setup.changed_at.replace(now);
-        if last.is_none_or(|t| now - t > UNDO_PAUSE) {
+        if (self.page_setup.changed_at).is_none_or(|t| now - t > UNDO_PAUSE) {
             self.push_undo(self.ws.clone());
         }
+        self.page_setup.changed_at = Some(now);
     }
 
     /// Header and footer changed on the Page tab.

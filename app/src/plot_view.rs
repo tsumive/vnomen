@@ -950,7 +950,7 @@ pub(crate) struct PlotOptions {
     /// The heights of the contour lines, as typed.
     levels: Option<(u64, String)>,
     /// When the last change was made here (see `UNDO_PAUSE`).
-    changed_at: Option<f64>,
+    pub(crate) changed_at: Option<f64>,
 }
 
 impl VnomenApp {
@@ -1019,13 +1019,14 @@ impl VnomenApp {
             && new != before
         {
             let now = ctx.input(|i| i.time);
-            let last = self.plot_options.changed_at.replace(now);
+            let last = self.plot_options.changed_at;
             // while the plot is being edited, its edit is one undo step already
             if self.edit_snapshot.is_none()
                 && last.is_none_or(|t| now - t > crate::pages::UNDO_PAUSE)
             {
                 self.push_undo(self.ws.clone());
             }
+            self.plot_options.changed_at = Some(now);
             if let Some(s) = self.plot_spec_mut(id) {
                 *s = new;
             }

@@ -2,7 +2,7 @@
 //!
 //! The page becomes a flow of paragraphs, top to bottom: a region alone on
 //! its line is a paragraph, indented to where it sits; regions side by side
-//! become a table without borders. Formulas are Office Math equations
+//! become a table without borders, those below each other in one of its columns. Formulas are Office Math equations
 //! (editable in Word), with their results; text keeps its formatting;
 //! pictures and plots are PNG images. Regions in folded sections are left
 //! out. Page size and margins carry over.
@@ -43,35 +43,19 @@ pub fn to_docx(
         content_width: ws.page.content_pt().0,
     };
     let results: HashMap<u64, &RegionResult> = results.iter().map(|r| (r.id, r)).collect();
-    let mut shown: Vec<&Region> = ws
+    let shown = ws
         .regions
         .iter()
         .filter(|r| !ws.section_at(r.y).is_some_and(|i| ws.sections[i].collapsed))
         .collect();
-    shown.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
-
-    // lines of regions: a region joins the line when it starts above the line's bottom
-    let mut lines: Vec<(f32, f32, Vec<&Region>)> = Vec::new();
-    for r in shown {
-        let h = region_height(&r.kind, results.get(&r.id).copied());
-        match lines.last_mut() {
-            Some((_, bottom, line)) if r.y < *bottom - 5.0 => {
-                *bottom = bottom.max(r.y + h);
-                line.push(r);
-            }
-            _ => lines.push((r.y, r.y + h, vec![r])),
-        }
-    }
     let mut prev_bottom = 0.0;
-    for (top, bottom, mut line) in lines {
+    for line in arrange(shown, &results) {
         // the space above, as on the page; region heights are estimates (wrapped
         // text is taller than its line count says), so large gaps are capped
-        let gap = ((top - prev_bottom) * TWIPS).clamp(60.0, 300.0) as u32;
-        prev_bottom = bottom;
-        line.sort_by(|a, b| a.x.total_cmp(&b.x));
-        if line.len() == 1 {
-            let r = line[0];
-            doc.region(r, results.get(&r.id).copied(), gap, r.x);
+        let gap = gap_twips(line.top - prev_bottom);
+        prev_bottom = line.bottom;
+        if let [column] = &line.columns[..] {
+            doc.column(column, &results, gap, 0.0);
         } else {
             doc.table(&line, &results, gap);
         }
@@ -116,6 +100,110 @@ pub fn to_docx(
         files.push((format!("word/media/image{}.{ext}", k + 1), bytes));
     }
     zip(&files)
+}
+
+/// Space between regions, in twips.
+fn gap_twips(gap: f32) -> u32 {
+    (gap * TWIPS).clamp(60.0, 300.0) as u32
+}
+
+/// A region on the page. Its bottom is an estimate, its width at least this.
+#[derive(Clone, Copy)]
+struct Placed<'a> {
+    region: &'a Region,
+    width: f32,
+    bottom: f32,
+}
+
+impl Placed<'_> {
+    fn over(&self, other: &Placed) -> bool {
+        let (a, b) = (self.region.x, other.region.x);
+        a < b + other.width && b < a + self.width
+    }
+
+    /// Does `other` start lower, not just a little beside?
+    fn above(&self, other: &Placed) -> bool {
+        other.region.y > self.region.y + 5.0
+    }
+}
+
+/// Regions side by side; those below each other are one column.
+struct Line<'a> {
+    top: f32,
+    bottom: f32,
+    /// From left to right, each from top to bottom.
+    columns: Vec<Vec<Placed<'a>>>,
+}
+
+fn least_width(kind: &RegionKind) -> f32 {
+    match kind {
+        RegionKind::Math { .. } => 40.0,
+        RegionKind::Text { text, format } => format.width.unwrap_or_else(|| {
+            let longest = text.lines().map(|l| l.chars().count()).max();
+            longest.unwrap_or(0) as f32 * 6.0
+        }),
+        RegionKind::Plot(p) => p.width,
+        RegionKind::Image(p) => p.width,
+        RegionKind::Table(t) => t.width(),
+    }
+    .max(20.0)
+}
+
+/// The regions as lines: one joins the line when it starts above the line's bottom.
+fn arrange<'a>(mut shown: Vec<&'a Region>, results: &HashMap<u64, &RegionResult>) -> Vec<Line<'a>> {
+    shown.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    let mut placed: Vec<Placed> = (shown.into_iter())
+        .map(|region| Placed {
+            region,
+            width: least_width(&region.kind),
+            bottom: region.y + region_height(&region.kind, results.get(&region.id).copied()),
+        })
+        .collect();
+    // an estimate can be too tall, but regions do not cover each other: one ends
+    // where the next one below it starts
+    for i in 0..placed.len() {
+        let me = placed[i];
+        let below = (placed[i + 1..].iter()).find(|r| me.above(r) && me.over(r));
+        if let Some(below) = below {
+            placed[i].bottom = me.bottom.min(below.region.y);
+        }
+    }
+    let mut lines: Vec<Line> = Vec::new();
+    for p in placed {
+        match lines.last_mut() {
+            Some(line) if p.region.y < line.bottom - 5.0 => {
+                line.bottom = line.bottom.max(p.bottom);
+                line.columns[0].push(p);
+            }
+            _ => lines.push(Line {
+                top: p.region.y,
+                bottom: p.bottom,
+                columns: vec![vec![p]],
+            }),
+        }
+    }
+    for line in &mut lines {
+        let mut all = std::mem::take(&mut line.columns).concat();
+        all.sort_by(|a, b| a.region.x.total_cmp(&b.region.x));
+        for p in all {
+            let column = line.columns.iter_mut().find(|c| {
+                c.iter().any(|q| q.over(&p)) && c.iter().all(|q| q.above(&p) || p.above(q))
+            });
+            match column {
+                Some(c) => c.push(p),
+                None => line.columns.push(vec![p]),
+            }
+        }
+        for c in &mut line.columns {
+            c.sort_by(|a, b| a.region.y.total_cmp(&b.region.y));
+        }
+    }
+    lines
+}
+
+/// The left edge of a column.
+fn left_of(column: &[Placed]) -> f32 {
+    (column.iter().map(|p| p.region.x)).fold(f32::INFINITY, f32::min)
 }
 
 struct Doc<'a> {
@@ -230,14 +318,29 @@ impl Doc<'_> {
         )
     }
 
-    /// Regions side by side: a table without borders, one column per region.
-    fn table(&mut self, line: &[&Region], results: &HashMap<u64, &RegionResult>, gap: u32) {
-        let left = line[0].x;
-        let mut edges: Vec<f32> = line.iter().map(|r| r.x).collect();
-        edges.push(
-            self.content_width
-                .max(line.last().map_or(0.0, |r| r.x) + 100.0),
-        );
+    /// Regions below each other, indented to where they are right of `left`; the
+    /// first one `gap` twips down.
+    fn column(
+        &mut self,
+        column: &[Placed],
+        results: &HashMap<u64, &RegionResult>,
+        mut gap: u32,
+        left: f32,
+    ) {
+        for (k, p) in column.iter().enumerate() {
+            if k > 0 {
+                gap = gap_twips(p.region.y - column[k - 1].bottom);
+            }
+            let result = results.get(&p.region.id).copied();
+            self.region(p.region, result, gap, p.region.x - left);
+        }
+    }
+
+    /// Regions side by side: a table without borders.
+    fn table(&mut self, line: &Line, results: &HashMap<u64, &RegionResult>, gap: u32) {
+        let mut edges: Vec<f32> = line.columns.iter().map(|c| left_of(c)).collect();
+        let (left, last) = (edges[0], edges[edges.len() - 1]);
+        edges.push(self.content_width.max(last + 100.0));
         let widths: Vec<u32> = edges
             .windows(2)
             .map(|w| ((w[1] - w[0]).max(20.0) * TWIPS) as u32)
@@ -258,13 +361,15 @@ impl Doc<'_> {
             let _ = write!(self.body, r#"<w:gridCol w:w="{w}"/>"#);
         }
         self.body += "</w:tblGrid><w:tr>";
-        for (r, w) in line.iter().zip(&widths) {
+        for (c, w) in line.columns.iter().zip(&widths) {
             let _ = write!(
                 self.body,
                 r#"<w:tc><w:tcPr><w:tcW w:w="{w}" w:type="dxa"/></w:tcPr>"#
             );
             let before = self.body.len();
-            self.region(r, results.get(&r.id).copied(), 0, 0.0);
+            // as far down as on the page
+            let down = ((c[0].region.y - line.top) * TWIPS) as u32;
+            self.column(c, results, down, left_of(c));
             // a cell of the layout must end with a paragraph
             if self.body.len() == before || self.body.ends_with("</w:tbl>") {
                 self.body += "<w:p/>";
@@ -665,6 +770,39 @@ mod tests {
         assert!(text.contains(r#"r:embed="rIdImg1""#) && calls.get() == 1);
         assert!(text.contains(r#"<w:pgSz w:w="11905" w:h="16837"/>"#), "A4");
         assert!(!text.contains("header1.xml") && !text.contains("footer1.xml"));
+    }
+
+    #[test]
+    fn what_is_below_does_not_squeeze_what_is_above() {
+        let mut ws = Worksheet::new();
+        // the estimated height of the matrix reaches past the note below it
+        let m = ws.add_math(0.0, 0.0, "M := [1, 0, 0; 0, 1, 0; 0, 0, 1/2]");
+        let k = ws.add_math(300.0, 0.0, "K := [1, 0, 0; 0, 1, 0; 0, 0, 1/3]");
+        let under_m = ws.add_text(0.0, 90.0, "mass");
+        let under_k = ws.add_text(300.0, 90.0, "stiffness");
+        let plot = ws.add_plot(0.0, 200.0, PlotSpec::new(&["sin(x)"], -3.0, 3.0));
+        let beside = ws.add_text(500.0, 230.0, "a note");
+        let beside_too = ws.add_text(500.0, 300.0, "another");
+        let below = ws.add_text(0.0, 430.0, "a long line ".repeat(9));
+        let results = ws.recalculate();
+        let by_id: HashMap<u64, &RegionResult> = results.iter().map(|r| (r.id, r)).collect();
+        let lines: Vec<Vec<Vec<u64>>> = arrange(ws.regions.iter().collect(), &by_id)
+            .iter()
+            .map(|l| {
+                (l.columns.iter())
+                    .map(|c| c.iter().map(|p| p.region.id).collect())
+                    .collect()
+            })
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                vec![vec![m], vec![k]],
+                vec![vec![under_m], vec![under_k]],
+                vec![vec![plot], vec![beside, beside_too]],
+                vec![vec![below]],
+            ]
+        );
     }
 
     #[test]

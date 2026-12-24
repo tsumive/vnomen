@@ -637,11 +637,18 @@ impl VnomenApp {
     fn record_undo(&mut self, mut before: Worksheet) {
         // an empty region being typed in is not worth coming back to
         before.regions.retain(|r| !canvas::is_blank(&r.kind));
+        self.end_quick_changes();
         self.undo.push(before);
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);
         }
         self.redo.clear();
+    }
+
+    /// The next change of a setting is an undo step of its own, however soon it comes.
+    pub(crate) fn end_quick_changes(&mut self) {
+        self.page_setup.changed_at = None;
+        self.plot_options.changed_at = None;
     }
 
     fn undo(&mut self) {
@@ -659,6 +666,7 @@ impl VnomenApp {
     }
 
     fn after_history_jump(&mut self) {
+        self.end_quick_changes();
         self.fsa_heights.clear();
         self.tables.cell = None;
         self.edit_snapshot = None;

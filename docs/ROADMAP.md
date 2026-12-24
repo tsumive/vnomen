@@ -257,10 +257,13 @@ systems or differential equations. Two worksheets in the same style show these, 
 
 ## v1.0: stable
 
-- [ ] File format frozen: `file_version` changes only with a migration that older files go through.
-- [ ] CLI, JSON-lines and MCP commands frozen and versioned.
-- [ ] The user guide covers every feature added since 0.2.0, with an updated SRS.
-- [ ] No known data-losing bugs; crash reports (FR-HS-4) reviewed.
+Build plan: [PLAN-1.0.md](PLAN-1.0.md).
+
+- [x] File format frozen: `file_version` changes only with a migration that older files go through.
+- [x] CLI, JSON-lines and MCP commands frozen and versioned.
+- [x] The user guide covers every feature added since 0.2.0, with an updated SRS.
+- [x] No known data-losing bugs; crash reports (FR-HS-4) reviewed. Why Windows took the graphics card away on
+      2026-12-24 is not known; the worksheet now survives it.
 
 ---
 
@@ -270,7 +273,6 @@ systems or differential equations. Two worksheets in the same style show these, 
 |---|---|---|
 | Collaborative editing | Product | Out of scope in SRS 1.2. |
 | Cloud storage | Product | Out of scope in SRS 1.2; conflicts with NFR-SE-1. |
-| 3-D surface and contour plots | Plots | Useful for interaction surfaces. |
 | Localised interface | UI | Strings are in the code today; would need extraction first. |
 | Units in matrix columns | Units | Different unit per column, e.g. a load table. |
 | Excel export of results | IO | Names, values and units as rows. |

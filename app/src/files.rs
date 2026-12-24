@@ -313,6 +313,7 @@ impl VnomenApp {
         // another untitled worksheet: its auto-saved copy gets a file of its own
         self.autosave_path = None;
         self.autosave_due = None;
+        self.end_quick_changes();
         self.undo.clear();
         self.redo.clear();
         self.selected = None;
