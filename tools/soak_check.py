@@ -43,8 +43,9 @@ EXE = ROOT / f"target/soak/release/vnomen{SUFFIX}"
 CLI = ROOT / f"target/soak/release/vnomen-cli{SUFFIX}"
 # a save every so many steps at most; no new file for this long means that the app stands still
 STILL = 300
-# more than a window can do in a minute (110 were seen), so that it does not run out of them
-STEPS = 240
+# steps a minute, a little more than a window can do (110 and 33 were seen), so that it does not run out of
+# them; no more than that, because the window holds them in memory
+STEPS = {"back": 130, "free": 45, "low": 130}
 # these need the tab the ribbon starts with, or leave another worksheet open
 NOT_BACK = {"new worksheet", "empty region"}
 
@@ -140,7 +141,7 @@ def window(name: str, exe: Path, cli: Path, folder: Path, log: Path, minutes: fl
     subprocess.run([str(cli), "export", str(ROOT / "tests/shots/report.vnomen"), str(sheet)], check=True, capture_output=True)
     first = content(sheet)
     seed = random.randrange(10**6)
-    script = (free if name == "free" else back)(random.Random(seed), int(minutes * STEPS) + 200)
+    script = (free if name == "free" else back)(random.Random(seed), int(minutes * STEPS[name]) + 200)
     keys.write_text(script, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if not k.startswith("VNOMEN_")}
     env |= {"APPDATA": str(folder), "XDG_CONFIG_HOME": str(folder), "HOME": str(folder)}
