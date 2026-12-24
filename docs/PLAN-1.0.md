@@ -158,6 +158,10 @@ What turns up is fixed here. A problem that loses work or gives a wrong number s
 - **An undo that did nothing:** a setting changed within 1.5 s of an undo or another edit joined the step before it. Found by
   `tools/soak_check.py`, which plays edits, undos and saves for hours; four cases in `tools/undo_check.py` cover it.
 - Notes in three examples touched a formula on web pages, where the math font is wider; moved. PDF and screen were right.
+- **The graphics card was lost again** on the first long run, after 28.7 minutes with level memory (474 and 564 MB): in two
+  windows in the same second, with the laptop awake. The NVIDIA driver gave an error that the graphics library does not
+  know, and Windows logged nothing. So it comes from outside vNomen and hits every window on that driver. Forced crashes
+  kept every unsaved edit. The long run now compares Vulkan, DirectX 12 and the Intel chip.
 - Checklists for the other rows: [HAND-CHECKS-1.0.md](HAND-CHECKS-1.0.md).
 
 ## Phase 6: release (S)

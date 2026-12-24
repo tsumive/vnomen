@@ -192,7 +192,8 @@ def window(name: str, exe: Path, cli: Path, folder: Path, log: Path, minutes: fl
     lived = (time.time() - start) / 60
     crashes = folder / "vNomen/crashes"
     reports = [r.read_text(encoding="utf-8") for r in crashes.glob("crash *.txt")]
-    card = next((line.strip() for r in reports for line in r.splitlines() if "graphics card lost" in line), "")
+    signs = ("graphics card lost", "Failed to create staging buffer")
+    card = next((line.strip() for sign in signs for r in reports for line in r.splitlines() if sign in line), "")
     if card:
         for r in crashes.glob("crash *.txt"):
             shutil.copy(r, log / f"{name} {r.name}")
