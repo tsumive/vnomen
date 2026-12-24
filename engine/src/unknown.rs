@@ -455,6 +455,16 @@ pub(crate) fn write_sheet<S: Serializer>(
     map.end()
 }
 
+/// The names in `fields` that a region of this kind (`plot`, `table`, …) does
+/// not have in a file, those of the objects in it too: `surface.glow`.
+pub fn unknown_in(kind: &str, fields: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some((_, region)) = REGIONS.iter().find(|(n, _)| *n == kind) {
+        Unknown::find(fields, &region.inner[0].1).names("", &mut out);
+    }
+    out
+}
+
 impl Worksheet {
     /// Names of the fields in the file that this version does not know, each
     /// once: `glow`, `regions.kind.surface.glow`. They are saved again.

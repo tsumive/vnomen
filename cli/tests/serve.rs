@@ -98,7 +98,7 @@ fn stdio_files_and_bad_input() {
             json!("just a string"),
         ],
     );
-    assert_eq!(r[0]["regions"], 3);
+    assert_eq!(r[0]["region_count"], 3);
     assert_eq!(r[0]["results"][2]["kind"], "plot");
     assert_eq!(
         r[0]["results"][2]["plot"]["traces"][0]["segments"],
@@ -170,7 +170,9 @@ fn mcp_handshake_and_tools() {
         .map(|t| t["name"].as_str().unwrap())
         .collect();
     assert!(
-        names.contains(&"calculate") && names.contains(&"define") && names.contains(&"export_html")
+        names.contains(&"calculate")
+            && names.contains(&"define")
+            && names.contains(&"export_worksheet")
     );
     let text = |k: usize| {
         r[k]["result"]["content"][0]["text"]

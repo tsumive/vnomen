@@ -1,0 +1,66 @@
+{
+ "app": "vNomen",
+ "file_version": 2,
+ "regions": [
+  {
+   "id": 0,
+   "x": 0,
+   "y": 0,
+   "kind": {
+    "type": "math",
+    "source": "F := 12 kN"
+   }
+  },
+  {
+   "id": 1,
+   "x": 0,
+   "y": 30,
+   "kind": {
+    "type": "math",
+    "source": "F/7 = kN"
+   }
+  },
+  {
+   "id": 2,
+   "x": 0,
+   "y": 60,
+   "kind": {
+    "type": "math",
+    "source": "F <= 10 kN ="
+   }
+  },
+  {
+   "id": 3,
+   "x": 0,
+   "y": 90,
+   "kind": {
+    "type": "table",
+    "cells": [
+     [
+      "Force"
+     ],
+     [
+      "=F = kN"
+     ]
+    ]
+   }
+  },
+  {
+   "id": 4,
+   "x": 0,
+   "y": 160,
+   "kind": {
+    "type": "image",
+    "format": "png",
+    "data": "",
+    "width": 10,
+    "height": 10
+   }
+  }
+ ],
+ "format": {
+  "decimals": 2,
+  "sci_above": 1000000000000.0,
+  "sci_below": 0.0001
+ }
+}

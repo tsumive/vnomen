@@ -23,9 +23,13 @@ M = 15 kN*m
 | `vnomen-cli repl` | interactive session |
 | `vnomen-cli plot "sin(x)" --from 0 --to 6.28 --svg wave.svg` | plot to an SVG |
 | `vnomen-cli functions` | list the built-in functions |
+| `vnomen-cli --version` | the version number |
 
 Add `--json` for machine-readable output, with one object per statement holding its value, unit, text
-and any error. The exit code is not 0 when a statement fails.
+and any error. The exit code is 1 when a statement
+fails and 2 when `vnomen-cli` is called wrongly, for example with a mistyped flag.
+
+Scripts written for 1.0 keep working through every 1.x.
 
 ## AI assistants (MCP)
 
@@ -57,7 +61,7 @@ claude mcp add vnomen -- vnomen-cli serve --mcp
 | `update_region`, `remove_region` | change the worksheet |
 | `add_plot`, `add_table` | add a plot or a table |
 | `load_worksheet`, `save_worksheet` | open or save a `.vnomen` file |
-| `export_html` | write the worksheet as a web page |
+| `export_worksheet` | write the worksheet as a web page or a Word document |
 | `reset` | start over |
 
 A worksheet an assistant saves opens in the app like any other. This is a good way to have an

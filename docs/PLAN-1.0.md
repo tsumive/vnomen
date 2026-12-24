@@ -101,6 +101,16 @@ Done when: the archive test runs in CI on Windows and Linux.
 
 Done when: those tests pass, and `CLI.md` states the promise of decision 3.
 
+**Built on 2026-12-24.** What came out of it:
+
+- Approved and done: `export_html` → `export_worksheet` and `--ymin` → `--y-min` (with `--ymax`, `--zmin`, `--zmax`), old
+  names still working; `regions` (the number) → `region_count` and `removed` → `region_id` in replies; `run` uses the
+  worksheet's own decimals; mistyped flags and parameters are errors. The exit codes stay 0, 1 and 2.
+- `tests/interface/` holds a call of every command, flag, parameter and tool with its answer. Tests fail when one of them
+  has no example, when an answer loses or changes something, and when the help or `CLI.md` names something that does not
+  exist or leaves something out. The words of messages are free.
+- A new call goes in without an answer; `VNOMEN_ADD_ANSWERS=1 cargo test -p cli --test interface` fills it in.
+
 ## Phase 4: user guide and SRS (L)
 
 - **Function reference:** every built-in function with one line and one example. A test fails when a function is missing.

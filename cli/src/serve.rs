@@ -18,6 +18,11 @@ use serde_json::{Value as Json, json};
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 
+/// The version of the JSON-lines protocol and of the MCP tools. It goes up when
+/// something is removed or changes its meaning, which is not before vNomen 2.0;
+/// additions leave it.
+pub const PROTOCOL: u32 = 1;
+
 /// Commands of the JSON-lines protocol, with their parameters (for `commands`).
 pub const COMMANDS: &[(&str, &str)] = &[
     (
@@ -32,7 +37,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "add_region",
         "kind: math|text|plot|table; source | text | traces, x_min, x_max, y_min?, y_max?, styles? (auto|line|dots|both per trace), form? (curve|surface|contour), surface? {z_title, z_unit, z_min, z_max, turn, tilt, mesh, floor, levels, level_count, filled, labels}, x_title?, y_title?, y2_title?, x_unit?, y_unit?, y2_unit?, x_log?, y_log?, y2_log?, right? (per trace: use the second y-axis), labels? (per trace: names of its points, \";\" between them) | cells (rows of texts; a formula cell begins with \"=\"), columns? ([{width, align}]), header_rows?, borders?; x?, y? (points)",
     ),
-    ("update_region", "region_id; source (math) or text (text)"),
+    (
+        "update_region",
+        "region_id; source (math) | text (text) | the fields of a plot as in add_region | cells?, columns?, header_rows?, borders? of a table, or one of its cells: row, col (from 1), text | width?, height? of a picture",
+    ),
     ("remove_region", "region_id"),
     (
         "list_regions",
@@ -88,6 +96,128 @@ fn str_param<'a>(req: &'a Json, names: &[&str]) -> Option<&'a str> {
     names
         .iter()
         .find_map(|n| req.get(*n).and_then(Json::as_str))
+}
+
+/// What a parameter may be. `null` counts as not given.
+#[derive(Clone, Copy, PartialEq)]
+enum Is {
+    Text,
+    Number,
+    Whole,
+    Flag,
+    /// Checked where it is used.
+    Other,
+}
+
+/// The parameters of each command, besides `cmd` and `id`. Those of a region
+/// depend on its kind, see [`check_region`].
+const PARAMS: &[(&str, &[(&str, Is)])] = &[
+    ("eval", STATEMENTS),
+    ("define", STATEMENTS),
+    ("remove_region", &[("region_id", Is::Whole)]),
+    ("list_regions", &[]),
+    ("results", &[("region_id", Is::Whole)]),
+    ("load", &[("path", Is::Text), ("text", Is::Text)]),
+    ("save", &[("path", Is::Text)]),
+    ("export", &[("path", Is::Text)]),
+    (
+        "set_format",
+        &[
+            ("decimals", Is::Whole),
+            ("sci_above", Is::Number),
+            ("sci_below", Is::Number),
+            ("units", Is::Text),
+        ],
+    ),
+    (
+        "set_report",
+        &[
+            ("project", Is::Text),
+            ("title", Is::Text),
+            ("author", Is::Text),
+            ("date", Is::Text),
+            ("header", Is::Other),
+            ("footer", Is::Other),
+            ("standard", Is::Flag),
+            ("header_off", Is::Flag),
+            ("footer_off", Is::Flag),
+        ],
+    ),
+    ("reset", &[]),
+    ("commands", &[]),
+    ("quit", &[]),
+];
+
+/// `expr`; the other two are names from before 1.0.
+const STATEMENTS: &[(&str, Is)] = &[
+    ("expr", Is::Text),
+    ("statements", Is::Text),
+    ("source", Is::Text),
+];
+
+/// Every parameter of `req` is one of `known` and of its type: a mistyped one
+/// that is ignored gives a wrong answer without a word.
+fn check_params(req: &Json, known: &[(&str, Is)]) -> Result<(), String> {
+    for (name, value) in req.as_object().into_iter().flatten() {
+        if name == "cmd" || name == "id" {
+            continue;
+        }
+        let Some((_, is)) = known.iter().find(|(n, _)| n == name) else {
+            return Err(unknown_params(std::slice::from_ref(name)));
+        };
+        let (fits, what) = match is {
+            Is::Text => (value.is_string(), "a text"),
+            Is::Number => (value.is_number(), "a number"),
+            Is::Whole => (value.is_u64(), "a whole number, 0 or more"),
+            Is::Flag => (value.is_boolean(), "true or false"),
+            Is::Other => (true, ""),
+        };
+        if !fits && !value.is_null() {
+            return Err(format!("parameter '{name}' has to be {what}"));
+        }
+    }
+    Ok(())
+}
+
+fn unknown_params(names: &[String]) -> String {
+    format!(
+        "unknown parameter '{}' (try {{\"cmd\":\"commands\"}})",
+        names.join("', '")
+    )
+}
+
+/// The same for the parameters of a region of this kind, after `own`.
+fn check_region(req: &Json, kind: &str, own: &[(&str, Is)]) -> Result<(), String> {
+    let by_kind: &[(&str, Is)] = match kind {
+        "math" => &[("source", Is::Text), ("expr", Is::Text)],
+        "text" => &[("text", Is::Text)],
+        "image" => &[("width", Is::Number), ("height", Is::Number)],
+        _ => {
+            // the fields are those of the file, and reading them checks their types
+            let is_own = |name: &str| name == "cmd" || own.iter().any(|(n, _)| *n == name);
+            let mut fields = req.clone();
+            let mut mine = json!({});
+            if let Some(all) = fields.as_object_mut() {
+                all.retain(|name, value| {
+                    let keep = !is_own(name) && name != "id";
+                    if !keep {
+                        mine[name.as_str()] = value.clone();
+                    }
+                    keep
+                });
+            }
+            let mut unknown = engine::unknown::unknown_in(kind, &fields);
+            if fields.get("type").is_some() {
+                // of a file; here it is `kind`
+                unknown.push("type".into());
+            }
+            if !unknown.is_empty() {
+                return Err(unknown_params(&unknown));
+            }
+            return check_params(&mine, own);
+        }
+    };
+    check_params(req, &[own, by_kind].concat())
 }
 
 fn region_id(req: &Json) -> Result<u64, String> {
@@ -180,6 +310,9 @@ impl Session {
     }
 
     pub fn command(&mut self, cmd: &str, req: &Json) -> Reply {
+        if let Some((_, known)) = PARAMS.iter().find(|(c, _)| *c == cmd) {
+            check_params(req, known)?;
+        }
         match cmd {
             "eval" => {
                 let src = str_param(req, &["expr", "statements", "source"])
@@ -230,6 +363,10 @@ impl Session {
             }
             "add_region" => {
                 let kind = req.get("kind").and_then(Json::as_str).unwrap_or("math");
+                if ["math", "text", "plot", "table"].contains(&kind) {
+                    let own = [("kind", Is::Text), ("x", Is::Number), ("y", Is::Number)];
+                    check_region(req, kind, &own)?;
+                }
                 let x = req.get("x").and_then(Json::as_f64).unwrap_or(0.0) as f32;
                 let y = match req.get("y").and_then(Json::as_f64) {
                     Some(y) => y as f32,
@@ -278,6 +415,17 @@ impl Session {
                     .ws
                     .region_mut(id)
                     .ok_or(format!("there is no region {id}"))?;
+                let own = [("region_id", Is::Whole)];
+                match &region.kind {
+                    RegionKind::Math { .. } => check_region(req, "math", &own)?,
+                    RegionKind::Text { .. } => check_region(req, "text", &own)?,
+                    RegionKind::Plot(_) => check_region(req, "plot", &own)?,
+                    RegionKind::Image(_) => check_region(req, "image", &own)?,
+                    RegionKind::Table(_) => {
+                        let cell = [("row", Is::Whole), ("col", Is::Whole), ("text", Is::Text)];
+                        check_region(req, "table", &[&own[..], &cell].concat())?
+                    }
+                }
                 match &mut region.kind {
                     RegionKind::Math { source } => {
                         *source = str_param(req, &["source", "expr"])
@@ -291,9 +439,9 @@ impl Session {
                         let mut v = serde_json::to_value(&*spec).map_err(|e| e.to_string())?;
                         // every field of a plot; the rest of the request is not its own
                         let fields = req.as_object().into_iter().flatten();
-                        for (k, new) in fields.filter(|(k, _)| {
-                            !["cmd", "id", "region_id", "x", "y"].contains(&k.as_str())
-                        }) {
+                        for (k, new) in fields
+                            .filter(|(k, _)| !["cmd", "id", "region_id"].contains(&k.as_str()))
+                        {
                             v[k] = new.clone();
                         }
                         *spec = serde_json::from_value(v).map_err(|e| format!("plot: {e}"))?;
@@ -305,20 +453,25 @@ impl Session {
                                 v[k] = new.clone();
                             }
                         }
-                        *t = serde_json::from_value(v).map_err(|e| format!("table: {e}"))?;
+                        let mut new: engine::table::TableSpec =
+                            serde_json::from_value(v).map_err(|e| format!("table: {e}"))?;
                         // one cell: {"row": 2, "col": 1, "text": "=M"}, counted from 1
                         if let Some(text) = str_param(req, &["text"]) {
                             let at = |k| req.get(k).and_then(Json::as_u64).unwrap_or(0) as usize;
                             let (row, col) = (at("row"), at("col"));
-                            if !(1..=t.rows()).contains(&row) || !(1..=t.cols()).contains(&col) {
+                            if !(1..=new.rows()).contains(&row) || !(1..=new.cols()).contains(&col)
+                            {
                                 return Err(format!(
                                     "the table has {} rows and {} columns, counted from 1",
-                                    t.rows(),
-                                    t.cols()
+                                    new.rows(),
+                                    new.cols()
                                 ));
                             }
-                            t.set(row - 1, col - 1, text.into());
+                            new.set(row - 1, col - 1, text.into());
+                        } else if req.get("row").or(req.get("col")).is_some() {
+                            return Err("\"row\" and \"col\" need \"text\" for the cell".into());
                         }
+                        *t = new;
                     }
                     RegionKind::Image(p) => {
                         // only the shown size can be changed here
@@ -338,7 +491,7 @@ impl Session {
                     return Err(format!("there is no region {id}"));
                 }
                 self.ws.remove(id);
-                Ok(obj(json!({ "removed": id, "results": self.results() })))
+                Ok(obj(json!({ "region_id": id, "results": self.results() })))
             }
             "list_regions" => {
                 let order = self.ws.evaluation_order();
@@ -375,7 +528,7 @@ impl Session {
                 self.ws = ws;
                 self.file = file;
                 let mut body =
-                    json!({ "regions": self.ws.regions.len(), "results": self.results() });
+                    json!({ "region_count": self.ws.regions.len(), "results": self.results() });
                 // regions with the id of another one got a new one
                 if self.ws.renumbered > 0 {
                     body["renumbered"] = json!(self.ws.renumbered);
@@ -398,7 +551,7 @@ impl Session {
                 document::save(&path, &self.ws)?;
                 self.file = Some(path.clone());
                 Ok(obj(
-                    json!({ "path": path.display().to_string(), "regions": self.ws.regions.len() }),
+                    json!({ "path": path.display().to_string(), "region_count": self.ws.regions.len() }),
                 ))
             }
             "export" => {
@@ -439,7 +592,7 @@ impl Session {
                 Ok(obj(json!({ "path": path.display().to_string() })))
             }
             "set_format" => {
-                let f = &mut self.ws.format;
+                let mut f = self.ws.format;
                 if let Some(d) = req.get("decimals").and_then(Json::as_u64) {
                     f.decimals = d.min(15) as usize;
                 }
@@ -454,6 +607,7 @@ impl Session {
                         "units must be si, kn_m, n_mm, kip_ft or kip_in".to_string()
                     })?;
                 }
+                self.ws.format = f;
                 Ok(obj(
                     json!({ "format": self.ws.format, "results": self.results() }),
                 ))
@@ -496,7 +650,11 @@ impl Session {
                     .iter()
                     .map(|(c, p)| json!({ "cmd": c, "params": p }))
                     .collect();
-                Ok(obj(json!({ "commands": list })))
+                Ok(obj(json!({
+                    "protocol": PROTOCOL,
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "commands": list,
+                })))
             }
             "" => Err("missing \"cmd\" (try {\"cmd\":\"commands\"})".into()),
             other => Err(format!(
@@ -558,7 +716,13 @@ pub fn serve_stdio(plot_points: bool, timeout: Option<std::time::Duration>) {
 
 // ───────────────────────────── MCP ─────────────────────────────
 
-const MCP_VERSION: &str = "2025-06-18";
+/// Versions of the Model Context Protocol this server speaks, newest first. What
+/// it uses of them (tools that answer with text and structured content) is the
+/// same in all.
+const MCP_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+/// Names of tools from before 1.0, which still work.
+const OLD_TOOLS: &[(&str, &str)] = &[("export_html", "export_worksheet")];
 
 const INSTRUCTIONS: &str = "vNomen is an engineering calculator with units, matrices, complex numbers, \
 symbolic algebra and plots. Syntax: ':=' defines (F := 12 kN, f(x) := x^2), '=' shows a value \
@@ -679,9 +843,9 @@ fn tools() -> Vec<(&'static str, &'static str, Json, &'static str)> {
             "save",
         ),
         (
-            "export_html",
-            "Write the session worksheet as a web page with 2-D math and plots.",
-            path("File to write, e.g. beam.html"),
+            "export_worksheet",
+            "Write the session worksheet as a web page (.html) with 2-D math and plots, or as a Word document (.docx) with editable equations.",
+            path("File to write, e.g. beam.html or beam.docx"),
             "export",
         ),
         (
@@ -775,7 +939,13 @@ pub fn mcp_handle(session: &mut Session, msg: &Json) -> Option<Json> {
     let id = id?; // notifications (no id) get no answer
     let result = match method {
         "initialize" => Ok(json!({
-            "protocolVersion": params.get("protocolVersion").and_then(Json::as_str).unwrap_or(MCP_VERSION),
+            // the version asked for, or else the newest known here: the client decides
+            "protocolVersion": params
+                .get("protocolVersion")
+                .and_then(Json::as_str)
+                .filter(|v| MCP_VERSIONS.contains(v))
+                .unwrap_or(MCP_VERSIONS[0]),
+            "_meta": { "vnomen/protocol": PROTOCOL },
             "capabilities": { "tools": { "listChanged": false } },
             "serverInfo": { "name": "vnomen", "title": "vNomen calculator", "version": env!("CARGO_PKG_VERSION") },
             "instructions": INSTRUCTIONS,
@@ -790,6 +960,8 @@ pub fn mcp_handle(session: &mut Session, msg: &Json) -> Option<Json> {
         }
         "tools/call" => {
             let name = params.get("name").and_then(Json::as_str).unwrap_or("");
+            let renamed = OLD_TOOLS.iter().find(|(old, _)| *old == name);
+            let name = renamed.map_or(name, |(_, new)| new);
             match tools().into_iter().find(|t| t.0 == name) {
                 None => Err((-32602, format!("unknown tool '{name}'"))),
                 Some((_, _, _, cmd)) => {
@@ -820,6 +992,111 @@ pub fn mcp_handle(session: &mut Session, msg: &Json) -> Option<Json> {
             json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
         }
     })
+}
+
+#[test]
+fn a_refused_request_changes_nothing() {
+    let mut s = Session::default();
+    let mut ask = |req: Json| s.handle(&json!(req));
+    ask(json!({ "cmd": "add_region", "kind": "table", "cells": [["a"]] }));
+    ask(json!({ "cmd": "add_region", "kind": "plot", "traces": ["x"], "x_min": 0, "x_max": 1 }));
+    let regions = json!({ "cmd": "list_regions" });
+    let format = json!({ "cmd": "set_format" });
+    let before = (ask(regions.clone()), ask(format.clone()));
+    for (bad, says) in [
+        (
+            json!({ "cmd": "set_format", "decimals": 1, "units": "metric" }),
+            "units",
+        ),
+        (
+            json!({ "cmd": "update_region", "region_id": 0, "cells": [["b"]], "row": 9, "col": 1, "text": "c" }),
+            "1 rows",
+        ),
+        (
+            json!({ "cmd": "update_region", "region_id": 0, "cells": [["b"]], "row": 1 }),
+            "text",
+        ),
+        (
+            json!({ "cmd": "update_region", "region_id": 0, "cels": [["b"]] }),
+            "'cels'",
+        ),
+        (
+            json!({ "cmd": "update_region", "region_id": 1, "x_max": 2, "y": 5 }),
+            "'y'",
+        ),
+        (
+            json!({ "cmd": "update_region", "region_id": 1, "surface": { "glow": 1 } }),
+            "'surface.glow'",
+        ),
+        (
+            json!({ "cmd": "update_region", "region_id": 1, "x_max": "2" }),
+            "plot",
+        ),
+        (
+            json!({ "cmd": "add_region", "kind": "text", "text": "a", "source": "b" }),
+            "'source'",
+        ),
+        (json!({ "cmd": "reset", "all": true }), "'all'"),
+    ] {
+        let reply = ask(bad.clone());
+        assert_eq!(reply["ok"], false, "{bad}");
+        assert!(
+            reply["error"].as_str().unwrap().contains(says),
+            "{bad}: {reply}"
+        );
+    }
+    assert_eq!(before, (ask(regions), ask(format)));
+}
+
+/// Every command with its parameters, for the tests.
+#[cfg(test)]
+pub fn interface() -> Vec<(&'static str, Vec<&'static str>)> {
+    (COMMANDS.iter())
+        .map(|(cmd, _)| {
+            let known = PARAMS.iter().find(|(c, _)| c == cmd);
+            let params = match *cmd {
+                "add_region" => vec![
+                    "kind",
+                    "x",
+                    "y",
+                    "source",
+                    "text",
+                    "traces",
+                    "x_min",
+                    "x_max",
+                    "y_min",
+                    "y_max",
+                    "styles",
+                    "cells",
+                    "columns",
+                    "header_rows",
+                    "borders",
+                ],
+                "update_region" => vec![
+                    "region_id",
+                    "source",
+                    "text",
+                    "row",
+                    "col",
+                    "cells",
+                    "columns",
+                    "header_rows",
+                    "borders",
+                    "width",
+                    "height",
+                ],
+                _ => known.expect(cmd).1.iter().map(|(p, _)| *p).collect(),
+            };
+            (*cmd, params)
+        })
+        .collect()
+}
+
+/// Every MCP tool, those with a name from before 1.0 too.
+#[cfg(test)]
+pub fn tool_names() -> Vec<&'static str> {
+    let old = OLD_TOOLS.iter().map(|(old, _)| *old);
+    tools().into_iter().map(|t| t.0).chain(old).collect()
 }
 
 /// `vnomen-cli serve --mcp`: an MCP server on stdin/stdout.

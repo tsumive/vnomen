@@ -7,6 +7,22 @@ cargo run -p cli -- eval "F := 12 kN; L := 5 m; M := F*L/4; M = kN*m"
 # M = 15 kN*m
 ```
 
+## What stays the same
+
+From version 1.0 on, scripts and programs that work keep working through every 1.x:
+
+- No command, flag, parameter, field of a reply, exit code, MCP tool, function or syntax is removed, renamed
+  or given another meaning before 2.0. A result changes only when it was wrong, and the
+  [changelog](../CHANGELOG.md) names each such change.
+- New ones may be added. A program should ignore fields of a reply that it does not know.
+- The words of messages, of the help and of lists made for people may change: read the JSON and the exit
+  code instead.
+- `"protocol": 1`, in the answer to `commands` and in the MCP server's details, is the number of this
+  interface. It goes up only when something is removed or changes its meaning.
+
+`tests/interface` holds an example of everything named here with its answer, and a test compares them at
+every change of the program.
+
 ## Commands
 
 | Command | What it does |
@@ -20,10 +36,20 @@ cargo run -p cli -- eval "F := 12 kN; L := 5 m; M := F*L/4; M = kN*m"
 | `vnomen-cli serve --mcp` | MCP server, so AI assistants can call vNomen as a tool |
 | `vnomen-cli plot "<traces>" [options]` | Plot functions of `x`; save an SVG or print the points |
 | `vnomen-cli functions` | List built-in functions |
+| `vnomen-cli units` | Conversion table between metric and US customary units (`--json`: `quantity`, `metric`, `us`, `factor`) |
+| `vnomen-cli --version` | `vnomen-cli` and the version number |
+| `vnomen-cli help` | How it is called |
 
-Flags: `--checks` (with `run`: count the checks and exit with 1 when one is NOT OK), `--json` (machine-readable output), `--all` (also print definitions), `--decimals N`,
-`--units SYSTEM` (results without a typed unit in `si`, `kn_m`, `n_mm`, `kip_ft` or `kip_in`; the
-default is the worksheet's own setting).
+| Flag | With | What it does |
+|---|---|---|
+| `--json` | `eval` `run` `plot` `repl` `units` | Machine-readable output |
+| `--all` | `eval` `run` | Also print definitions |
+| `--checks` | `eval` `run` | Count the checks and exit with 1 when one is NOT OK |
+| `--decimals N` | `eval` `run` `export` `repl` | Decimal places; the default is the worksheet's own setting |
+| `--units SYSTEM` | `eval` `run` `export` `repl` | Results without a typed unit in `si`, `kn_m`, `n_mm`, `kip_ft` or `kip_in`; the default is the worksheet's own setting |
+| `--timeout SECONDS` | all that calculate | Stop calculating after this time |
+
+A flag that the command does not have is an error (exit code 2), and so is an argument too many.
 
 `--timeout SECONDS` stops calculating after that time: what was not done by then has the error "stopped before this was
 calculated" (exit code 1). With `repl` it counts for each line, with `serve` for each request. It is off by default.
@@ -217,8 +243,9 @@ vnomen-cli plot "sin(x)" "x^2/10" --from "-2*π" --to "2*π" --svg wave.svg
   a one-parameter function (`f` means `f(x)`), or a matrix of points — N×2 rows of (x, y),
   or a vector of y values at x = 1, 2, ….
 - Arguments containing `:=` are definitions run first: `vnomen-cli plot "f(x) := 1/(x-1)" f`.
-- Options: `--from A --to B` (x range, expressions allowed), `--ymin C --ymax D` (fixed y;
-  otherwise fitted to the curves, ignoring poles), `--size 600x400`, `--svg FILE`,
+- Options: `--from A --to B` (x range, expressions allowed), `--y-min C --y-max D` (fixed y;
+  otherwise fitted to the curves, ignoring poles), `--x-title T`, `--y-title T`, `--x-unit U`,
+  `--y-unit U`, `--x-log`, `--y-log`, `--size 600x400`, `--svg FILE`,
   `--json` (the sampled points).
 - Sampling is adaptive (more points where the curve bends) and leaves a gap where the
   function is undefined or jumps, so `tan(x)` and `1/x` are drawn correctly.
@@ -234,10 +261,11 @@ vnomen-cli plot --surface "sin(x)*cos(y)" --from -3 --to 3 --floor --svg waves.s
 vnomen-cli plot --contour "x*y" --from -3 --to 3 --levels -4,-2,0,2,4 --svg saddle.svg
 ```
 
-- `--from`/`--to` is the x range, `--ymin`/`--ymax` the y range (without them as x), `--zmin`/`--zmax` the
+- `--from`/`--to` is the x range, `--y-min`/`--y-max` the y range (without them as x), `--z-min`/`--z-max` the
   heights shown; `--z-title`, `--z-unit` as for the other axes.
 - Surface: `--turn` and `--tilt` in degrees (−60 and 30), `--floor` for contour lines on the floor.
 - Contour: `--levels` for the heights of the lines, `--lines` for no colours between them.
+- Before 1.0 these were `--ymin`, `--ymax`, `--zmin` and `--zmax`, which still work.
 - In a script: `@surface x*y | -2, 2, -1, 1` and `@contour …` (x range, then y range).
 
 `--json` output:
@@ -247,7 +275,9 @@ vnomen-cli plot --contour "x*y" --from -3 --to 3 --levels -4,-2,0,2,4 --svg sadd
   "x_range": [-6.28, 6.28], "y_range": [-1.12, 1.12] }
 ```
 
-`segments` are the connected pieces of each curve; traces drawn with dots have `"markers": true`,
+A surface or contour plot also has `mesh`: `cells`, `z_range`, and `"matrix": true` when it shows a matrix of
+heights; named points are in `labels` of their trace, each with its place and name;  a second y-axis has `y2_range`, and its
+traces `"right": true`. `segments` are the connected pieces of each curve; traces drawn with dots have `"markers": true`,
 and a scatter (dots only) also has `"line": false`; a failed trace has `"error"` instead of points.
 
 A plot region's `styles` (in a `.vnomen` file and in `add_region` / `update_region`) sets how each
@@ -279,6 +309,9 @@ defined above it; a comparison shows OK or NOT OK. `columns` sets `width` (point
 - `check` is `true` (OK) or `false` (NOT OK) for a comparison; `value` is then 1 or 0.
 - `included` lists what an `include` brought in: `name`, `kind` (`variable`, `function`, `unit`), `head`
   and `value`, as text.
+- `warning`: not an error, but worth a look, such as a definition that replaces a name in use.
+- `fix`: a change that would remove the error: `label` says what it does, `source` is the new content of the region.
+- `substituted`: for a region shown as Formula – Substitution – Answer, the formula with its values.
 - Plot regions (`@plot` lines): `plot` holds the sampled traces and ranges, as above; trace
   errors are also summed up in `error`.
 - Symbolic results (`→`): `symbolic` holds the result in input syntax, e.g. `"3*x^2"`;
@@ -289,6 +322,8 @@ defined above it; a comparison shows OK or NOT OK. `columns` sets `width` (point
 - Matrix results: `display` is `"[1, 2; 3, 4]"`, `matrix` holds the numbers row by row (when all
   are real) and `cells` the formatted cells. A shared unit is in `unit`; if the elements have
   different units, each cell carries its own (`"2 m"`) and `unit` is absent.
+- Table regions: `table` lists the formula cells, each with its `row` and `col` (from 0) and its `result`.
+- `error` holds a `message` for people and, where it is known, the `span` of the problem.
 - `span` gives character positions (0-based) of the problem in `input`.
 - `repl --json` prints one JSON object per line (JSON Lines), which suits tool-calling agents.
 
@@ -327,7 +362,13 @@ plain text such as `M := F·L/4 = 15 kN·m`.
 
 ## Exit codes
 
-`0` all statements OK · `1` at least one statement had an error · `2` usage error.
+| Code | Meaning |
+|---|---|
+| `0` | All statements OK |
+| `1` | A statement had an error or was stopped by `--timeout`; with `--checks`, also a check that is NOT OK |
+| `2` | Called wrongly, or a file cannot be read or written |
+
+`repl` and `serve` end with `0`: they report errors in their answers.
 
 ## Server mode for programs and AI agents
 
@@ -338,7 +379,8 @@ visible to later calculations. It reads stdin and writes stdout, one message per
 
 Send one JSON object per line; each gets exactly one JSON object back, on one line. `id` is optional
 and is echoed (any JSON value). `ok` is `false` when the command failed *or* any statement in it had an
-error; `error` then holds the first message.
+error; `error` then holds the first message. A parameter the command does not have, or one of the wrong
+type, is an error that names it, and nothing is changed; `null` counts as not given.
 
 ```text
 → {"id":1,"cmd":"define","expr":"F := 12 kN; L := 5 m"}
@@ -356,21 +398,24 @@ statement as text: `"15 kN*m"`, `"3*x^2"`, `"[1, 2; 3, 4]"`.
 
 | `cmd` | Parameters | What it does |
 |---|---|---|
-| `eval` | `expr` | Evaluate statements after the worksheet's definitions. **Nothing is kept.** |
-| `define` | `expr` | Append statements to the worksheet (kept); returns `region_ids` and their results |
-| `add_region` | `kind`: `math`/`text`/`plot`/`table`; `source` / `text` / `traces`, `x_min`, `x_max`, `y_min?`, `y_max?` / `cells`, `columns?`, `header_rows?`, `borders?`; `x?`, `y?` | Add one region (at the bottom unless `y` is given) |
-| `update_region` | `region_id`; `source` (math), `text` (text), plot fields, or for a table its fields or one cell: `row`, `col` (from 1), `text` | Change a region; returns all results |
-| `remove_region` | `region_id` | Delete a region; returns all results |
-| `list_regions` | — | Every region in evaluation order: `id`, `x`, `y`, `kind` |
+| `eval` | `expr` (also `statements` or `source`) | Evaluate statements after the worksheet's definitions. **Nothing is kept.** |
+| `define` | `expr`, as in `eval` | Append statements to the worksheet (kept); returns `region_ids` and their results |
+| `add_region` | `kind`: `math`/`text`/`plot`/`table`; `source` / `text` / `traces`, `x_min`, `x_max`, `y_min?`, `y_max?` / `cells`, `columns?`, `header_rows?`, `borders?`; `x?`, `y?` | Add one region (at the bottom unless `y` is given); returns `region_id` and its result. `source` may also be named `expr` |
+| `update_region` | `region_id`; `source` (math), `text` (text), plot fields, `width` and `height` (picture), or for a table its fields or one cell: `row`, `col` (from 1), `text` | Change a region; returns `region_id` and all results |
+| `remove_region` | `region_id` | Delete a region; returns `region_id` and all results |
+| `list_regions` | — | Every region in evaluation order: `id`, `x`, `y`, `kind`, in `regions` |
 | `results` | `region_id?` | Results of the whole worksheet, or of one region |
-| `load` | `path` or `text` | Open a `.vnomen` file or script, or parse `text` (script or `.vnomen` JSON). `renumbered` in the reply: how many regions had the id of another one and got a new one; `unknown`: names of the fields this version does not know, which are kept |
-| `save` | `path?` | Write `.vnomen` (default: the file last loaded or saved) |
-| `export` | `path` | Write `.html` (2-D math and plots), `.docx` (Word, editable equations) or `.vnomen` |
-| `set_format` | `decimals?`, `sci_above?`, `sci_below?`, `units?` | Number format of results; `units` is `si`, `kn_m`, `n_mm`, `kip_ft` or `kip_in` |
-| `set_report` | `project?`, `title?`, `author?`, `date?` (`null`: today), `header?`, `footer?` (`[left, centre, right]`), `standard?` (`true`: the usual texts), `header_off?`, `footer_off?` | Header, footer and project details; only the given fields change |
+| `load` | `path` or `text` | Open a `.vnomen` file or script, or parse `text` (script or `.vnomen` JSON). `region_count` in the reply: how many regions; `renumbered` in the reply: how many regions had the id of another one and got a new one; `unknown`: names of the fields this version does not know, which are kept |
+| `save` | `path?` | Write `.vnomen` (default: the file last loaded or saved); returns `path` and `region_count` |
+| `export` | `path` | Write `.html` (2-D math and plots), `.docx` (Word, editable equations) or `.vnomen`; returns `path` |
+| `set_format` | `decimals?`, `sci_above?`, `sci_below?`, `units?` | Number format of results; `units` is `si`, `kn_m`, `n_mm`, `kip_ft` or `kip_in`; returns the whole `format` and all results |
+| `set_report` | `project?`, `title?`, `author?`, `date?` (`null`: today), `header?`, `footer?` (`[left, centre, right]`), `standard?` (`true`: the usual texts), `header_off?`, `footer_off?` | Header, footer and project details; only the given fields change; returns the whole `report` |
 | `reset` | — | Start an empty worksheet |
-| `commands` | — | This list |
+| `commands` | — | This list, with the `protocol` number and the `version` of vNomen |
 | `quit` | — | Answer `{"ok":true}` and exit (end of input also exits) |
+
+A plot takes every field that a plot has in a file, by the same name:
+[FILE-FORMAT.md](FILE-FORMAT.md) describes them.
 
 Plot results carry labels, ranges and errors but no sampled points; start with
 `vnomen-cli serve --stdio --plot-points` to get them.
@@ -393,7 +438,8 @@ or in Claude Desktop's `claude_desktop_config.json`:
 ```
 
 Tools: `calculate` (= `eval`), `define`, `worksheet` (= `list_regions`, with each region's result),
-`update_region`, `remove_region`, `add_plot`, `add_table`, `load_worksheet`, `save_worksheet`, `export_html`,
-`reset`. Each answer has readable text (`F*L/4 = 15 kN*m`) plus the protocol reply as
-`structuredContent`; a failed statement sets `isError`. File paths are relative to the folder the
+`update_region`, `remove_region`, `add_plot`, `add_table`, `load_worksheet`, `save_worksheet`, `export_worksheet` (`.html` or
+`.docx`; until 1.0 `export_html`, which still works), `reset`. Each answer has readable text (`F*L/4 = 15 kN*m`) plus the protocol reply as
+`structuredContent`; a failed statement sets `isError`. The protocol number is in the answer to `initialize`, as
+`_meta` → `vnomen/protocol`. File paths are relative to the folder the
 server was started in.

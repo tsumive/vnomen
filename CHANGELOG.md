@@ -5,7 +5,8 @@ All notable changes to vNomen. Downloads for each version are on the
 
 ## 1.0.0 (not released yet)
 
-The worksheet file is now a promise: see [FILE-FORMAT.md](docs/FILE-FORMAT.md).
+The worksheet file, the command line, the JSON lines and the MCP tools are now a promise: what works with 1.0 works with
+every 1.x. See [FILE-FORMAT.md](docs/FILE-FORMAT.md) and [CLI.md](docs/CLI.md).
 
 ### New
 - **Stop a calculation** that takes longer than a second: *Stop* in the status bar, or Esc. What was calculated by then
@@ -14,15 +15,25 @@ The worksheet file is now a promise: see [FILE-FORMAT.md](docs/FILE-FORMAT.md).
 - **Worksheets of newer versions lose nothing.** Fields this version does not know are kept when it saves the file, and
   named when it opens it.
 - `vnomen-cli --timeout SECONDS` stops a calculation; with `serve`, each request.
+- `vnomen-cli --version`. The answer to `commands` and the MCP server's details have a protocol number, 1.
 
 ### Changed
 - **After a crash** vNomen can start again with the worksheet, and otherwise offers it at the next start. It opens as the
   changed state of its own file, so that Save puts it where it belongs.
-
+- **`vnomen-cli run` shows the worksheet's own decimals** instead of always 6; `--decimals` still sets them. `value` in
+  `--json` is the same as before.
+- **A mistyped flag of `vnomen-cli` is an error** (exit code 2), and so is an argument too many. `run sheet.vnomen
+  --chekcs` used to go on without the checks. A wrong call now gives a short message instead of the whole help.
+- **A mistyped parameter in JSON lines and MCP is an error** that names it, and so is one of the wrong type.
+- Renamed in the replies of JSON lines and MCP, for programs that read them: the number of regions after `load` and
+  `save` is `region_count` (was `regions`), and `remove_region` answers with `region_id` (was `removed`).
+- Renamed, with the old names still working: the MCP tool `export_worksheet` (was `export_html`; it writes Word documents
+  too), and `--y-min`, `--y-max`, `--z-min`, `--z-max` of `vnomen-cli plot` (were `--ymin`, …).
 - An unknown kind of region, paper or plot is reported as "needs a newer vNomen" instead of as damage. A damaged file
   names the region.
 
 ### Fixed
+- `vnomen-cli … | head` no longer ends with a crash message.
 - A crash while the window was painted lost the changes that were not saved. It happened when Windows took the
   graphics card away, for example in a sleeping laptop. The crash report now names the reason.
 - Two regions with the same id in a file (made by a script) showed the result of the first one twice. The second now

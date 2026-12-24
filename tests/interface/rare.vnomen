@@ -1,0 +1,127 @@
+{
+ "app": "vNomen",
+ "file_version": 2,
+ "regions": [
+  {
+   "id": 0,
+   "x": 0,
+   "y": 0,
+   "kind": {
+    "type": "math",
+    "source": "include \"sheet.vnomen\""
+   }
+  },
+  {
+   "id": 1,
+   "x": 0,
+   "y": 300,
+   "kind": {
+    "type": "math",
+    "source": "b := 3 m"
+   }
+  },
+  {
+   "id": 2,
+   "x": 0,
+   "y": 600,
+   "fsa": true,
+   "kind": {
+    "type": "math",
+    "source": "A_1 := b^2 ="
+   }
+  },
+  {
+   "id": 3,
+   "x": 0,
+   "y": 900,
+   "kind": {
+    "type": "math",
+    "source": "b := 4 m"
+   }
+  },
+  {
+   "id": 4,
+   "x": 0,
+   "y": 1200,
+   "kind": {
+    "type": "math",
+    "source": "A ="
+   }
+  },
+  {
+   "id": 5,
+   "x": 0,
+   "y": 1500,
+   "kind": {
+    "type": "math",
+    "source": ""
+   }
+  },
+  {
+   "id": 6,
+   "x": 0,
+   "y": 1800,
+   "kind": {
+    "type": "math",
+    "source": "0.99996 >= 1 ="
+   }
+  },
+  {
+   "id": 7,
+   "x": 0,
+   "y": 2100,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "[0, 1; 1, 2]"
+    ],
+    "labels": [
+     "P1;P2"
+    ],
+    "x_min": 0,
+    "x_max": 2
+   }
+  },
+  {
+   "id": 8,
+   "x": 0,
+   "y": 2400,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "[1, 2; 3, 4]"
+    ],
+    "form": "surface",
+    "x_min": 0,
+    "x_max": 1
+   }
+  },
+  {
+   "id": 9,
+   "x": 0,
+   "y": 2700,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "x"
+    ],
+    "x_min": -1,
+    "x_max": 1,
+    "x_log": true
+   }
+  },
+  {
+   "id": 10,
+   "x": 0,
+   "y": 3000,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "nothing"
+    ],
+    "x_min": 0,
+    "x_max": 1
+   }
+  }
+ ]
+}
