@@ -161,7 +161,10 @@ What turns up is fixed here. A problem that loses work or gives a wrong number s
 - **The graphics card was lost again** on the first long run, after 28.7 minutes with level memory (474 and 564 MB): in two
   windows in the same second, with the laptop awake. The NVIDIA driver gave an error that the graphics library does not
   know, and Windows logged nothing. So it comes from outside vNomen and hits every window on that driver. Forced crashes
-  kept every unsaved edit. The long run now compares Vulkan, DirectX 12 and the Intel chip.
+  kept every unsaved edit. A second run compared three windows at the
+  same time: Vulkan on the NVIDIA card lost it three times in 57 minutes, while DirectX 12 on the same card and Vulkan on
+  the Intel chip went on. **So the cause is NVIDIA's Vulkan driver (621.14 here), and Windows now draws with DirectX 12**;
+  the reference pictures are the same.
 - Checklists for the other rows: [HAND-CHECKS-1.0.md](HAND-CHECKS-1.0.md).
 
 ## Phase 6: release (S)

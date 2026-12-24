@@ -311,7 +311,8 @@ What 1.0 promises, in the words of the guide: [What 1.0 promises](manual/promise
 - Cells of a table cannot refer to each other, and vNomen's own pages do not repeat the heading of a table.
 - Exact solutions end at degree 4, symbolic determinants at 6×6 and inverses at 5×5.
 - A power cut, or a program ended from outside, leaves only the last save or auto-save.
-- After the graphics card is lost the program has to start again; its cause is not known.
+- After the graphics card is lost the program has to start again. The known cause, NVIDIA's Vulkan driver, is avoided on
+  Windows by drawing with DirectX 12; on Linux vNomen still draws with Vulkan.
 - With **Strict names** on, a function added in a later version is an error in a worksheet that defines the same name.
 
 ## 7. Changes since 0.2 and their place

@@ -4,8 +4,8 @@
     python tools/soak_check.py [--minutes 240] [--log folder]
 
 Three windows run at the same time (not shown, see hidden.py), each drawing in another way: "back" as
-vNomen does by itself (Vulkan on Windows), "free" with DirectX 12, and "low" as "back" on the low-power
-graphics chip. When the graphics card is lost (see docs/PLAN-1.0.md, phase 1) that is noted with the time,
+vNomen does by itself, "free" with DirectX 12 (on Windows the same), and "low" as "back" on the low-power
+graphics chip. WGPU_BACKEND=vulkan, set for the whole check, compares Vulkan with it. When the graphics card is lost (see docs/PLAN-1.0.md, phase 1) that is noted with the time,
 what was unsaved must have been kept, and the window starts again:
 
 - "back": edits from undo_check.py in random order, each undone, redone and undone

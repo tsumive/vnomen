@@ -106,9 +106,18 @@ pub(crate) fn keys(text: &str) -> String {
 /// 3 % of the RTX against 10 % of the Intel UHD. When that card is not known,
 /// the low-power one (egui would wake the separate GPU). `WGPU_POWER_PREF`
 /// (`low` or `high`) still decides when set.
+///
+/// On Windows with DirectX 12: NVIDIA's Vulkan driver takes the card away now and
+/// then, which ends the program (tools/soak_check.py: four times in two hours,
+/// while DirectX 12 on the same card went on). `WGPU_BACKEND` (`vulkan`, `dx12`,
+/// `gl`) still decides when set.
 fn low_power_gpu() -> eframe::egui_wgpu::WgpuConfiguration {
     use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
-    use eframe::wgpu::{Backend, PowerPreference};
+    use eframe::wgpu::{Backend, Backends, PowerPreference};
+    let mut setup = WgpuSetupCreateNew::without_display_handle();
+    if cfg!(windows) && Backends::from_env().is_none() {
+        setup.instance_descriptor.backends = Backends::DX12 | Backends::GL;
+    }
     let from_env = PowerPreference::from_env();
     let screen = if from_env.is_none() {
         display_gpu()
@@ -143,7 +152,7 @@ fn low_power_gpu() -> eframe::egui_wgpu::WgpuConfiguration {
         wgpu_setup: WgpuSetup::CreateNew(WgpuSetupCreateNew {
             power_preference: from_env.unwrap_or(PowerPreference::LowPower),
             native_adapter_selector: selector,
-            ..WgpuSetupCreateNew::without_display_handle()
+            ..setup
         }),
         ..Default::default()
     }

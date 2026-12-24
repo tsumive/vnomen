@@ -62,4 +62,5 @@ These settings are on the ribbon, and vNomen remembers them between sessions:
 | Light or dark theme | View → Theme |
 
 **Graphics card:** vNomen draws on the card the screen is connected to. To choose another one, set the environment
-variable `WGPU_POWER_PREF` to `low` or `high` before starting it.
+variable `WGPU_POWER_PREF` to `low` or `high` before starting it. On Windows it draws with DirectX 12; if a window
+stays empty, try `WGPU_BACKEND` set to `vulkan` or `gl`.

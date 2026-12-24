@@ -41,8 +41,10 @@ every 1.x. See [FILE-FORMAT.md](docs/FILE-FORMAT.md) and [CLI.md](docs/CLI.md).
 - A setting changed within a moment of an undo or of another edit could not be undone: decimals, units, paper, header and
   plot options.
 - `vnomen-cli … | head` no longer ends with a crash message.
-- A crash while the window was painted lost the changes that were not saved. It happened when Windows took the
-  graphics card away, for example in a sleeping laptop. The crash report now names the reason.
+- **vNomen closed by itself now and then on computers with an NVIDIA card**, also in a sleeping laptop, because NVIDIA's
+  Vulkan driver took the card away. On Windows it now draws with DirectX 12, which does not do that.
+- A crash while the window was painted lost the changes that were not saved. They are kept now, and the crash report names
+  the reason.
 - Two regions with the same id in a file (made by a script) showed the result of the first one twice. The second now
   gets an id of its own when the file is opened, and vNomen says so.
 - A position too large for a page was saved in a way that made the worksheet impossible to open again.

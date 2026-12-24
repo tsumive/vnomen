@@ -262,8 +262,8 @@ Build plan: [PLAN-1.0.md](PLAN-1.0.md).
 - [x] File format frozen: `file_version` changes only with a migration that older files go through.
 - [x] CLI, JSON-lines and MCP commands frozen and versioned.
 - [x] The user guide covers every feature added since 0.2.0, with an updated SRS.
-- [x] No known data-losing bugs; crash reports (FR-HS-4) reviewed. Why Windows took the graphics card away on
-      2026-12-24 is not known; the worksheet now survives it.
+- [x] No known data-losing bugs; crash reports (FR-HS-4) reviewed. The graphics card was lost in NVIDIA's
+      Vulkan driver; Windows now draws with DirectX 12, and a worksheet survives such a crash.
 
 ---
 
