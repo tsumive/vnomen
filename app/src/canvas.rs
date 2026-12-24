@@ -625,6 +625,8 @@ impl VnomenApp {
                     ghosts.get(&id).copied(),
                     excluded,
                 );
+                // it may have been math until now, with the size of that
+                self.bare_sizes.remove(&id);
                 rects.insert(id, to_page(rect));
                 continue;
             }
@@ -1060,6 +1062,10 @@ impl VnomenApp {
             self.tables.end_frame();
             if !before.is_empty() {
                 self.reflow_after_fsa(&before);
+            }
+            self.make_room_for_text(ui.input(|i| i.pointer.any_down()));
+            if self.text_resize.is_some() || self.text_wrapped.is_some() {
+                ui.ctx().request_repaint();
             }
         }
 

@@ -357,6 +357,12 @@ pub struct VnomenApp {
     pub(crate) resize_aspect: f32,
     /// Page point of the picture corner that stays put while resizing.
     pub(crate) resize_fixed: egui::Pos2,
+    /// The text region whose width is being dragged.
+    pub(crate) text_resize: Option<rich_text::TextResize>,
+    /// The text region typed in and its height in the last frame.
+    pub(crate) text_height: Option<(u64, f32)>,
+    /// A text region that was wrapped at the margin, and its height before.
+    pub(crate) text_wrapped: Option<(u64, f32)>,
     dark: bool,
     calc_time_ms: f64,
     /// The start window (New, Open, recent files) instead of the canvas.
@@ -493,6 +499,9 @@ impl VnomenApp {
             fsa_heights: HashMap::new(),
             resize_aspect: 1.0,
             resize_fixed: egui::Pos2::ZERO,
+            text_resize: None,
+            text_height: None,
+            text_wrapped: None,
             dark: prefs.dark,
             calc_time_ms: 0.0,
             start_open: true,

@@ -23,6 +23,7 @@ use eframe::egui::{
 use engine::{ParagraphStyle, RegionKind, Script, TextAlign, TextFormat, TextStyle};
 
 use crate::VnomenApp;
+use crate::canvas::{GRID, snap};
 use crate::editor::Cursor;
 use crate::fonts;
 
@@ -255,6 +256,35 @@ fn cursor_at(i: usize, next_row: bool) -> CCursor {
     let mut c = CCursor::new(i);
     c.prefer_next_row = next_row;
     c
+}
+
+/// Narrowest text in a box.
+const MIN_WIDTH: f32 = 40.0;
+
+/// A text box being resized by one of its edges.
+pub(crate) struct TextResize {
+    id: u64,
+    /// Where the other edge stays, on the page.
+    fixed: f32,
+    /// Height of the region when the drag started.
+    height: f32,
+    /// Frames until the drag is finished, once the button is released.
+    settle: u8,
+}
+
+/// Left edge of the region and width of its text, when one edge is dragged to
+/// `to` and the other stays at `fixed`. The left edge keeps to the grid; the
+/// right one goes no further than `limit`.
+fn dragged_box(to: f32, fixed: f32, left: bool, limit: f32) -> (f32, f32) {
+    let least = MIN_WIDTH + 2.0 * PAD;
+    if left {
+        let most = ((fixed - least) / GRID).floor() * GRID;
+        let x = snap(to).min(most).max(0.0);
+        (x, (fixed - x - 2.0 * PAD).max(MIN_WIDTH).round())
+    } else {
+        let width = to.min(limit) - fixed - 2.0 * PAD;
+        (fixed, width.max(MIN_WIDTH).floor())
+    }
 }
 
 /// Size of a sub- or superscript, and how far its baseline is above or below
@@ -597,6 +627,162 @@ impl VnomenApp {
         }
     }
 
+    /// Handles on the left and right edge of a text region set its width: the
+    /// lines wrap again, the font stays and the height follows the text.
+    fn width_handles(&mut self, ui: &mut Ui, id: u64, rect: Rect, origin: Pos2) {
+        let z = self.canvas_zoom;
+        for (name, left) in [("vnomen-text-left", true), ("vnomen-text-width", false)] {
+            let middle = if left {
+                rect.left_center()
+            } else {
+                rect.right_center()
+            };
+            // wider outside the box than inside, where it would be in the way of the text
+            let out = if left { -3.0 } else { 3.0 };
+            let resp = ui
+                .interact(
+                    Rect::from_center_size(
+                        middle + vec2(out, 0.0),
+                        vec2(14.0, rect.height().max(14.0)),
+                    ),
+                    self.wid(name, id),
+                    Sense::click_and_drag(),
+                )
+                .on_hover_text("Drag: width of the text box. Double-click: as wide as its text");
+            let active = resp.hovered() || resp.dragged();
+            if active {
+                ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+            }
+            let knob = Rect::from_center_size(middle, vec2(7.0, 11.0));
+            let accent = crate::palette::accent();
+            let fill = if active { accent } else { Color32::WHITE };
+            ui.painter()
+                .rect(knob, 2, fill, Stroke::new(1.2, accent), StrokeKind::Inside);
+            let (x0, x1) = ((rect.min.x - origin.x) / z, (rect.max.x - origin.x) / z);
+            if resp.drag_started() {
+                self.drag_snapshot = Some(self.ws.clone());
+                self.text_resize = Some(TextResize {
+                    id,
+                    fixed: if left { x1 } else { x0 },
+                    height: rect.height() / z,
+                    settle: 2,
+                });
+            }
+            let fixed = self
+                .text_resize
+                .as_ref()
+                .filter(|t| t.id == id)
+                .map(|t| t.fixed);
+            if resp.dragged()
+                && let (Some(p), Some(fixed)) = (resp.interact_pointer_pos(), fixed)
+                && let Some(mut doc) = self.text_doc(id)
+            {
+                let geom = self.geom();
+                let limit = if geom.paged {
+                    geom.content_w
+                } else {
+                    f32::INFINITY
+                };
+                let (x, width) = dragged_box((p.x - origin.x) / z, fixed, left, limit);
+                doc.width = Some(width);
+                self.store_doc(id, doc);
+                if let Some(r) = self.ws.region_mut(id) {
+                    r.x = x;
+                }
+            }
+            if resp.double_clicked()
+                && let Some(mut doc) = self.text_doc(id)
+                && doc.width.is_some()
+            {
+                if !self.text_editor.as_ref().is_some_and(|e| e.region == id) {
+                    self.push_undo(self.ws.clone());
+                }
+                doc.width = None;
+                self.store_doc(id, doc);
+            }
+        }
+    }
+
+    /// After the page is laid out: text that grew taller, by typing or in a
+    /// narrower box, moves what it would cover down.
+    pub(crate) fn make_room_for_text(&mut self, pointer_down: bool) {
+        // while the box is resized: from the places at the start of the drag, so
+        // that everything goes back when the box gets wider again
+        if let Some(mut t) = self.text_resize.take() {
+            if let Some(before) = &self.drag_snapshot {
+                for r in self.ws.regions.iter_mut().filter(|r| r.id != t.id) {
+                    if let Some(b) = before.regions.iter().find(|b| b.id == r.id) {
+                        r.y = b.y;
+                    }
+                }
+                for (s, b) in self.ws.sections.iter_mut().zip(&before.sections) {
+                    s.y = b.y;
+                }
+            }
+            self.make_room(t.id, t.height);
+            // the last width shows a frame after the button is released
+            if !pointer_down {
+                t.settle -= 1;
+            }
+            if t.settle > 0 {
+                self.text_resize = Some(t);
+            } else {
+                self.finish_drag();
+            }
+            self.relayout = true;
+        }
+        if let Some((id, height)) = self.text_wrapped.take() {
+            self.make_room(id, height);
+        }
+        let typed = self.text_editor.as_ref().map(|e| e.region);
+        let now = typed.and_then(|id| Some((id, self.region_rects.get(&id)?.height())));
+        if let (Some((id, height)), Some((was, before))) = (now, self.text_height)
+            && id == was
+            && height > before + 1.0
+            && self.text_resize.is_none()
+        {
+            self.make_room(id, before);
+        }
+        self.text_height = now;
+    }
+
+    /// Text region `id` was `before` high: if it now reaches over something
+    /// that was below it, that and everything further down moves, in grid steps.
+    fn make_room(&mut self, id: u64, before: f32) {
+        let Some(rect) = self.region_rects.get(&id).copied() else {
+            return;
+        };
+        let Some(top) = self.ws.regions.iter().find(|r| r.id == id).map(|r| r.y) else {
+            return;
+        };
+        let bottom = top + before;
+        let below = |y: f32| y >= bottom - 0.5 && y > top;
+        let covered = |r: &engine::Region| {
+            self.region_rects
+                .get(&r.id)
+                .is_none_or(|q| q.min.x < rect.max.x && q.max.x > rect.min.x)
+        };
+        let first = self
+            .ws
+            .regions
+            .iter()
+            .filter(|r| below(r.y) && covered(r))
+            .map(|r| r.y)
+            .chain(self.ws.sections.iter().map(|s| s.y).filter(|y| below(*y)))
+            .fold(f32::INFINITY, f32::min);
+        let d = ((top + rect.height() - first) / GRID - 0.01).ceil() * GRID;
+        if d > 0.0 {
+            for r in self.ws.regions.iter_mut().filter(|r| below(r.y)) {
+                r.y += d;
+            }
+            for s in self.ws.sections.iter_mut().filter(|s| below(s.y)) {
+                s.y += d;
+            }
+            self.dirty = true;
+            self.relayout = true;
+        }
+    }
+
     fn store_doc(&mut self, id: u64, doc: Doc) {
         if let Some(r) = self.ws.region_mut(id) {
             let kind = doc.into_kind();
@@ -738,51 +924,9 @@ impl VnomenApp {
             }
         }
 
-        // ── wrap width: a handle on the right edge ──
-        if editing || self.selected == Some(id) {
-            let edge = Rect::from_center_size(
-                rect.right_center(),
-                vec2(8.0, (rect.height() - 8.0).max(8.0)),
-            );
-            let hresp = ui.interact(
-                edge,
-                self.wid("vnomen-text-width", id),
-                Sense::click_and_drag(),
-            );
-            if format.width.is_some() || hresp.hovered() || hresp.dragged() {
-                let c = if hresp.hovered() || hresp.dragged() {
-                    crate::palette::accent()
-                } else {
-                    weak
-                };
-                painter.line_segment([rect.right_top(), rect.right_bottom()], Stroke::new(1.5, c));
-            }
-            if hresp.hovered() || hresp.dragged() {
-                ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
-            }
-            let hresp = hresp.on_hover_text(
-                "Drag to set the text width (lines wrap); double-click: no fixed width",
-            );
-            if hresp.drag_started() {
-                self.drag_snapshot = Some(self.ws.clone());
-            }
-            if hresp.dragged()
-                && let Some(p) = hresp.interact_pointer_pos()
-                && let Some(mut doc) = self.text_doc(id)
-            {
-                doc.width = Some(((p.x - at.x - pad) / z).max(40.0).round());
-                self.store_doc(id, doc);
-            }
-            if hresp.drag_stopped() {
-                self.finish_drag();
-            }
-            if hresp.double_clicked()
-                && let Some(mut doc) = self.text_doc(id)
-            {
-                self.push_undo(self.ws.clone());
-                doc.width = None;
-                self.store_doc(id, doc);
-            }
+        // ── width of the box: a handle on the left and on the right edge ──
+        if !self.printing && (editing || self.selected == Some(id)) {
+            self.width_handles(ui, id, rect, origin);
         }
 
         // ── mouse ──
@@ -1306,6 +1450,21 @@ impl VnomenApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_box_keeps_its_other_edge() {
+        let far = f32::INFINITY;
+        // right edge: up to the margin, never narrower than the least width
+        assert_eq!(dragged_box(250.4, 50.0, false, far), (50.0, 192.0));
+        assert_eq!(dragged_box(900.0, 50.0, false, 640.0), (50.0, 582.0));
+        assert_eq!(dragged_box(-20.0, 50.0, false, far), (50.0, MIN_WIDTH));
+        // left edge: on the grid and on the page, the right edge stays
+        for to in [-30.0, 43.0, 118.0, 600.0] {
+            let (x, w) = dragged_box(to, 400.0, true, far);
+            assert!(x >= 0.0 && x % GRID == 0.0 && w >= MIN_WIDTH);
+            assert_eq!(x + w + 2.0 * PAD, 400.0);
+        }
+    }
 
     /// Small text is `up` above the baseline beside it at any line spacing, and
     /// does not make the row taller.

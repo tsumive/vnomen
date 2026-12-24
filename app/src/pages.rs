@@ -267,7 +267,7 @@ impl VnomenApp {
     /// laid out, with their rects in `region_rects`; not while dragging.
     pub(crate) fn fit_to_pages(&mut self) {
         let g = self.geom();
-        if !g.paged || !self.moving.is_empty() {
+        if !g.paged || !self.moving.is_empty() || self.text_resize.is_some() {
             return;
         }
         let mut rects: Vec<(u64, Rect)> = self
@@ -376,11 +376,13 @@ impl VnomenApp {
     }
 
     fn wrap_text(&mut self, id: u64, width: f32) {
+        let height = self.region_rects.get(&id).map(|r| r.height());
         if let Some(r) = self.ws.region_mut(id)
             && let RegionKind::Text { format, .. } = &mut r.kind
             && format.width.is_none()
         {
             format.width = Some(width.max(40.0).floor());
+            self.text_wrapped = height.map(|h| (id, h));
         }
     }
 

@@ -16,6 +16,15 @@ Text is not calculated. Home → **Font** formats it:
 - alignment;
 - line spacing.
 
+**Resize the text box:** a selected text region has a handle on its left and on its right edge. Drag one to make
+the box narrower or wider: the lines wrap again, the font keeps its size, and the height follows the text, so that
+nothing is cut off. What the text would cover moves down. Double-click a handle to make the box as wide as its
+longest line again.
+
+**At the edge of the page** text does the same as a formula. With page view on, text at the left margin wraps at the
+right margin; other text that is too wide goes to the left margin when you finish typing. With page view off the page
+grows to the right.
+
 The text font, Plus Jakarta Sans, is built into vNomen, so a worksheet looks the same on every computer.
 
 ## Lining regions up

@@ -19,6 +19,8 @@ surface or contour plot needs 0.6.0 or newer; all others keep their format.
 - **Shift+click** adds a region to the selection, or takes it out.
 - **Regions beside the page:** with page view off the page grows to the right to hold them, so they can be selected
   and moved back.
+- **Resize a text box** with the handles on its left and right edge: the lines wrap again and the font keeps its size.
+  What the text would cover moves down, also while you type.
 - **Two more examples:** a 3-storey concrete frame in an earthquake (ASCE 7-16) and a cantilever retaining wall
   (ACI 318-19), under File → New from template.
 - **Ctrl+T** inserts a table and **Ctrl+G** a plot, of the selected function if there is one. **Ctrl+A** selects all
@@ -32,6 +34,8 @@ surface or contour plot needs 0.6.0 or newer; all others keep their format.
 
 ### Fixed
 - The name of a section can be typed again: a click into the field closed the menu. Renaming is one step for Undo.
+- Text typed past the edge of the page ran off it. It now does the same as a formula: page view wraps it or moves it to
+  the left margin, and without page view the page grows.
 - Subscripts and superscripts in text are low and high beside the text, at every line spacing. They were small letters
   in the middle of the line.
 

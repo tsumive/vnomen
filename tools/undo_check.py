@@ -23,6 +23,7 @@ EXE = ROOT / "target/shot/debug" / ("vnomen.exe" if os.name == "nt" else "vnomen
 CLICK_L = "{move:440,210}{press:440,210}{release:440,210}{wait}{esc}{wait}{esc}"
 # five regions, selected with a box
 BOX = "{move:212,185}{press:212,185}{move:300,350}{move:500,470}{release:500,470}{wait}"
+TEXTBOX = "{wait}{click:400,263}{wait}{esc}{wait}{wait}"
 BEYOND = "{click:640,808}{wait}{wait}{wait}"
 
 # name: (script, undos, does it change the worksheet)
@@ -87,12 +88,15 @@ CASES = {
     ),
     "surface to contours": ("{click:400,380}{esc}{wait}{click:573,18}{wait}{click:158,60}{wait}{esc}{wait}", 1, True),
     "surface, contour moved": ("{move:800,380}{press:800,380}{move:780,380}{move:740,360}{release:740,360}{wait}", 1, True),
+    # a text box made narrower by its right and by its left edge: what is below moves with it in one step
+    "textbox, right edge": (TEXTBOX + "{move:752,263}{press:752,263}{move:700,263}{move:480,263}{wait}{release:480,263}{wait}{wait}{wait}", 1, True),
+    "textbox, left edge": (TEXTBOX + "{move:341,263}{press:341,263}{move:400,263}{move:560,263}{wait}{release:560,263}{wait}{wait}{wait}", 1, True),
     "new worksheet": ("{!new}{wait}a:=1{esc}{esc}", 1, True),
 }
 
 
 # worksheets other than report.vnomen
-SHEETS = {n: ROOT / f"tests/shots/{w}.vnomen" for w in ("sections", "beyond", "surfaces") for n in CASES if n.startswith(w.rstrip("s"))}
+SHEETS = {n: ROOT / f"tests/shots/{w}.vnomen" for w in ("sections", "beyond", "surfaces", "textbox") for n in CASES if n.startswith(w.rstrip("s"))}
 
 
 def play(script: str, out: Path, sheet: Path):
