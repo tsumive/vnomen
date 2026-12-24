@@ -10,14 +10,14 @@ use crate::math_render::MathLayout;
 use crate::{icons, menu};
 use eframe::egui::epaint::TextShape;
 use eframe::egui::{
-    self, Align2, Color32, CursorIcon, DragValue, FontId, Id, Mesh, Painter, Pos2, Rect, Sense,
-    Shape, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2, pos2, vec2,
+    self, Align2, Color32, CursorIcon, DragValue, FontFamily, FontId, Id, Mesh, Painter, Pos2,
+    Rect, Sense, Shape, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2, pos2, vec2,
 };
-use engine::axis::{Align, Axes, Axis, Frame, Label, LineKind, NUMBER_SIZE, TITLE_SIZE};
+use engine::axis::{Align, Axes, Axis, Frame, Label, LineKind, NUMBER_SIZE};
 use engine::plot::{RIGHT_AXIS, TraceStyle};
 use engine::surface::{Item, Paint, Picture, PlotForm, SurfaceOptions};
 use engine::worksheet::split_statements;
-use engine::{PlotData, PlotSpec, RegionKind, RegionResult};
+use engine::{PlotData, PlotSpec, RegionKind, RegionResult, TextStyle};
 use std::sync::Arc;
 
 /// Height of the trace/range editor under a plot being edited.
@@ -35,16 +35,27 @@ struct Placed {
     frame: Frame,
     at: Pos2,
     z: f32,
+    /// Of the axis titles and of the numbers.
+    fonts: [FontId; 2],
 }
 
 impl Placed {
-    fn new(id: u64, outer: Rect, spec: &PlotSpec, data: Option<&PlotData>, z: f32) -> Self {
+    fn new(
+        id: u64,
+        outer: Rect,
+        spec: &PlotSpec,
+        data: Option<&PlotData>,
+        z: f32,
+        [title, number]: [FontFamily; 2],
+    ) -> Self {
+        let font = |t: bool, family| FontId::new(spec.text_size(t) as f32 * z, family);
         let size = outer.size() / z;
         Self {
             id,
             frame: Frame::new(spec, data, size.x as f64, size.y as f64),
             at: outer.min,
             z,
+            fonts: [font(true, title), font(false, number)],
         }
     }
 
@@ -334,7 +345,7 @@ fn paint_items(
 }
 
 fn paint_label(painter: &Painter, placed: &Placed, l: &Label, color: Color32) {
-    let size = if l.title { TITLE_SIZE } else { NUMBER_SIZE } as f32 * placed.z;
+    let font = placed.fonts[usize::from(!l.title)].clone();
     let anchor = match l.align {
         Align::Start => Align2::LEFT_CENTER,
         Align::Middle => Align2::CENTER_CENTER,
@@ -342,10 +353,10 @@ fn paint_label(painter: &Painter, placed: &Placed, l: &Label, color: Color32) {
     };
     let at = placed.pos(l.at);
     if !l.upright {
-        painter.text(at, anchor, &l.text, FontId::proportional(size), color);
+        painter.text(at, anchor, &l.text, font, color);
         return;
     }
-    let galley = painter.layout_no_wrap(l.text.clone(), FontId::proportional(size), color);
+    let galley = painter.layout_no_wrap(l.text.clone(), font, color);
     let turned = TextShape::new(at - galley.size() / 2.0, galley, color)
         .with_angle_and_anchor(-std::f32::consts::FRAC_PI_2, Align2::CENTER_CENTER);
     painter.add(turned);
@@ -411,6 +422,25 @@ impl VnomenApp {
             Some(RegionKind::Plot(s)) => (s.form, s.surface.clone()),
             _ => Default::default(),
         }
+    }
+
+    /// The fonts of the selected plot: of the axis titles and of the numbers.
+    pub(crate) fn plot_fonts(&self) -> [TextStyle; 2] {
+        let id = self.selected;
+        let region = self.ws.regions.iter().find(|r| Some(r.id) == id);
+        match region.map(|r| &r.kind) {
+            Some(RegionKind::Plot(s)) => [s.title_font.clone(), s.number_font.clone()],
+            _ => Default::default(),
+        }
+    }
+
+    /// Text in a plot is in the font of the interface until one is chosen; that
+    /// has no bold and italic, the text font has.
+    fn plot_face(&mut self, ctx: &egui::Context, style: &TextStyle) -> FontFamily {
+        if style.font.is_none() && !style.bold && !style.italic {
+            return FontFamily::Proportional;
+        }
+        self.text_face(ctx, style)
     }
 
     /// Put the selected plot on the clipboard as a picture, as Word gets it.
@@ -556,7 +586,8 @@ impl VnomenApp {
         let z = self.canvas_zoom;
         let outer = Rect::from_min_size(top_left, vec2(spec.width, spec.height).max(MIN_SIZE) * z);
         let data = result.and_then(|r| r.plot.as_ref());
-        let placed = Placed::new(id, outer, spec, data, z);
+        let fonts = [true, false].map(|title| self.plot_face(ui.ctx(), spec.font_of(title)));
+        let placed = Placed::new(id, outer, spec, data, z, fonts.clone());
         let area = placed.area();
         // new axes: on their way (only drawn; the mouse works on the new ones)
         let moving = data
@@ -577,7 +608,7 @@ impl VnomenApp {
                 (shown.y2_min, shown.y2_max) = (Some(y2.min), Some(y2.max));
             }
             let data = old.as_ref().or(data);
-            let placed = Placed::new(id, outer, &shown, data, z);
+            let placed = Placed::new(id, outer, &shown, data, z, fonts);
             paint(ui.painter(), &placed, &shown, data, ui.visuals());
         } else {
             paint(ui.painter(), &placed, spec, data, ui.visuals());

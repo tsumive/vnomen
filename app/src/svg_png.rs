@@ -7,6 +7,13 @@ use std::sync::{Arc, OnceLock};
 /// Pixels per page unit (1/96 in): 3 gives 288 dpi.
 const SCALE: f32 = 3.0;
 
+const JAKARTA: [&[u8]; 4] = [
+    include_bytes!("../assets/fonts/PlusJakartaSans-Regular.ttf"),
+    include_bytes!("../assets/fonts/PlusJakartaSans-Bold.ttf"),
+    include_bytes!("../assets/fonts/PlusJakartaSans-Italic.ttf"),
+    include_bytes!("../assets/fonts/PlusJakartaSans-BoldItalic.ttf"),
+];
+
 /// `svg` drawn on white at `w` × `h` page units, as PNG bytes.
 pub fn svg_to_png(svg: &str, w: f32, h: f32) -> Option<Vec<u8>> {
     static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
@@ -15,6 +22,10 @@ pub fn svg_to_png(svg: &str, w: f32, h: f32) -> Option<Vec<u8>> {
             .get_or_init(|| {
                 let mut db = usvg::fontdb::Database::new();
                 db.load_system_fonts();
+                // the text font of the app, which need not be installed
+                for face in JAKARTA {
+                    db.load_font_data(face.to_vec());
+                }
                 Arc::new(db)
             })
             .clone(),

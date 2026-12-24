@@ -1350,6 +1350,16 @@ impl VnomenApp {
                 }
             }
         }
+        for r in &self.ws.regions {
+            if let RegionKind::Plot(p) = &r.kind {
+                for f in [&p.title_font.font, &p.number_font.font]
+                    .into_iter()
+                    .flatten()
+                {
+                    add(f);
+                }
+            }
+        }
         add(&self.ws.text_default.font);
         let mut out: Vec<String> = self
             .recent_fonts

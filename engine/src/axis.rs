@@ -209,9 +209,12 @@ impl Frame {
     pub fn new(spec: &PlotSpec, data: Option<&PlotData>, w: f64, h: f64) -> Self {
         let axes = Axes::of(spec, data);
         let [xt, yt, y2t] = spec.captions();
-        let title = |t: &str| if t.is_empty() { 0.0 } else { 17.0 };
+        // sizes of the numbers and the titles, as multiples of the usual ones
+        let (k, m) = (spec.text_scale(false), spec.text_scale(true));
+        let large = k.max(1.0);
+        let title = |t: &str| if t.is_empty() { 0.0 } else { 17.0 * m };
         let right = match axes.y2 {
-            Some(_) => 44.0 + title(&y2t),
+            Some(_) => 5.0 + 39.0 * k + title(&y2t),
             None => crate::surface::scale_room(spec),
         };
         if spec.form == PlotForm::Surface {
@@ -223,7 +226,12 @@ impl Frame {
                 labels: Vec::new(),
             };
         }
-        let area = [50.0 + title(&yt), 8.0, w - right, h - 24.0 - title(&xt)];
+        let area = [
+            5.0 + 45.0 * k + title(&yt),
+            8.0 * large,
+            w - right,
+            h - (10.0 + 14.0 * k) - title(&xt),
+        ];
         let [l, t, r, b] = area;
         let (pw, ph) = (r - l, b - t);
         let sx = |x: f64| l + axes.x.at(x) * pw;
@@ -240,7 +248,7 @@ impl Frame {
                 trace: None,
             })
         };
-        for (x, label) in axes.x.ticks((pw / 70.0).max(2.0) as usize) {
+        for (x, label) in axes.x.ticks((pw / (70.0 * large)).max(2.0) as usize) {
             let x = sx(x);
             if spec.grid {
                 let kind = if label.is_empty() {
@@ -253,11 +261,11 @@ impl Frame {
             if !label.is_empty() {
                 lines.push((LineKind::Axis, [x, b], [x, b + 3.0]));
                 // the last number stays inside the plot's edge
-                let half = label.chars().count() as f64 * 3.2;
-                text([x.min(w - half), b + 12.0], Align::Middle, label);
+                let half = label.chars().count() as f64 * 3.2 * k;
+                text([x.min(w - half), b + 5.0 + 7.0 * k], Align::Middle, label);
             }
         }
-        let target = (ph / 38.0).max(2.0) as usize;
+        let target = (ph / (38.0 * large)).max(2.0) as usize;
         for (y, label) in axes.y.ticks(target) {
             let y = sy(&axes.y, y);
             if spec.grid {
@@ -303,27 +311,27 @@ impl Frame {
                 });
             }
         };
-        titled([(l + r) / 2.0, h - 10.0], xt, false);
-        titled([9.0, (t + b) / 2.0], yt, true);
+        titled([(l + r) / 2.0, h - 10.0 * m], xt, false);
+        titled([9.0 * m, (t + b) / 2.0], yt, true);
         if axes.y2.is_some() {
-            titled([w - 9.0, (t + b) / 2.0], y2t, true);
+            titled([w - 9.0 * m, (t + b) / 2.0], y2t, true);
         }
-        for (k, trace) in data.iter().flat_map(|d| d.traces.iter().enumerate()) {
+        for (nr, trace) in data.iter().flat_map(|d| d.traces.iter().enumerate()) {
             for (p, name) in &trace.labels {
                 let (x, y) = (sx(p[0]), sy(axes.y_of(trace.right), p[1]));
                 if !(x >= l && x <= r && y >= t && y <= b) {
                     continue;
                 }
                 // up and to the right of the point, or to the left near the edge
-                let left = x + 8.0 + name.chars().count() as f64 * 6.5 > r;
-                let up = if y - 16.0 < t { 9.0 } else { -9.0 };
+                let left = x + 8.0 + name.chars().count() as f64 * 6.5 * k > r;
+                let up = if y - 16.0 * k < t { 9.0 * k } else { -9.0 * k };
                 labels.push(Label {
                     at: [if left { x - 5.0 } else { x + 5.0 }, y + up],
                     align: if left { Align::End } else { Align::Start },
                     text: name.clone(),
                     upright: false,
                     title: false,
-                    trace: Some(k),
+                    trace: Some(nr),
                 });
             }
         }

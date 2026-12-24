@@ -42,6 +42,7 @@ fn context() -> RibbonContext {
         }),
         to_align: (3, 3),
         plot_form: Default::default(),
+        plot_fonts: Default::default(),
         plot_traces: vec![("sin(x)".into(), engine::TraceStyle::Line)],
         ui_scale: 1.0,
         os_scale: 1.0,

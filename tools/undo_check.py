@@ -49,6 +49,7 @@ CASES = {
     "align on =": (BOX + "{rclick:260,340}{wait}{press:368,533}{release:368,533}{wait}", 1, True),
     "align on the page": ("{rclick:440,210}{wait}{press:585,425}{release:585,425}{wait}", 1, True),
     "plot style": ("{move:300,500}{press:300,500}{release:300,500}{wait}{!dots}", 1, True),
+    "plot fonts": ("{move:300,500}{press:300,500}{release:300,500}{wait}{!titlefont}{wait}{!numbersize}{wait}", 2, True),
     "matrix": ("{new:420,40}{!matrix}1{esc}", 1, True),
     "paste table": ("{paste:a\\tb\\nc\\td}{wait}{esc}", 1, True),
     "setting while typing": ("{new:420,40}a:=1{!decimals}{wait}+2{esc}{esc}", 3, True),

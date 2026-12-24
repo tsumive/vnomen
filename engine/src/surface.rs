@@ -639,7 +639,12 @@ pub(crate) fn scale_room(spec: &PlotSpec) -> f64 {
     match (spec.form.is_curve(), spec.surface.scale) {
         (false, true) => {
             let titled = spec.form == PlotForm::Contour && !spec.z_caption().is_empty();
-            56.0 + if titled { 16.0 } else { 0.0 }
+            let titled = if titled {
+                16.0 * spec.text_scale(true)
+            } else {
+                0.0
+            };
+            20.0 + 36.0 * spec.text_scale(false) + titled
         }
         _ => 10.0,
     }
@@ -732,6 +737,7 @@ fn contour_items(spec: &PlotSpec, mesh: &Mesh, frame: &Frame, out: &mut Vec<Item
         }
     }
     let [l, t, r, b] = frame.area;
+    let size = spec.text_scale(false);
     let mut taken: Vec<[f64; 2]> = Vec::new();
     // the name of the function stands in the corner
     let name = spec.traces.first().filter(|_| spec.legend);
@@ -745,17 +751,19 @@ fn contour_items(spec: &PlotSpec, mesh: &Mesh, frame: &Frame, out: &mut Vec<Item
         };
         for path in contour(mesh, *level) {
             let pts: Vec<[f64; 2]> = path.into_iter().map(place).collect();
-            let half = name.chars().count() as f64 * 2.9 + 3.0;
+            let half = name.chars().count() as f64 * 2.9 * size + 3.0;
             let spot = (o.labels)
                 .then(|| {
                     let free = |p: &[f64; 2]| {
                         p[0] > l + half
                             && p[0] < r - half
-                            && p[1] > t + 8.0
-                            && (p[0] - half > named || p[1] > t + 28.0)
-                            && p[1] < b - 8.0
-                            && (taken.iter())
-                                .all(|q| (p[0] - q[0]).abs() > 34.0 || (p[1] - q[1]).abs() > 15.0)
+                            && p[1] > t + 8.0 * size
+                            && (p[0] - half > named || p[1] > t + 20.0 + 8.0 * size)
+                            && p[1] < b - 8.0 * size
+                            && (taken.iter()).all(|q| {
+                                (p[0] - q[0]).abs() > 34.0 * size
+                                    || (p[1] - q[1]).abs() > 15.0 * size
+                            })
                     };
                     label_spot(&pts, 4.0 * half, free)
                 })
@@ -905,7 +913,26 @@ fn surface_items(
 ) {
     let o = &spec.surface;
     let [l, t, r, b] = frame.area;
-    let camera = Camera::new(o, [l + 42.0, t + 8.0, r - 30.0, b - 34.0]);
+    // sizes of the numbers and the titles, as multiples of the usual ones
+    let (size, title) = (spec.text_scale(false), spec.text_scale(true));
+    let large = size.max(1.0);
+    // room for both beside the box, and from an axis to its title
+    // width of a letter: other fonts can be wider than the usual one
+    let letter = if spec.title_font.font.is_some() || spec.title_font.bold {
+        7.4
+    } else {
+        6.3
+    };
+    let room = |usual: f64, out: f64| usual + out * (0.6 * (size - 1.0) + 0.4 * (title - 1.0));
+    let camera = Camera::new(
+        o,
+        [
+            l + room(42.0, 38.0),
+            t + 8.0 * large,
+            r - room(30.0, 27.0),
+            b - room(34.0, 34.0),
+        ],
+    );
     // what was calculated, not a range changed since
     let ends = data.map_or(
         [
@@ -971,7 +998,7 @@ fn surface_items(
         let (at, step) = ticks(
             ends[k][0],
             ends[k][1],
-            (long / 30.0).clamp(2.0, 10.0) as usize,
+            (long / (30.0 * large)).clamp(2.0, 10.0) as usize,
         );
         // which way the numbers go: away from the middle of the box
         let away = {
@@ -1011,7 +1038,7 @@ fn surface_items(
                     paint: Paint::Axis,
                     width: 1.0,
                 });
-                let at = [p[0] + away[0] * 7.0, p[1] + away[1] * 11.0];
+                let at = [p[0] + away[0] * 7.0, p[1] + away[1] * (4.0 + 7.0 * size)];
                 texts.push(Item::Text(
                     label(at, align, tick_label(v, step)),
                     Paint::Text,
@@ -1024,16 +1051,22 @@ fn surface_items(
             if !text.is_empty() {
                 let m = camera.place(along(0.0));
                 // inside the plot's edges, as far as its width can be known here
-                let long = text.chars().count() as f64 * 6.3;
+                let long = text.chars().count() as f64 * letter * title;
+                let out = room(27.0, 27.0);
                 let (before, after) = match align {
                     Align::Start => (0.0, long),
                     Align::Middle => (long / 2.0, long / 2.0),
                     Align::End => (long, 0.0),
                 };
-                let x = (m[0] + away[0] * 27.0).min(r - after).max(l + before);
+                let x = (m[0] + away[0] * out).min(r - after).max(l + before);
                 let at = match k {
-                    2 => [m[0] - 38.0, m[1]],
-                    _ => [x, m[1] + away[1] * 27.0],
+                    // a large one stays inside the plot's edge
+                    2 if title > 1.0 => {
+                        let half = spec.text_size(true) * 0.65;
+                        [(m[0] - room(38.0, 38.0)).max(half), m[1]]
+                    }
+                    2 => [m[0] - room(38.0, 38.0), m[1]],
+                    _ => [x, m[1] + away[1] * out],
                 };
                 texts.push(Item::Text(
                     Label {
@@ -1123,6 +1156,7 @@ fn normal(pts: &[P3]) -> P3 {
 fn scale_items(spec: &PlotSpec, mesh: &Mesh, frame: &Frame, out: &mut Vec<Item>) {
     let o = &spec.surface;
     let [_, t, r, b] = frame.area;
+    let size = spec.text_scale(false);
     let (left, right) = (r + 12.0, r + 22.0);
     // the whole height beside a contour plot, the middle beside a surface
     let (t, b) = match spec.form {
@@ -1155,13 +1189,13 @@ fn scale_items(spec: &PlotSpec, mesh: &Mesh, frame: &Frame, out: &mut Vec<Item>)
     let marks = if spec.form == PlotForm::Contour {
         lines
     } else {
-        let (at, step) = ticks(lo, hi, ((b - t) / 34.0).max(2.0) as usize);
+        let (at, step) = ticks(lo, hi, ((b - t) / (34.0 * size.max(1.0))).max(2.0) as usize);
         at.into_iter().map(|v| (v, tick_label(v, step))).collect()
     };
     let mut last = f64::INFINITY;
     for (v, name) in marks {
         let at = y(v);
-        if last - at < 11.5 {
+        if last - at < 11.5 * size {
             continue; // no room for this number
         }
         last = at;
@@ -1176,12 +1210,14 @@ fn scale_items(spec: &PlotSpec, mesh: &Mesh, frame: &Frame, out: &mut Vec<Item>)
         ));
     }
     let title = spec.z_caption();
+    // past the numbers
+    let side = r + 19.0 + 36.0 * size + 8.0 * spec.text_scale(true);
     if spec.form == PlotForm::Contour && !title.is_empty() {
         out.push(Item::Text(
             Label {
                 upright: true,
                 title: true,
-                ..label([r + 63.0, (t + b) / 2.0], Align::Middle, title)
+                ..label([side, (t + b) / 2.0], Align::Middle, title)
             },
             Paint::Text,
         ));
@@ -1189,7 +1225,7 @@ fn scale_items(spec: &PlotSpec, mesh: &Mesh, frame: &Frame, out: &mut Vec<Item>)
 }
 
 /// `items` as SVG elements.
-pub(crate) fn svg(items: &[Item], s: &mut String) {
+pub(crate) fn svg(spec: &PlotSpec, items: &[Item], s: &mut String) {
     let list = |pts: &[[f64; 2]]| -> String {
         let pts: Vec<String> = (pts.iter())
             .map(|p| format!("{:.1},{:.1}", p[0], p[1]))
@@ -1224,7 +1260,7 @@ pub(crate) fn svg(items: &[Item], s: &mut String) {
                 paint(p)
             ),
             Item::Text(l, p) => {
-                crate::plot::svg_label(s, l, &paint(p));
+                crate::plot::svg_label(s, spec, l, &paint(p));
                 Ok(())
             }
         };

@@ -185,6 +185,8 @@ pub enum Action {
     },
     /// Draw trace `k` of the selected plot (`None`: every trace) in this style.
     PlotStyle(Option<usize>, engine::TraceStyle),
+    /// The axis titles (`true`) or the numbers of the selected plot.
+    PlotFont(bool, FontChange),
     /// The Plot options window: axes, units, second y-axis, names of points.
     PlotOptions,
     /// The selected plot to the clipboard as a picture.
@@ -237,6 +239,8 @@ pub struct RibbonContext {
     pub to_align: (usize, usize),
     /// What the selected plot draws, and how a surface is drawn.
     pub plot_form: (PlotForm, engine::SurfaceOptions),
+    /// Of the axis titles and of the numbers of the selected plot.
+    pub plot_fonts: [engine::TextStyle; 2],
     /// The selected plot's traces and how each is drawn.
     pub plot_traces: Vec<(String, engine::TraceStyle)>,
     /// Interface size chosen on the View tab (1.0 = as Windows).
@@ -1265,6 +1269,111 @@ impl PlotPart {
     }
 }
 
+/// A change of the font of the axis titles or the numbers of a plot. No font
+/// or size: the usual one.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FontChange {
+    Font(Option<String>),
+    Size(Option<f32>),
+    Bold,
+    Italic,
+}
+
+impl FontChange {
+    pub fn apply(self, s: &mut engine::TextStyle) {
+        match self {
+            FontChange::Font(f) => s.font = f,
+            FontChange::Size(size) => s.size = size,
+            FontChange::Bold => s.bold = !s.bold,
+            FontChange::Italic => s.italic = !s.italic,
+        }
+    }
+}
+
+/// Plot → Font: a row for the axis titles and one for the numbers.
+fn plot_font_group(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
+    use engine::axis::{NUMBER_SIZE, TITLE_SIZE};
+    const AUTO: &str = "Automatic";
+    let mut change = None;
+    ui.vertical(|ui| {
+        ui.add_space(6.0);
+        ui.spacing_mut().item_spacing.y = 8.0;
+        let rows = [
+            (true, "Titles", "the axis titles", TITLE_SIZE),
+            (
+                false,
+                "Numbers",
+                "the numbers on the axes, heights on contour lines and names of points",
+                NUMBER_SIZE,
+            ),
+        ];
+        for ((title, name, what, usual), style) in rows.into_iter().zip(&c.plot_fonts) {
+            ui.horizontal(|ui| {
+                let left = egui::Layout::left_to_right(egui::Align::Center);
+                ui.allocate_ui_with_layout(egui::vec2(54.0, 20.0), left, |ui| {
+                    ui.set_min_width(54.0);
+                    ui.label(name);
+                });
+                let font = style.font.as_deref().unwrap_or(AUTO);
+                let filter_id = egui::Id::unique(("vnomen-plot-font-filter", title));
+                let r = egui::ComboBox::from_id_salt(("vnomen-plot-font", title))
+                    .selected_text(font)
+                    .width(116.0)
+                    .truncate()
+                    .height(360.0)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .show_ui(ui, |ui| {
+                        let first = Some((AUTO, AUTO));
+                        if let Some(name) =
+                            font_list(ui, filter_id, font, first, &c.recent_fonts, &c.font_names)
+                        {
+                            let font = Some(name).filter(|n| n != AUTO);
+                            change = Some((title, FontChange::Font(font)));
+                        }
+                    });
+                if r.inner.is_none() {
+                    ui.data_mut(|d| d.remove::<String>(filter_id));
+                }
+                r.response.on_hover_text(format!("Font of {what}"));
+                let usual = usual * 72.0 / 96.0;
+                egui::ComboBox::from_id_salt(("vnomen-plot-font-size", title))
+                    .selected_text(style.size.map_or("Auto".into(), |s| format!("{s}")))
+                    .width(56.0)
+                    .height(320.0)
+                    .show_ui(ui, |ui| {
+                        let auto = format!("Auto ({usual})");
+                        if ui.selectable_label(style.size.is_none(), auto).clicked() {
+                            change = Some((title, FontChange::Size(None)));
+                        }
+                        for s in PLOT_SIZES {
+                            let on = style.size == Some(s);
+                            if ui.selectable_label(on, format!("{s}")).clicked() {
+                                change = Some((title, FontChange::Size(Some(s))));
+                            }
+                        }
+                    })
+                    .response
+                    .on_hover_text(format!("Size of {what} (points)"));
+                ui.spacing_mut().item_spacing.x = 1.0;
+                let bold = Some(RichText::new("B").strong().size(14.0));
+                if format_toggle(ui, bold, None, style.bold, true, "Bold") {
+                    change = Some((title, FontChange::Bold));
+                }
+                let italic = Some(RichText::new("I").italics().size(14.0));
+                if format_toggle(ui, italic, None, style.italic, true, "Italic") {
+                    change = Some((title, FontChange::Italic));
+                }
+            });
+        }
+    });
+    change.map(|(title, change)| Action::PlotFont(title, change))
+}
+
+/// Sizes for the text in a plot, in points.
+const PLOT_SIZES: [f32; 12] = [
+    6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0,
+];
+
 fn form_icon(form: PlotForm) -> ImageSource<'static> {
     match form {
         PlotForm::Curve => icons::PLOT,
@@ -1476,6 +1585,11 @@ fn plot_tab(ui: &mut Ui, c: &RibbonContext) -> Option<Action> {
             });
         });
     }
+    group(ui, "Font", |ui| {
+        if let Some(x) = plot_font_group(ui, c) {
+            a = Some(x);
+        }
+    });
     group(ui, "Report", |ui| {
         ui.vertical(|ui| {
             if small_button(

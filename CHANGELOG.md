@@ -19,6 +19,8 @@ surface or contour plot needs 0.6.0 or newer; all others keep their format.
 - **Shift+click** adds a region to the selection, or takes it out.
 - **Regions beside the page:** with page view off the page grows to the right to hold them, so they can be selected
   and moved back.
+- **Fonts in plots:** font, size, bold and italic for the axis titles and for the numbers, on the Plot tab. In PDF, Word
+  and web pages too.
 - **Resize a text box** with the handles on its left and right edge: the lines wrap again and the font keeps its size.
   What the text would cover moves down, also while you type.
 - **Two more examples:** a 3-storey concrete frame in an earthquake (ASCE 7-16) and a cantilever retaining wall

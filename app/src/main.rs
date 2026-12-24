@@ -1031,6 +1031,15 @@ impl VnomenApp {
                     self.status = "Select a plot first".into();
                 }
             }
+            Action::PlotFont(title, change) => {
+                self.plot_change(|s| {
+                    change.apply(if title {
+                        &mut s.title_font
+                    } else {
+                        &mut s.number_font
+                    })
+                });
+            }
             Action::PlotOptions => self.plot_options.open = !self.plot_options.open,
             Action::PlotCopy => self.copy_plot_picture(),
             Action::PlotStyle(k, style) => {
@@ -1366,6 +1375,7 @@ impl VnomenApp {
                             .any(|r| r.id == id && matches!(r.kind, engine::RegionKind::Plot(_)))
                     }),
                     plot_form: self.plot_form(),
+                    plot_fonts: self.plot_fonts(),
                     plot_traces: self
                         .selected
                         .and_then(|id| self.ws.regions.iter().find(|r| r.id == id))
@@ -1602,6 +1612,9 @@ fn script_action(name: &str) -> Option<Action> {
         "pagesetup" => Action::PageSetup,
         "about" => Action::About,
         "fixunits" => Action::FixUnits,
+        "titlefont" => Action::PlotFont(true, ribbon::FontChange::Font(Some("Georgia".into()))),
+        "titlesize" => Action::PlotFont(true, ribbon::FontChange::Size(Some(16.0))),
+        "numbersize" => Action::PlotFont(false, ribbon::FontChange::Size(Some(12.0))),
         "dots" => Action::PlotStyle(None, engine::TraceStyle::Dots),
         _ => return None,
     })

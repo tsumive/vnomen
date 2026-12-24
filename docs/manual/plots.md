@@ -84,6 +84,10 @@ Where the function has no value there is a hole, and where it jumps a gap. Units
 | Drag the corner | resize |
 | Double-click | fit the y range to the curves; a surface: back to the usual view |
 
+**Fonts:** **Font** on the Plot tab has a row for the **titles** of the axes and one for the **numbers**: font, size in
+points, bold and italic. *Numbers* are also the heights on contour lines and the names of points. The plot makes room
+for larger text; *Automatic* is the usual font and size.
+
 While a plot is selected, the **Plot** tab at the end of the ribbon has zoom, *Fit y*, *Reset view*, **Grid** and **Legend** for the selected plot.
 Plots print and export to PDF, Word and the web page as you see them.
 

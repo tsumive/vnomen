@@ -7,6 +7,7 @@ use crate::ast::{Expr, ExprKind};
 use crate::axis::{Align, Axes, Axis, Frame, Label, LineKind, NUMBER_SIZE, TITLE_SIZE};
 use crate::eval::Env;
 use crate::parser::parse_expression;
+use crate::richtext::TextStyle;
 use crate::surface::{self, Mesh, PlotForm, SurfaceOptions};
 use crate::units::Quantity;
 use crate::value::{Matrix, Scalar, Value, unit_name};
@@ -81,6 +82,17 @@ pub struct PlotSpec {
     /// Heights, view and lines of a surface or contour plot.
     #[serde(default, skip_serializing_if = "SurfaceOptions::is_default")]
     pub surface: SurfaceOptions,
+    /// Font, size, bold and italic of the axis titles, and of the numbers on
+    /// the axes (also heights on contour lines and names of points). No font
+    /// or size: the usual ones. Underline and sub-/superscript are not used.
+    #[serde(default, skip_serializing_if = "is_plain")]
+    pub title_font: TextStyle,
+    #[serde(default, skip_serializing_if = "is_plain")]
+    pub number_font: TextStyle,
+}
+
+fn is_plain(s: &TextStyle) -> bool {
+    *s == TextStyle::default()
 }
 
 /// Follows the name of a trace on the second y-axis in the legend.
@@ -159,6 +171,8 @@ impl Default for PlotSpec {
             labels: Vec::new(),
             form: PlotForm::Curve,
             surface: SurfaceOptions::default(),
+            title_font: TextStyle::default(),
+            number_font: TextStyle::default(),
         }
     }
 }
@@ -188,6 +202,28 @@ fn caption(title: &str, unit: &str) -> String {
 }
 
 impl PlotSpec {
+    /// The font of an axis title, or of the numbers.
+    pub fn font_of(&self, title: bool) -> &TextStyle {
+        if title {
+            &self.title_font
+        } else {
+            &self.number_font
+        }
+    }
+
+    /// Size of an axis title or of the numbers, in page units (1/96 in).
+    pub fn text_size(&self, title: bool) -> f64 {
+        let usual = if title { TITLE_SIZE } else { NUMBER_SIZE };
+        self.font_of(title)
+            .size
+            .map_or(usual, |s| (s as f64 * 96.0 / 72.0).clamp(4.0, 200.0))
+    }
+
+    /// The same as a multiple of the usual size.
+    pub(crate) fn text_scale(&self, title: bool) -> f64 {
+        self.text_size(title) / if title { TITLE_SIZE } else { NUMBER_SIZE }
+    }
+
     /// Trace `k` uses the second y-axis.
     pub fn is_right(&self, k: usize) -> bool {
         self.right.get(k).copied().unwrap_or(false)
@@ -883,9 +919,9 @@ pub fn to_svg_with_id(spec: &PlotSpec, data: &PlotData, id: &str) -> String {
     let picture = surface::draw(spec, Some(data), &frame);
     if !spec.form.is_curve() {
         let _ = writeln!(s, r#"<g clip-path="url(#{id})">"#);
-        surface::svg(&picture.inside, &mut s);
+        surface::svg(spec, &picture.inside, &mut s);
         let _ = writeln!(s, "</g>");
-        surface::svg(&picture.scale, &mut s);
+        surface::svg(spec, &picture.scale, &mut s);
     }
     if spec.form != PlotForm::Surface {
         let _ = writeln!(
@@ -929,7 +965,7 @@ pub fn to_svg_with_id(spec: &PlotSpec, data: &PlotData, id: &str) -> String {
     }
     let _ = writeln!(s, "</g>");
     for l in &frame.labels {
-        svg_label(&mut s, l, &l.trace.map_or("#444".to_string(), rgb));
+        svg_label(&mut s, spec, l, &l.trace.map_or("#444".to_string(), rgb));
     }
     if spec.legend {
         for (k, t) in data.traces.iter().enumerate() {
@@ -988,14 +1024,26 @@ fn esc(t: &str) -> String {
 }
 
 /// A piece of text of the frame as SVG.
-pub(crate) fn svg_label(s: &mut String, l: &Label, color: &str) {
+pub(crate) fn svg_label(s: &mut String, spec: &PlotSpec, l: &Label, color: &str) {
     let (x, y) = (l.at[0], l.at[1]);
     let anchor = match l.align {
         Align::Start => "start",
         Align::Middle => "middle",
         Align::End => "end",
     };
-    let size = if l.title { TITLE_SIZE } else { NUMBER_SIZE };
+    let size = (spec.text_size(l.title) * 100.0).round() / 100.0;
+    let style = spec.font_of(l.title);
+    let mut look = String::new();
+    if let Some(f) = &style.font {
+        let f = esc(&f.replace(['\'', '"', '\\'], ""));
+        let _ = write!(look, r#" font-family="'{f}', sans-serif""#);
+    }
+    if style.bold {
+        look += r#" font-weight="bold""#;
+    }
+    if style.italic {
+        look += r#" font-style="italic""#;
+    }
     let turn = if l.upright {
         format!(r#" transform="rotate(-90 {x:.2} {y:.2})""#)
     } else {
@@ -1004,7 +1052,7 @@ pub(crate) fn svg_label(s: &mut String, l: &Label, color: &str) {
     // from the middle of the text to its baseline: a third of its size
     let _ = writeln!(
         s,
-        r#"<text x="{x:.2}" y="{:.2}" text-anchor="{anchor}" font-size="{size}" fill="{color}"{turn}>{}</text>"#,
+        r#"<text x="{x:.2}" y="{:.2}" text-anchor="{anchor}" font-size="{size}"{look} fill="{color}"{turn}>{}</text>"#,
         y + size / 3.0,
         esc(&l.text)
     );
@@ -1014,6 +1062,44 @@ pub(crate) fn svg_label(s: &mut String, l: &Label, color: &str) {
 mod tests {
     use super::*;
     use crate::parser::parse_statement;
+
+    /// Fonts of the titles and the numbers: in the file only when chosen, in the
+    /// picture, and with room for larger text.
+    #[test]
+    fn fonts_of_titles_and_numbers() {
+        let plain = PlotSpec {
+            x_title: "Distance".into(),
+            y_title: "Moment".into(),
+            ..PlotSpec::new(&["sin(x)"], 0.0, 6.0)
+        };
+        let json = serde_json::to_string(&plain).unwrap();
+        assert!(!json.contains("font"), "{json}");
+        let mut s = plain.clone();
+        s.title_font = TextStyle {
+            font: Some("A \"B\" & C".into()),
+            size: Some(18.0),
+            italic: true,
+            ..TextStyle::default()
+        };
+        s.number_font.bold = true;
+        s.number_font.size = Some(16.5);
+        let json = serde_json::to_string(&s).unwrap();
+        assert_eq!(serde_json::from_str::<PlotSpec>(&json).unwrap(), s);
+
+        let data = compute(&Env::new(), &s);
+        let svg = to_svg(&s, &data);
+        let title = r#"font-size="24" font-family="'A B &amp; C', sans-serif" font-style="italic""#;
+        assert_eq!(svg.matches(title).count(), 2, "{svg}");
+        assert!(
+            svg.contains(r#"font-size="22" font-weight="bold""#),
+            "{svg}"
+        );
+
+        let area = |s: &PlotSpec| Frame::new(s, Some(&data), 360.0, 240.0).area;
+        let ([l, t, r, b], [l2, t2, r2, b2]) = (area(&plain), area(&s));
+        assert_eq!([l, t, r, b], [67.0, 8.0, 350.0, 199.0]);
+        assert!(l2 > l + 50.0 && t2 > t && r2 == r && b2 < b - 25.0);
+    }
 
     fn env(defs: &str) -> Env {
         let mut env = Env::new();
