@@ -184,7 +184,7 @@ down); PDF, Word, print and screenshot runs never catch a half-finished animatio
 - [x] **Align regions** (H, S): left, on their `=`, in the middle, right, from the right-click menu.
 - [x] **Right-click menus** (M, S): icons, shortcuts, headings and submenus, modelled on Word's.
 
-## v0.6.0: a ribbon in order, 3-D plots, Σ and Π, and an introduction
+## v0.6.0: a ribbon in order, 3-D plots, Σ and Π, and an introduction — shipped 2026-12-24
 
 Build plan: [PLAN-0.6.md](PLAN-0.6.md).
 
@@ -236,6 +236,9 @@ Rules, also for commands added later:
       moved.
 - [x] **Shift+click** (M, S) adds a region to the selection, or takes it out.
 - [x] **Section names** (H, S) can be typed again: the menu closed at a click into the field.
+- [x] **Text boxes** (H, S): handles set the width, the font stays; text at the page's edge does the same as a formula.
+- [x] **Sub- and superscripts in text** (H, S) are off the baseline at every line spacing.
+- [x] **Fonts in plots** (M, S): font, size, bold and italic of the axis titles and of the numbers.
 
 ### Two more examples
 
