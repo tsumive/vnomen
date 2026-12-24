@@ -5,7 +5,8 @@
 
 Three windows run at the same time (not shown, see hidden.py), each drawing in another way: "back" as
 vNomen does by itself, "free" with DirectX 12 (on Windows the same), and "low" as "back" on the low-power
-graphics chip. WGPU_BACKEND=vulkan, set for the whole check, compares Vulkan with it. When the graphics card is lost (see docs/PLAN-1.0.md, phase 1) that is noted with the time,
+graphics chip. WGPU_BACKEND=vulkan, set for the whole check, compares Vulkan with it.
+When the graphics card is lost (see docs/PLAN-1.0.md, phase 1) that is noted with the time,
 what was unsaved must have been kept, and the window starts again:
 
 - "back": edits from undo_check.py in random order, each undone, redone and undone
@@ -42,6 +43,8 @@ EXE = ROOT / f"target/soak/release/vnomen{SUFFIX}"
 CLI = ROOT / f"target/soak/release/vnomen-cli{SUFFIX}"
 # a save every so many steps at most; no new file for this long means that the app stands still
 STILL = 300
+# more than a window can do in a minute (110 were seen), so that it does not run out of them
+STEPS = 240
 # these need the tab the ribbon starts with, or leave another worksheet open
 NOT_BACK = {"new worksheet", "empty region"}
 
@@ -52,8 +55,9 @@ def back(rng: random.Random, n: int) -> str:
     for _ in range(n):
         script, undos, _ = CASES[rng.choice(names)]
         undo, redo = "{wait}{!undo}" * undos, "{wait}{!redo}" * undos
-        # back to the Home tab, nothing selected
-        out.append(script + undo + redo + undo + "{wait}{esc}{esc}{click:92,18}{wait}{!save}{wait}{wait}")
+        # back to the Home tab, nothing selected; by way of the Page tab, because two quick clicks on
+        # the same tab fold the ribbon, and then all later clicks hit something else
+        out.append(script + undo + redo + undo + "{wait}{esc}{esc}{click:419,18}{wait}{click:92,18}{wait}{!save}{wait}{wait}")
     return "".join(out)
 
 
@@ -136,7 +140,7 @@ def window(name: str, exe: Path, cli: Path, folder: Path, log: Path, minutes: fl
     subprocess.run([str(cli), "export", str(ROOT / "tests/shots/report.vnomen"), str(sheet)], check=True, capture_output=True)
     first = content(sheet)
     seed = random.randrange(10**6)
-    script = (free if name == "free" else back)(random.Random(seed), int(minutes * 60) + 200)
+    script = (free if name == "free" else back)(random.Random(seed), int(minutes * STEPS) + 200)
     keys.write_text(script, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if not k.startswith("VNOMEN_")}
     env |= {"APPDATA": str(folder), "XDG_CONFIG_HOME": str(folder), "HOME": str(folder)}
