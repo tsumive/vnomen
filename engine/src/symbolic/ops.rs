@@ -60,6 +60,10 @@ pub fn substitute(s: &Sym, x: &str, v: &Sym) -> Sym {
 
 /// Multiply out products and whole powers of sums: `(x + 1)^2 → x² + 2x + 1`.
 pub fn expand(s: &Sym) -> Sym {
+    // the result is not used then (see `stop`)
+    if crate::stop::requested() {
+        return s.clone();
+    }
     match s {
         Sym::Add(ts) => add(ts.iter().map(expand).collect()),
         Sym::Mul(fs) => {
@@ -250,7 +254,7 @@ fn divisors(n: i128) -> Vec<i128> {
     }
     let mut out = Vec::new();
     let mut d = 1;
-    while d * d <= n && d <= 2_000_000 {
+    while d * d <= n && d <= 2_000_000 && !crate::stop::requested() {
         if n % d == 0 {
             out.push(d);
             out.push(n / d);
@@ -280,6 +284,9 @@ pub(crate) fn rational_roots(mut c: Vec<Number>) -> (Vec<Number>, Vec<Number>) {
         };
         let (a0, an) = (int(c[0]), int(*c.last().expect("non-empty")));
         for p in divisors(a0) {
+            if crate::stop::requested() {
+                break;
+            }
             for q in divisors(an) {
                 for r in [Number::rat(p, q), Number::rat(-p, q)] {
                     if horner(&c, r).is_zero() {

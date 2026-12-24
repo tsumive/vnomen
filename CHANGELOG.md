@@ -3,6 +3,28 @@
 All notable changes to vNomen. Downloads for each version are on the
 [Releases page](https://github.com/tsumive/vnomen/releases).
 
+## 1.0.0 (not released yet)
+
+### New
+- **Stop a calculation** that takes longer than a second: *Stop* in the status bar, or Esc. What was calculated by then
+  stays; the other regions say that they were stopped. A change to the worksheet also ends the calculation before it,
+  which used to go on in the background.
+- `vnomen-cli --timeout SECONDS` stops a calculation; with `serve`, each request.
+
+### Changed
+- **After a crash** vNomen can start again with the worksheet, and otherwise offers it at the next start. It opens as the
+  changed state of its own file, so that Save puts it where it belongs.
+
+### Fixed
+- A crash while the window was painted lost the changes that were not saved. It happened when Windows took the
+  graphics card away, for example in a sleeping laptop. The crash report now names the reason.
+- Two regions with the same id in a file (made by a script) showed the result of the first one twice. The second now
+  gets an id of its own when the file is opened, and vNomen says so.
+- A position too large for a page was saved in a way that made the worksheet impossible to open again.
+- A file asking for tens of thousands of decimal places crashed vNomen.
+- A text script with a very long calculation opens; the window stood still before. Exporting to Word or as a web page
+  no longer waits for such a calculation either.
+
 ## 0.6.0
 
 A ribbon in order, 3-D plots, Σ and Π as you write them, and an introduction for new users. A worksheet with a

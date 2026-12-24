@@ -63,6 +63,8 @@ OUTPUT:
             n_mm (N, mm, MPa), kip_ft (kip, ft, ksf) or kip_in (kip, in, ksi);
             default: the worksheet's own setting
             kind is one of define | function | eval | symbolic | plot | empty | error
+    --timeout SECONDS: stop calculating after this time; what was not done is
+            an error (for each line of 'repl', each request of 'serve')
 EXIT CODE: 0 = all ok, 1 = some statement had an error, 2 = usage error
 ";
 
@@ -76,6 +78,8 @@ struct Opts {
     decimals: Option<usize>,
     /// `--units`: results in this unit system instead of the worksheet's.
     units: Option<engine::units::UnitSystem>,
+    /// `--timeout`: calculations stop after this time.
+    timeout: Option<std::time::Duration>,
 }
 
 fn main() -> ExitCode {
@@ -100,6 +104,17 @@ fn load(path: &str) -> Result<Worksheet, String> {
     engine::document::load(std::path::Path::new(path)).map_err(|e| format!("{FILE_ERROR}{e}"))
 }
 
+/// Say so when regions of a file had to get new ids: a script that made the
+/// file may look for them by id.
+fn note_renumbered(ws: &Worksheet) {
+    if ws.renumbered > 0 {
+        eprintln!(
+            "note: {} region(s) had the id of another region and got a new one",
+            ws.renumbered
+        );
+    }
+}
+
 fn run(args: Vec<String>) -> Result<ExitCode, String> {
     let mut opts = Opts {
         json: false,
@@ -108,6 +123,7 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
         format: FormatOptions::default(),
         decimals: None,
         units: None,
+        timeout: None,
     };
     let mut positional = Vec::new();
     let mut it = args.into_iter();
@@ -122,6 +138,16 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
                     .parse()
                     .map_err(|_| format!("bad --decimals value '{n}'"))?;
                 opts.decimals = Some(opts.format.decimals);
+            }
+            "--timeout" => {
+                let v = it.next().ok_or("--timeout needs a number of seconds")?;
+                let limit = v
+                    .parse()
+                    .ok()
+                    .and_then(|s| std::time::Duration::try_from_secs_f64(s).ok())
+                    .filter(|d| !d.is_zero())
+                    .ok_or(format!("bad --timeout value '{v}' (seconds, more than 0)"))?;
+                opts.timeout = Some(limit);
             }
             "--units" => {
                 let u = it
@@ -140,6 +166,22 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
     }
 
     let cmd = positional.first().map(String::as_str).unwrap_or("help");
+    // `repl` and `serve` have it for each line or request instead
+    if !matches!(cmd, "repl" | "serve") {
+        return limited(opts.timeout, || command(cmd, &positional, &opts));
+    }
+    command(cmd, &positional, &opts)
+}
+
+/// Run `work`; its calculations stop after `limit`.
+pub(crate) fn limited<T>(limit: Option<std::time::Duration>, work: impl FnOnce() -> T) -> T {
+    match limit {
+        Some(limit) => engine::Stop::after(limit).run(work),
+        None => work(),
+    }
+}
+
+fn command(cmd: &str, positional: &[String], opts: &Opts) -> Result<ExitCode, String> {
     match cmd {
         "help" => {
             print!("{HELP}");
@@ -193,12 +235,13 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
             };
             let mut ws = Worksheet::from_script(&src);
             ws.base_dir = std::env::current_dir().ok();
-            Ok(report(&ws, &opts))
+            Ok(report(&ws, opts))
         }
         "run" => {
             let path = positional.get(1).ok_or("run needs a file path")?;
             let ws = load(path)?;
-            Ok(report(&ws, &opts))
+            note_renumbered(&ws);
+            Ok(report(&ws, opts))
         }
         "export" => {
             let (Some(input), Some(output)) = (positional.get(1), positional.get(2)) else {
@@ -209,6 +252,7 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
             } else {
                 load(input)?
             };
+            note_renumbered(&ws);
             // the worksheet's own number format, except what the flags say
             if let Some(n) = opts.decimals {
                 ws.format.decimals = n;
@@ -219,19 +263,19 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
             }
             export(&ws, input, output)
         }
-        "plot" => plot_command(&positional[1..], &opts),
+        "plot" => plot_command(&positional[1..], opts),
         "repl" => {
-            repl(&opts);
+            repl(opts);
             Ok(ExitCode::SUCCESS)
         }
         "serve" => match positional.get(1).map(String::as_str) {
             Some("--stdio") => {
                 let points = positional[2..].iter().any(|a| a == "--plot-points");
-                serve::serve_stdio(points);
+                serve::serve_stdio(points, opts.timeout);
                 Ok(ExitCode::SUCCESS)
             }
             Some("--mcp") => {
-                serve::serve_mcp();
+                serve::serve_mcp(opts.timeout);
                 Ok(ExitCode::SUCCESS)
             }
             _ => Err("serve needs --stdio (JSON lines) or --mcp (Model Context Protocol)".into()),
@@ -534,7 +578,9 @@ fn repl(opts: &Opts) {
             _ => {}
         }
         for stmt in engine::worksheet::split_statements(&line) {
-            let r = evaluate_one(&mut env, id, stmt.trim(), &opts.format);
+            let r = limited(opts.timeout, || {
+                evaluate_one(&mut env, id, stmt.trim(), &opts.format)
+            });
             id += 1;
             if opts.json {
                 println!("{}", serde_json::to_string(&r).expect("result serializes"));
@@ -553,6 +599,14 @@ fn fmt_factor(x: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bad_timeouts() {
+        for v in ["0", "-1", "NaN", "inf", "1e99", "soon"] {
+            let args = ["eval", "1", "--timeout", v].map(String::from).to_vec();
+            assert!(run(args).unwrap_err().contains("--timeout"), "{v}");
+        }
+    }
 
     #[test]
     fn text_lines() {

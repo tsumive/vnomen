@@ -324,6 +324,13 @@ impl VnomenApp {
         self.dirty = true;
     }
 
+    /// Show `ws`, whose changes are not saved in `file` yet.
+    pub(crate) fn load_unsaved(&mut self, ws: Worksheet, file: Option<PathBuf>) {
+        let saved = file.as_deref().and_then(|p| document::load(p).ok());
+        self.load_sheet(ws, file);
+        self.saved = Saved(saved.unwrap_or_default());
+    }
+
     /// Open a worksheet, shown as loading when opening takes a while.
     fn open_path_slow(&mut self, ctx: &egui::Context, path: PathBuf) {
         let label = format!("Opening {}…", display_name(Some(&path)));
@@ -346,6 +353,12 @@ impl VnomenApp {
                 self.prefs.add_recent(path);
                 self.prefs.save();
                 self.status = format!("Opened {}", display_name(Some(path)));
+                if self.ws.renumbered > 0 {
+                    // it is worth reading, and saving the worksheet makes it last
+                    let n = dialogs::count(self.ws.renumbered, "region");
+                    self.status +=
+                        &format!(" — {n} had the id of another region and got a new one");
+                }
             }
             Err(e) => {
                 self.prefs.recent.retain(|p| p != path || path.exists());
@@ -442,11 +455,13 @@ impl VnomenApp {
         let Some(path) = test_path.or_else(|| dialog.save_file()) else {
             return;
         };
+        let Some(results) = self.results_for_export() else {
+            return;
+        };
         self.run_slow(
             "docx",
             "Exporting as Word document…",
             move |app, _ctx| {
-                let results = app.ws.recalculate();
                 let bytes =
                     engine::docx::to_docx(&app.ws, &results, &stem, &crate::svg_png::svg_to_png);
                 match document::write_atomic(&path, &bytes) {
@@ -488,7 +503,9 @@ impl VnomenApp {
         let Some(path) = dialog.save_file() else {
             return;
         };
-        let results = self.ws.recalculate();
+        let Some(results) = self.results_for_export() else {
+            return;
+        };
         let html = engine::export::to_html(&self.ws, &results, &stem);
         match document::write_atomic(&path, &html) {
             Ok(()) => {
@@ -571,48 +588,6 @@ impl VnomenApp {
         }
     }
 
-    /// After a crash while drawing: save the worksheet next to the crash
-    /// report, list it under File → Recent, say where both are, and close.
-    pub(crate) fn rescue_after_crash(&mut self) -> ! {
-        let report = crate::crash::last_report();
-        let saved = crate::crash::dir().and_then(|dir| {
-            let stem = self
-                .file
-                .as_deref()
-                .and_then(|p| p.file_stem())
-                .map_or("Untitled".into(), |s| s.to_string_lossy().into_owned());
-            let path = dir.join(format!(
-                "{stem} (recovered {}).{}",
-                crate::crash::timestamp(),
-                document::EXTENSION
-            ));
-            document::save(&path, &self.ws).ok().map(|()| path)
-        });
-        if let Some(p) = &saved {
-            self.prefs.add_recent(p);
-            self.prefs.save();
-        }
-        let mut text = String::from("vNomen ran into a problem and has to close.\n\n");
-        match &saved {
-            Some(p) => {
-                text += &format!(
-                    "Your worksheet was saved to:\n{}\n(it is listed under File → Recent)\n\n",
-                    p.display()
-                )
-            }
-            None => text += "The worksheet could not be saved.\n\n",
-        }
-        if let Some(r) = &report {
-            text += &format!("A crash report was written to:\n{}", r.display());
-        }
-        rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Error)
-            .set_title("vNomen crashed")
-            .set_description(text)
-            .show();
-        std::process::exit(1);
-    }
-
     /// The "save changes?" question and error messages, as small windows.
     pub(crate) fn dialogs_ui(&mut self, ctx: &egui::Context) {
         if let Some(p) = self.confirm.clone() {
@@ -657,6 +632,7 @@ impl VnomenApp {
             }
         }
         self.conflict_dialog(ctx);
+        self.recovered_dialog(ctx);
         self.error_window(ctx);
     }
 

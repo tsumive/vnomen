@@ -253,6 +253,7 @@ pub fn polyroots(coeffs: &[Scalar]) -> Result<Vec<Scalar>, String> {
     for _ in 0..1000 {
         let mut change = 0.0f64;
         for i in 0..n {
+            crate::stop::check()?;
             let mut den = Scalar::number(1.0);
             for j in 0..n {
                 if i != j {

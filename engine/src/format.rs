@@ -44,14 +44,16 @@ pub fn format_number(x: f64, opts: &FormatOptions) -> String {
         return if x > 0.0 { "∞".into() } else { "-∞".into() };
     }
     let ax = x.abs();
+    // Rust's own formatting panics on tens of thousands
+    let decimals = opts.decimals.min(300);
     let s = if ax != 0.0 && (ax >= opts.sci_above || ax < opts.sci_below) {
-        let e = format!("{:.*e}", opts.decimals, x);
+        let e = format!("{:.*e}", decimals, x);
         match e.split_once('e') {
             Some((mant, exp)) => format!("{}e{}", trim_zeros(mant), exp),
             None => e,
         }
     } else {
-        trim_zeros(&format!("{:.*}", opts.decimals, x))
+        trim_zeros(&format!("{:.*}", decimals, x))
     };
     if s == "-0" { "0".into() } else { s }
 }

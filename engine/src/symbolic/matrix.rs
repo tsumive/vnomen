@@ -77,6 +77,7 @@ impl SymMatrix {
         let mut data = Vec::with_capacity(self.rows * o.cols);
         for r in 0..self.rows {
             for c in 0..o.cols {
+                crate::stop::check()?;
                 let terms = (0..self.cols)
                     .map(|k| mul(vec![self.get(r, k).clone(), o.get(k, c).clone()]))
                     .collect();

@@ -70,6 +70,8 @@ pub struct Session {
     file: Option<PathBuf>,
     /// Include sampled plot points in results (large; off by default).
     pub plot_points: bool,
+    /// The calculations of one request stop after this time.
+    pub timeout: Option<std::time::Duration>,
 }
 
 /// Outcome of one command: a JSON object to merge into the response.
@@ -109,10 +111,6 @@ pub fn value_text(r: &RegionResult) -> Option<String> {
 }
 
 impl Session {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     fn results(&self) -> Vec<RegionResult> {
         self.ws
             .recalculate()
@@ -149,7 +147,7 @@ impl Session {
     /// Answer one request of the JSON-lines protocol.
     pub fn handle(&mut self, req: &Json) -> Json {
         let cmd = req.get("cmd").and_then(Json::as_str).unwrap_or("");
-        let reply = self.command(cmd, req);
+        let reply = crate::limited(self.timeout, || self.command(cmd, req));
         let mut out = serde_json::Map::new();
         if let Some(id) = req.get("id") {
             out.insert("id".into(), id.clone());
@@ -376,9 +374,13 @@ impl Session {
                 };
                 self.ws = ws;
                 self.file = file;
-                Ok(obj(
-                    json!({ "regions": self.ws.regions.len(), "results": self.results() }),
-                ))
+                let mut body =
+                    json!({ "regions": self.ws.regions.len(), "results": self.results() });
+                // regions with the id of another one got a new one
+                if self.ws.renumbered > 0 {
+                    body["renumbered"] = json!(self.ws.renumbered);
+                }
+                Ok(obj(body))
             }
             "save" => {
                 let path = str_param(req, &["path"])
@@ -501,9 +503,10 @@ impl Session {
 }
 
 /// `vnomen-cli serve --stdio`: JSON lines until end of input or `quit`.
-pub fn serve_stdio(plot_points: bool) {
+pub fn serve_stdio(plot_points: bool, timeout: Option<std::time::Duration>) {
     let mut session = Session {
         plot_points,
+        timeout,
         ..Session::default()
     };
     let stdin = io::stdin();
@@ -816,8 +819,11 @@ pub fn mcp_handle(session: &mut Session, msg: &Json) -> Option<Json> {
 }
 
 /// `vnomen-cli serve --mcp`: an MCP server on stdin/stdout.
-pub fn serve_mcp() {
-    let mut session = Session::new();
+pub fn serve_mcp(timeout: Option<std::time::Duration>) {
+    let mut session = Session {
+        timeout,
+        ..Session::default()
+    };
     let stdin = io::stdin();
     let mut stdout = io::stdout().lock();
     for line in stdin.lock().lines() {

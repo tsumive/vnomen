@@ -627,6 +627,9 @@ impl Env {
         depth: usize,
         units_first: bool,
     ) -> Result<Value> {
+        if crate::stop::requested() {
+            return Err(err(crate::stop::MESSAGE, e.span));
+        }
         let v = match &e.kind {
             ExprKind::Num(v) => Value::number(*v),
             ExprKind::Imag(v) => Value::Scalar(Scalar::complex(0.0, *v)),

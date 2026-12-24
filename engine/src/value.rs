@@ -325,6 +325,7 @@ impl Matrix {
         let mut data = Vec::with_capacity(self.rows * o.cols);
         for r in 0..self.rows {
             for c in 0..o.cols {
+                crate::stop::check()?;
                 let mut acc = self.get(r, 0).mul(o.get(0, c));
                 for k in 1..self.cols {
                     acc = acc.add(self.get(r, k).mul(o.get(k, c)))?;
@@ -401,6 +402,10 @@ impl Matrix {
             }
             let pivot = a[k * n + k];
             for i in k + 1..n {
+                // the result is not used then (see `stop`)
+                if crate::stop::requested() {
+                    return (a, perm, sign, true);
+                }
                 let f = a[i * n + k].div(pivot).unwrap_or(Scalar::number(0.0));
                 a[i * n + k] = f;
                 for c in k + 1..n {
@@ -444,6 +449,7 @@ impl Matrix {
         }
         let mut out = vec![Scalar::number(0.0); n * b.cols];
         for c in 0..b.cols {
+            crate::stop::check()?;
             // forward substitution (L has unit diagonal), then back substitution
             let mut y: Vec<Scalar> = (0..n)
                 .map(|i| {

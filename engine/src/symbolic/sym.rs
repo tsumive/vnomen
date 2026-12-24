@@ -133,6 +133,10 @@ pub fn add(terms: Vec<Sym>) -> Sym {
     let mut groups: Vec<(Sym, Number)> = Vec::new();
     let mut stack = terms;
     while let Some(t) = stack.pop() {
+        // many different terms take long; the result is not used then (see `stop`)
+        if crate::stop::requested() {
+            break;
+        }
         match t {
             Sym::Add(ts) => stack.extend(ts),
             Sym::Num(n) => constant = constant.add(n),

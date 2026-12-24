@@ -16,6 +16,8 @@ eframe = "0.37"
 egui_extras = { version = "0.37", features = ["svg", "image"] }
 serde.workspace = true
 serde_json.workspace = true
+# what the graphics library says went wrong, for crash reports (already built for it)
+log = { version = "0.4", features = ["std"] }
 # installed-font list and loading (already used by eframe's system font provider)
 fontique = { version = "0.11.1", default-features = false, features = ["system", "fontconfig-dlopen"] }
 skrifa = { version = "0.44.0", default-features = false, features = ["std", "autohint_shaping"] }

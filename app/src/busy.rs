@@ -5,6 +5,8 @@
 //! - Recalculation runs on a worker thread. When it is done within 100 ms
 //!   the results are used at once, as if it had run in place; otherwise they
 //!   arrive in a later frame while the window keeps drawing.
+//! - After a second the calculation can be stopped, with a button beside the bar
+//!   or Esc. What was calculated by then stays. A new calculation stops the one before.
 //! - Work that has to run on the window's thread (drawing the PDF, opening a
 //!   file, pasting a picture) is timed. Once a kind of work has taken over
 //!   100 ms, the next time the grey canvas and its name are shown first and the
@@ -13,13 +15,19 @@
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Color32, CursorIcon, Id, LayerId, Order, Rect, Sense, Ui, vec2};
-use engine::RegionResult;
+use eframe::egui::{
+    self, Color32, CursorIcon, Id, Key, LayerId, Modifiers, Order, Rect, Sense, Ui, vec2,
+};
+use engine::{RegionResult, Stop};
 
 use crate::VnomenApp;
 
 /// Longer than this, work is shown as loading.
 pub(crate) const SLOW: Duration = Duration::from_millis(100);
+
+/// Longer than this, a calculation can be stopped. Not from the start: Esc
+/// pressed to finish typing would hit a calculation about to be done.
+const STOPPABLE: Duration = Duration::from_secs(1);
 
 /// Slow work run on the window's thread.
 type Work = Box<dyn FnOnce(&mut VnomenApp, &egui::Context)>;
@@ -28,6 +36,14 @@ type Work = Box<dyn FnOnce(&mut VnomenApp, &egui::Context)>;
 pub(crate) struct CalcJob {
     rx: Receiver<Vec<RegionResult>>,
     started: Instant,
+    stop: Stop,
+}
+
+impl Drop for CalcJob {
+    /// Nobody waits for its results any more: it must not go on in the background.
+    fn drop(&mut self) {
+        self.stop.stop();
+    }
 }
 
 /// Work waiting for the frame after the loading look has been drawn.
@@ -46,13 +62,17 @@ impl VnomenApp {
         let started = Instant::now();
         self.ws.strict_names = self.prefs.strict_names;
         self.dirty = false;
+        // its results would be out of date
+        self.calc_job = None;
         let ws = self.ws.clone();
         let (tx, rx) = mpsc::channel();
+        let stop = Stop::new();
+        let job = stop.clone();
         let spawned = std::thread::Builder::new()
             .name("recalculate".into())
             .stack_size(16 << 20)
             .spawn(move || {
-                let _ = tx.send(ws.recalculate());
+                let _ = tx.send(job.run(|| ws.recalculate()));
             });
         if spawned.is_err() {
             // no thread to be had: work here
@@ -68,12 +88,8 @@ impl VnomenApp {
             SLOW
         };
         match rx.recv_timeout(wait) {
-            Ok(results) => {
-                self.calc_job = None;
-                self.use_results(results, started);
-            }
-            // an older job still running is dropped: its results are out of date
-            Err(RecvTimeoutError::Timeout) => self.calc_job = Some(CalcJob { rx, started }),
+            Ok(results) => self.use_results(results, started),
+            Err(RecvTimeoutError::Timeout) => self.calc_job = Some(CalcJob { rx, started, stop }),
             Err(RecvTimeoutError::Disconnected) => self.calc_failed(),
         }
     }
@@ -83,6 +99,39 @@ impl VnomenApp {
         self.motion.results(&self.results, self.frame_time);
         self.relayout = true;
         self.calc_time_ms = started.elapsed().as_secs_f64() * 1000.0;
+    }
+
+    /// Can the running calculation be stopped (by now)?
+    pub(crate) fn can_stop(&self) -> bool {
+        self.calc_job
+            .as_ref()
+            .is_some_and(|j| j.started.elapsed() >= STOPPABLE && !j.stop.is_stopped())
+    }
+
+    /// End the running calculation; its results come in a moment later.
+    pub(crate) fn stop_calculation(&mut self) {
+        if let Some(job) = &self.calc_job {
+            job.stop.stop();
+        }
+    }
+
+    /// The results for an export, calculated anew if they are out of date.
+    /// `None` while a calculation runs: the window would stand still for it.
+    pub(crate) fn results_for_export(&mut self) -> Option<Vec<RegionResult>> {
+        if self.dirty {
+            self.recalculate();
+        }
+        if self.calc_job.is_some() {
+            self.status = "Still calculating — export again when it is done, or stop it".into();
+            return None;
+        }
+        let order = self.ws.evaluation_order();
+        Some(
+            order
+                .iter()
+                .filter_map(|id| self.results.get(id).cloned())
+                .collect(),
+        )
     }
 
     fn calc_failed(&mut self) {
@@ -95,12 +144,21 @@ impl VnomenApp {
     /// Each frame: pick up a finished recalculation; run deferred work once
     /// the loading look has been on screen.
     pub(crate) fn busy_tick(&mut self, ctx: &egui::Context) {
+        if self.can_stop()
+            && self.top_dialog().is_none()
+            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+        {
+            self.stop_calculation();
+        }
         if let Some(job) = &self.calc_job {
             match job.rx.try_recv() {
                 Ok(results) => {
-                    let started = job.started;
+                    let (started, stopped) = (job.started, job.stop.is_stopped());
                     self.calc_job = None;
                     self.use_results(results, started);
+                    if stopped {
+                        self.status = "Calculation stopped — F9 calculates again".into();
+                    }
                 }
                 Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(16)),
                 Err(TryRecvError::Disconnected) => self.calc_failed(),

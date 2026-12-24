@@ -61,6 +61,8 @@ Now change `F` to `20 kN`: `M` follows at once. **F9** recalculates by hand when
 - **Save:** Ctrl+S saves to a `.vnomen` file, and Ctrl+Shift+S saves under a new name.
 - **What's in the file:** the regions, their positions and the page settings. It's plain JSON, which is easy to keep in version control.
 - **Auto-save:** with auto-save on (File → Settings), your work is saved every few minutes. An untitled worksheet is kept as a copy listed under File → Recent.
+- **After a crash:** changes that were not saved are kept. vNomen offers to open them, at once or at the next start.
+- **Long calculations:** after a second, *Stop* in the status bar (or Esc) ends one. What is done stays; F9 calculates again.
 
 ## Templates
 

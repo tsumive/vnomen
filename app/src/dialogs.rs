@@ -16,6 +16,7 @@ pub(crate) enum Dialog {
     PageSetup,
     Confirm,
     Conflict,
+    Recovered,
     Error,
 }
 
@@ -108,6 +109,7 @@ impl VnomenApp {
     pub(crate) fn top_dialog(&self) -> Option<Dialog> {
         [
             (self.error.is_some(), Dialog::Error),
+            (self.recovered.is_some(), Dialog::Recovered),
             (self.conflict.is_some(), Dialog::Conflict),
             (self.confirm.is_some(), Dialog::Confirm),
             (self.page_setup.open, Dialog::PageSetup),

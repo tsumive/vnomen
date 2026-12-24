@@ -203,3 +203,28 @@ fn mcp_handshake_and_tools() {
     let last = r.last().unwrap();
     assert_eq!(last["error"]["code"], -32601);
 }
+
+#[test]
+fn a_request_that_takes_too_long_is_stopped() {
+    let slow = "sum(sum(i*j, i, 1, 900000), j, 1, 900000) =";
+    let requests = [
+        json!({"id": 1, "cmd": "eval", "expr": slow}),
+        json!({"id": 2, "cmd": "eval", "expr": "1 + 1 ="}),
+    ];
+    let mut child = Command::new(env!("CARGO_BIN_EXE_vnomen-cli"))
+        .args(["serve", "--stdio", "--timeout", "0.5"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    for r in &requests {
+        writeln!(child.stdin.as_mut().unwrap(), "{r}").unwrap();
+    }
+    let out = String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap();
+    let replies: Vec<Value> = out
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert!(replies[0]["error"].as_str().unwrap().contains("stopped"));
+    assert_eq!(replies[1]["result"], "2");
+}

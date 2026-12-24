@@ -3,13 +3,16 @@
 A check calls `hidden.rerun()` first: it starts itself again on a desktop of its
 own that is never shown, so no window comes up in front of the user, and the
 user's mouse and keyboard do not reach the app under test. Its programs start on
-the same desktop. `VNOMEN_SHOW=1` shows the windows after all. On other systems
+the same desktop, with a settings folder of their own, so that crash reports and
+kept worksheets of a check do not turn up in the user's vNomen. `VNOMEN_SHOW=1` shows the windows after all. On other systems
 nothing changes; there, `xvfb-run` does the same.
 """
 
 import ctypes
 import os
 import sys
+import tempfile
+from pathlib import Path
 
 
 def rerun():
@@ -50,6 +53,8 @@ def rerun():
         os.set_handle_inheritable(handle, True)
         setattr(info, field, handle)
     os.environ["CHECK_IS_HIDDEN"] = "1"
+    settings = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    os.environ["APPDATA"] = settings.name
     line = ctypes.create_unicode_buffer(subprocess.list2cmdline([sys.executable, *sys.argv]))
     made = ProcessInfo()
     if not kernel.CreateProcessW(None, line, None, None, True, 0, None, None, ctypes.byref(info), ctypes.byref(made)):
@@ -62,4 +67,6 @@ def rerun():
         raise
     code = w.DWORD()
     kernel.GetExitCodeProcess(made.process, ctypes.byref(code))
+    for report in Path(settings.name).glob("vNomen/crashes/crash*.txt"):
+        print(report.read_text(encoding="utf-8").split("backtrace:")[0], file=sys.stderr)
     sys.exit(code.value)

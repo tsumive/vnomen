@@ -283,7 +283,15 @@ pub struct Worksheet {
     /// The worksheet's file (not saved), to notice that it includes itself.
     #[serde(skip)]
     pub path: Option<std::path::PathBuf>,
+    /// Regions that got a new id when the file was read (not saved), see
+    /// [`Worksheet::renumber_doubles`].
+    #[serde(skip)]
+    pub renumbered: usize,
 }
+
+/// The largest id a region may have: programs that read a file as JavaScript
+/// does keep whole numbers up to here.
+const MAX_ID: u64 = (1 << 53) - 1;
 
 /// Vertical spacing used when building a worksheet from plain text lines.
 pub const LINE_HEIGHT: f32 = 30.0;
@@ -301,6 +309,30 @@ impl Worksheet {
             && self.page == other.page
             && self.report == other.report
             && self.text_default == other.text_default
+    }
+
+    /// Results belong to a region by its id, so a second region with the same id
+    /// would show the first one's result. Such regions (from files not written by
+    /// vNomen) get an id of their own; the first keeps it. Returns how many.
+    pub fn renumber_doubles(&mut self) -> usize {
+        let mut seen = std::collections::HashSet::new();
+        let doubled: Vec<usize> = (self.regions.iter().enumerate())
+            .filter(|(_, r)| r.id >= MAX_ID || !seen.insert(r.id))
+            .map(|(i, _)| i)
+            .collect();
+        let mut next = seen.iter().max().map_or(0, |id| id + 1);
+        for &i in &doubled {
+            // the ids above the largest may run out
+            while next >= MAX_ID || !seen.insert(next) {
+                next = if next >= MAX_ID { 0 } else { next + 1 };
+            }
+            self.regions[i].id = next;
+        }
+        if self.next_id > MAX_ID {
+            self.next_id = 0;
+        }
+        self.renumbered = doubled.len();
+        doubled.len()
     }
 
     fn alloc_id(&mut self) -> u64 {
@@ -508,7 +540,9 @@ impl Worksheet {
     /// matrices, results), keeping their order. Used for scripts, whose lines
     /// carry no positions.
     pub fn stack_vertically(&mut self) {
-        let results = self.recalculate();
+        // only for the heights: a script that takes long must still open
+        let limit = crate::stop::Stop::after(std::time::Duration::from_secs(2));
+        let results = limit.run(|| self.recalculate());
         let mut y = 0.0;
         for id in self.evaluation_order() {
             let result = results.iter().find(|r| r.id == id);
@@ -625,6 +659,10 @@ impl Worksheet {
             if self.is_excluded(region.y) {
                 continue;
             }
+            if crate::stop::requested() {
+                out.extend(stopped_result(region));
+                continue;
+            }
             match &region.kind {
                 RegionKind::Math { source } => {
                     let substituted = if region.fsa {
@@ -642,11 +680,31 @@ impl Worksheet {
                 RegionKind::Table(t) => {
                     out.push(crate::table::evaluate(&env, id, t, fmt));
                 }
-                RegionKind::Text { .. } | RegionKind::Image(_) => {}
+                RegionKind::Text { .. } | RegionKind::Image(_) => continue,
+            }
+            // stopped on the way: what came out of it is not a result
+            if crate::stop::requested() {
+                out.pop();
+                out.extend(stopped_result(region));
             }
         }
         (out, env, shown)
     }
+}
+
+/// What a region shows that was not calculated because of a stop; `None` for
+/// those that are never calculated.
+fn stopped_result(region: &Region) -> Option<RegionResult> {
+    let input = match &region.kind {
+        RegionKind::Math { source } => source.clone(),
+        RegionKind::Plot(spec) => spec.traces.join("; "),
+        RegionKind::Table(_) => String::new(),
+        RegionKind::Text { .. } | RegionKind::Image(_) => return None,
+    };
+    let mut r = RegionResult::empty(region.id, &input);
+    r.kind = ResultKind::Error;
+    r.error = Some(MathError::without_span(crate::stop::MESSAGE));
+    Some(r)
 }
 
 /// Approximate height of a region on the page, in points (rounded to the 10 pt grid).

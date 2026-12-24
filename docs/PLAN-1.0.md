@@ -55,6 +55,20 @@ The other two crash reports (0.3.0, 2026-12-18) come from the test switch `VNOME
 
 Done when: a test crash in the painting step leaves a worksheet that opens; a nested endless loop stops within a second.
 
+**Built on 2026-12-24.** What came out of it:
+
+- The graphics failure is half explained: the graphics card is lost to vNomen (taking it away on purpose gives the same
+  message), and `egui-wgpu` 0.37 cannot go on without it. So the program still closes; the worksheet is kept, and vNomen
+  can start again with it. Why the card is lost is open. Both crashes of 24 December were in a sleeping laptop (Modern
+  Standby), and so was one during the checks; but it also happened twice with the laptop awake, to several windows at
+  once, while other programs used the card. It did not come back with Vulkan or with DirectX 12 in five more runs. The
+  crash report now has the reason the graphics library gives, so the next one tells more.
+- The damaged-input test (`engine/tests/damaged.rs`) found two more errors, both fixed: a position too large for a page
+  was saved as `null`, which nothing could open again, and tens of thousands of decimals crashed the program.
+- Not covered: a program ended from outside, or a fault inside the graphics driver itself, runs no rescue. The last
+  auto-save remains then.
+- New check: `tools/crash_check.py`.
+
 ## Phase 2: the file format is frozen (M)
 
 - **`docs/FILE-FORMAT.md`:** every field, its default, and since which version. Moved out of `CLI.md`.

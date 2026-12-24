@@ -25,6 +25,9 @@ Flags: `--checks` (with `run`: count the checks and exit with 1 when one is NOT 
 `--units SYSTEM` (results without a typed unit in `si`, `kn_m`, `n_mm`, `kip_ft` or `kip_in`; the
 default is the worksheet's own setting).
 
+`--timeout SECONDS` stops calculating after that time: what was not done by then has the error "stopped before this was
+calculated" (exit code 1). With `repl` it counts for each line, with `serve` for each request. It is off by default.
+
 `READCSV("file.csv")` reads relative to the worksheet's folder; for `eval` and stdin input, relative to
 the current folder.
 
@@ -332,6 +335,8 @@ Optional `"report"` is the header and footer:
 Without `date` it is today. `"header_off": true` or `"footer_off": true` keeps the texts without showing
 them.
 
+Each region needs an `id` of its own; a second one with the same id gets a new one when the file is read.
+
 Optional `"sections"` split the page with lines at page heights `y` (sorted; the first is at 0):
 `[{"y": 0, "title": "Input"}, {"y": 580, "title": "Design", "excluded": true}, {"y": 3850, "collapsed": true}]`.
 A region belongs to the last section whose `y` is at or above its own `y`. Regions in an `excluded`
@@ -407,7 +412,7 @@ statement as text: `"15 kN*m"`, `"3*x^2"`, `"[1, 2; 3, 4]"`.
 | `remove_region` | `region_id` | Delete a region; returns all results |
 | `list_regions` | — | Every region in evaluation order: `id`, `x`, `y`, `kind` |
 | `results` | `region_id?` | Results of the whole worksheet, or of one region |
-| `load` | `path` or `text` | Open a `.vnomen` file or script, or parse `text` (script or `.vnomen` JSON) |
+| `load` | `path` or `text` | Open a `.vnomen` file or script, or parse `text` (script or `.vnomen` JSON). `renumbered` in the reply: how many regions had the id of another one and got a new one |
 | `save` | `path?` | Write `.vnomen` (default: the file last loaded or saved) |
 | `export` | `path` | Write `.html` (2-D math and plots), `.docx` (Word, editable equations) or `.vnomen` |
 | `set_format` | `decimals?`, `sci_above?`, `sci_below?`, `units?` | Number format of results; `units` is `si`, `kn_m`, `n_mm`, `kip_ft` or `kip_in` |

@@ -79,10 +79,14 @@ fn main() -> eframe::Result {
         macos::set_context(&cc.egui_ctx);
         Ok(Box::new(VnomenApp::new(cc)))
     });
-    #[cfg(target_os = "macos")]
-    return macos::run(options, app);
-    #[cfg(not(target_os = "macos"))]
-    eframe::run_native("vNomen", options, app)
+    // a crash in the graphics library, outside `VnomenApp::ui`, comes out here
+    let run = std::panic::AssertUnwindSafe(|| {
+        #[cfg(target_os = "macos")]
+        return macos::run(options, app);
+        #[cfg(not(target_os = "macos"))]
+        eframe::run_native("vNomen", options, app)
+    });
+    std::panic::catch_unwind(run).unwrap_or_else(|_| crash::tell())
 }
 
 /// A shortcut as this computer's keyboard has it: on a Mac, `Ctrl+S` is Cmd+S
@@ -369,6 +373,8 @@ pub struct VnomenApp {
     pub(crate) start_open: bool,
     /// A recalculation still running on its thread.
     pub(crate) calc_job: Option<busy::CalcJob>,
+    /// A worksheet from a crash, to be offered.
+    pub(crate) recovered: Option<crash::Recovered>,
     /// Slow work waiting for the loading look to be drawn first.
     pub(crate) deferred: Option<busy::Deferred>,
     /// How long each kind of slow work took last time (ms).
@@ -381,6 +387,9 @@ pub struct VnomenApp {
 
 impl VnomenApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        if let Some(state) = &cc.wgpu_render_state {
+            crash::note_lost_card(state);
+        }
         // VNOMEN_FPS=1: also say which graphics card draws the window
         if std::env::var_os("VNOMEN_FPS").is_some()
             && let Some(rs) = &cc.wgpu_render_state
@@ -506,6 +515,7 @@ impl VnomenApp {
             calc_time_ms: 0.0,
             start_open: true,
             calc_job: None,
+            recovered: None,
             deferred: None,
             slow_ms: HashMap::new(),
             canvas_rect: None,
@@ -542,6 +552,7 @@ impl VnomenApp {
         }
         if app.shot.is_none() || std::env::var_os("VNOMEN_PREFS").is_some() {
             app.introduce();
+            app.look_for_recovered();
         }
         // screenshots show the worksheet, unless VNOMEN_START=1 asks for the start window
         if app.shot.is_some() && std::env::var_os("VNOMEN_START").is_none() {
@@ -1215,11 +1226,11 @@ impl eframe::App for VnomenApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         frame_rate_log();
-        // a crash while drawing: keep the worksheet and say where it went
+        // a crash while drawing: say where the worksheet went (the hook has saved it)
         let ran =
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame_ui(ui, frame)));
         if ran.is_err() {
-            self.rescue_after_crash();
+            crash::tell();
         }
     }
 }
@@ -1238,13 +1249,15 @@ fn frame_rate_log() {
     let (since, n) = c.get_or_insert((Instant::now(), 0));
     *n += 1;
     if since.elapsed().as_secs_f32() >= 1.0 {
-        eprintln!("vnomen: {n} frames/s");
+        // not eprintln!, which panics when the terminal is gone
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stderr(), "vnomen: {n} frames/s");
         *c = Some((Instant::now(), 0));
     }
 }
 
 impl VnomenApp {
-    fn frame_ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn frame_ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         palette::set_dark(ctx.global_style().visuals.dark_mode);
         let mut visuals = ctx.global_style().visuals.clone();
@@ -1254,10 +1267,7 @@ impl VnomenApp {
         motion::begin_frame(&ctx);
         self.autosave_tick(&ctx);
         self.frame_time = ctx.input(|i| i.time);
-        // for checking the crash rescue by hand
-        if self.frame_time > 2.0 && std::env::var_os("VNOMEN_TEST_CRASH").is_some() {
-            panic!("test crash (VNOMEN_TEST_CRASH is set)");
-        }
+        crash::test(ui, self.frame_time, frame);
         let mut scripted = Vec::new();
         for step in self
             .shot
@@ -1427,6 +1437,11 @@ impl VnomenApp {
                         // what is loading, and a bar that only shows it is busy
                         busy::loading_bar(ui);
                         ui.add_space(4.0);
+                        if self.can_stop()
+                            && ui.small_button("Stop").on_hover_text("Stop calculating (Esc). What is done stays.").clicked()
+                        {
+                            self.stop_calculation();
+                        }
                     }
                     ui.multiply_opacity(motion::appear(ui.ctx(), "status", &msg, motion::FAST));
                     ui.add(egui::Label::new(msg.clone()).truncate()).on_hover_text(msg);
@@ -1559,6 +1574,7 @@ impl VnomenApp {
         if self.dirty && self.auto_calc {
             self.recalculate();
         }
+        crash::keep(self.modified().then_some((&self.ws, self.file.as_deref())));
         self.motion_end(&ctx);
         if let Some(shot) = &mut self.shot {
             // debug: VNOMEN_RECTS=out.json writes each region's box on the page (id → [x0, y0, x1, y1])
@@ -1569,6 +1585,10 @@ impl VnomenApp {
                     .map(|(id, r)| (*id, [r.min.x, r.min.y, r.max.x, r.max.y]))
                     .collect();
                 let _ = std::fs::write(path, serde_json::to_string(&boxes).unwrap_or_default());
+            }
+            // debug: VNOMEN_STATUS=out.txt writes the last message of the status bar
+            if let Some(path) = std::env::var_os("VNOMEN_STATUS") {
+                let _ = std::fs::write(path, &self.status);
             }
             // debug: VNOMEN_SHEET=out.vnomen saves the worksheet as it is now
             if let Some(path) = std::env::var_os("VNOMEN_SHEET") {

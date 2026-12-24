@@ -39,6 +39,9 @@ def start(folder: Path, number: int, with_file: bool) -> str:
         "VNOMEN_PREFS": str(folder / "settings.json"),
         "VNOMEN_SHEET": str(sheet),
         "VNOMEN_START": "1",
+        # nor may a worksheet from a real crash be offered here
+        "APPDATA": str(folder),
+        "XDG_CONFIG_HOME": str(folder),
     }
     if with_file:
         env["VNOMEN_OPEN"] = str(FILE)

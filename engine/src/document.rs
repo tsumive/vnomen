@@ -62,6 +62,10 @@ struct Header {
 
 /// The worksheet as `.vnomen` JSON (pretty-printed, so files diff well in git).
 pub fn to_json(ws: &Worksheet) -> String {
+    // a position that is not a number would make a file nothing can read
+    let mut ws = ws.clone();
+    ws.repair_numbers();
+    let ws = &ws;
     let out = FileOut {
         app: "vNomen",
         file_version: version_of(ws),
@@ -87,7 +91,11 @@ pub fn from_json(text: &str) -> Result<Worksheet, String> {
             "this file needs a newer vNomen (file version {v}, this one reads {FILE_VERSION})"
         ));
     }
-    serde_json::from_str(text).map_err(|e| format!("the file is damaged: {e}"))
+    let mut ws: Worksheet =
+        serde_json::from_str(text).map_err(|e| format!("the file is damaged: {e}"))?;
+    ws.renumber_doubles();
+    ws.repair_numbers();
+    Ok(ws)
 }
 
 /// A worksheet from file text: `.vnomen` JSON, or a plain-text script.
@@ -200,6 +208,46 @@ mod tests {
         // a plain script is a worksheet too; a minimal JSON file needs only regions
         assert_eq!(parse("x := 1\nx =").unwrap().regions.len(), 2);
         assert_eq!(parse("{\"regions\": []}").unwrap().regions.len(), 0);
+    }
+
+    #[test]
+    fn what_is_saved_can_be_opened() {
+        let text = r#"{"regions":[{"id":0,"x":1e39,"y":-1e39,"kind":{"type":"math","source":"1/3 ="}}],
+            "format":{"decimals":100000,"sci_above":1e12,"sci_below":1e-4}}"#;
+        let ws = from_json(text).unwrap();
+        assert!(ws.regions[0].x.is_finite() && ws.regions[0].y.is_finite());
+        let shown = ws.recalculate()[0].display.clone().unwrap();
+        assert!(shown.starts_with("0.33333333333333"), "{shown}");
+        let mut bad = ws.clone();
+        bad.regions[0].y = f32::NAN;
+        assert_eq!(from_json(&to_json(&bad)).unwrap().regions.len(), 1);
+    }
+
+    #[test]
+    fn doubled_ids_get_their_own() {
+        let region = |id: u64, y: u32, src: &str| {
+            format!(r#"{{"id":{id},"x":0,"y":{y},"kind":{{"type":"math","source":"{src}"}}}}"#)
+        };
+        let max = u64::MAX;
+        let text = format!(
+            r#"{{"next_id":{max},"regions":[{},{},{},{},{}]}}"#,
+            region(3, 0, "a := 2"),
+            region(3, 30, "a + 1 ="),
+            region(max, 60, "a + 2 ="),
+            region(4, 90, "a + 3 ="),
+            region((1 << 53) - 2, 120, "a + 4 ="),
+        );
+        let mut ws = from_json(&text).unwrap();
+        assert_eq!(ws.renumbered, 2);
+        let shown: Vec<_> = ws.recalculate().into_iter().map(|r| r.display).collect();
+        let want = ["2", "3", "4", "5", "6"].map(|v| Some(v.to_string()));
+        assert_eq!(shown, want);
+        // the first with an id keeps it
+        assert_eq!((ws.regions[0].id, ws.regions[3].id), (3, 4));
+        ws.regions.pop();
+        let new = ws.add_math(0.0, 150.0, "1");
+        assert_eq!(ws.regions.iter().filter(|r| r.id == new).count(), 1);
+        assert_eq!(from_json(&to_json(&ws)).unwrap().renumbered, 0);
     }
 
     #[test]
