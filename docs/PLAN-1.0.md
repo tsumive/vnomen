@@ -165,6 +165,8 @@ What turns up is fixed here. A problem that loses work or gives a wrong number s
   same time: Vulkan on the NVIDIA card lost it three times in 57 minutes, while DirectX 12 on the same card and Vulkan on
   the Intel chip went on. **So the cause is NVIDIA's Vulkan driver (621.14 here), and Windows now draws with DirectX 12**;
   the reference pictures are the same.
+- **`polyroots` gave `NaN`** for large coefficients or many roots (0.6.0 did too); a stop test that ended too early
+  led to it. The new root finder was checked with 92 polynomials of all sizes and 400 with repeated roots.
 - Checklists for the other rows: [HAND-CHECKS-1.0.md](HAND-CHECKS-1.0.md).
 
 ## Phase 6: release (S)

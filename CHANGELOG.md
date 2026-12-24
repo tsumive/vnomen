@@ -40,6 +40,9 @@ every 1.x. See [FILE-FORMAT.md](docs/FILE-FORMAT.md) and [CLI.md](docs/CLI.md).
   it. Regions below each other now share a column, and a note beside a formula is as far down as on the page.
 - A setting changed within a moment of an undo or of another edit could not be undone: decimals, units, paper, header and
   plot options.
+- **`polyroots`, and `solve` where it uses it,** gave `NaN` for large coefficients or many roots. A root that occurs more
+  than once could be off in the sixth digit, or complex. Both are right now, and `polyroots` says so if it ever does not
+  find all roots.
 - `vnomen-cli … | head` no longer ends with a crash message.
 - **vNomen closed by itself now and then on computers with an NVIDIA card**, also in a sleeping laptop, because NVIDIA's
   Vulkan driver took the card away. On Windows it now draws with DirectX 12, which does not do that.

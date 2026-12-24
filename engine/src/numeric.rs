@@ -2,6 +2,7 @@
 //! differentiation and polynomial roots. Units are handled by the caller.
 
 use crate::value::Scalar;
+use std::cmp::Ordering;
 
 /// A function that may fail (e.g. undefined at that point).
 pub type RealFn<'a> = dyn FnMut(f64) -> Result<f64, String> + 'a;
@@ -226,62 +227,199 @@ pub fn derivative(f: &mut RealFn, x: f64) -> Result<f64, String> {
     Ok(best)
 }
 
-/// Roots of `c[0] + c[1]·x + … + c[n]·xⁿ` (Durand–Kerner), sorted by real then imaginary part.
+/// A complex number of the root finder.
+#[derive(Clone, Copy)]
+struct Cx(f64, f64);
+
+impl Cx {
+    fn add(self, o: Self) -> Self {
+        Cx(self.0 + o.0, self.1 + o.1)
+    }
+    fn sub(self, o: Self) -> Self {
+        Cx(self.0 - o.0, self.1 - o.1)
+    }
+    fn mul(self, o: Self) -> Self {
+        Cx(self.0 * o.0 - self.1 * o.1, self.0 * o.1 + self.1 * o.0)
+    }
+    /// 1/self, without squares that leave the range of `f64`.
+    fn recip(self) -> Self {
+        if self.0.abs() >= self.1.abs() {
+            let r = self.1 / self.0;
+            let d = self.0 + self.1 * r;
+            Cx(1.0 / d, -r / d)
+        } else {
+            let r = self.0 / self.1;
+            let d = self.0 * r + self.1;
+            Cx(r / d, -1.0 / d)
+        }
+    }
+    fn abs(self) -> f64 {
+        self.0.hypot(self.1)
+    }
+    fn is_finite(self) -> bool {
+        self.0.is_finite() && self.1.is_finite()
+    }
+}
+
+/// Where to start looking for the roots of `c`: on circles whose radii follow
+/// from the sizes of the coefficients (Bini's choice, the upper convex hull of
+/// the points k, ln|c[k]|), so that roots of very different sizes are found.
+fn root_starts(c: &[Cx]) -> Vec<Cx> {
+    let mut hull: Vec<(usize, f64)> = Vec::new();
+    for (k, x) in c.iter().enumerate() {
+        let p = (k, x.abs().ln());
+        if p.1 == f64::NEG_INFINITY {
+            continue;
+        }
+        let slope = |a: (usize, f64), b: (usize, f64)| (b.1 - a.1) / (b.0 - a.0) as f64;
+        while let [.., a, b] = hull[..]
+            && slope(a, b) <= slope(b, p)
+        {
+            hull.pop();
+        }
+        hull.push(p);
+    }
+    let mut z = Vec::with_capacity(c.len());
+    for w in hull.windows(2) {
+        let m = w[1].0 - w[0].0;
+        let radius = ((w[0].1 - w[1].1) / m as f64).exp();
+        for k in 0..m {
+            // turned, so that they do not lie evenly about the real axis
+            let turn = std::f64::consts::TAU * k as f64 / m as f64 + 0.7 + w[0].0 as f64;
+            z.push(Cx(radius * turn.cos(), radius * turn.sin()));
+        }
+    }
+    z
+}
+
+/// p′(z)/p(z), and |p(z)| as a share of the sum of the sizes of its terms.
+fn log_derivative(c: &[Cx], z: Cx) -> (Cx, f64) {
+    // beyond the unit circle the reversed polynomial in 1/z, so that no power overflows
+    let outside = z.abs() > 1.0;
+    let x = if outside { z.recip() } else { z };
+    let size = x.abs();
+    let (mut p, mut d, mut sum) = (Cx(0.0, 0.0), Cx(0.0, 0.0), 0.0);
+    let mut step = |k: &Cx| {
+        d = d.mul(x).add(p);
+        p = p.mul(x).add(*k);
+        sum = sum * size + k.abs();
+    };
+    if outside {
+        c.iter().for_each(&mut step);
+    } else {
+        c.iter().rev().for_each(&mut step);
+    }
+    let ratio = d.mul(p.recip());
+    let ratio = if outside {
+        let n = (c.len() - 1) as f64;
+        x.mul(Cx(n, 0.0).sub(x.mul(ratio)))
+    } else {
+        ratio
+    };
+    (ratio, p.abs() / sum)
+}
+
+/// Roots of `c[0] + c[1]·x + … + c[n]·xⁿ` (Aberth's method), real roots first,
+/// then by the size of the imaginary part.
 pub fn polyroots(coeffs: &[Scalar]) -> Result<Vec<Scalar>, String> {
-    let mut c: Vec<Scalar> = coeffs.iter().map(|s| Scalar::complex(s.re, s.im)).collect();
-    while c.last().is_some_and(Scalar::is_zero) {
+    let mut c: Vec<Cx> = coeffs.iter().map(|s| Cx(s.re, s.im)).collect();
+    if !c.iter().all(|x| x.is_finite()) {
+        return Err("polyroots needs finite coefficients".into());
+    }
+    let is_zero = |x: &Cx| x.0 == 0.0 && x.1 == 0.0;
+    while c.last().is_some_and(is_zero) {
         c.pop();
     }
-    let n = c.len().saturating_sub(1);
-    if n == 0 {
+    if c.len() < 2 {
         return Err("polyroots needs a polynomial of degree 1 or more".into());
     }
-    let lead = c[n];
-    let c: Vec<Scalar> = c
+    // the roots at zero are exact
+    let zeros = c.iter().take_while(|x| is_zero(x)).count();
+    c.drain(..zeros);
+    let largest = c
         .iter()
-        .map(|x| x.div(lead).expect("nonzero lead"))
-        .collect();
-    let eval = |z: Scalar| {
-        c.iter().rev().fold(Scalar::number(0.0), |acc, k| {
-            acc.mul(z).add(*k).expect("unitless")
-        })
-    };
-    let seed = Scalar::complex(0.4, 0.9);
-    let mut z: Vec<Scalar> = (0..n)
-        .map(|k| seed.pow(Scalar::number(k as f64)).expect("power"))
-        .collect();
-    for _ in 0..1000 {
-        let mut change = 0.0f64;
+        .map(|x| x.0.abs().max(x.1.abs()))
+        .fold(0.0, f64::max);
+    for x in &mut c {
+        *x = Cx(x.0 / largest, x.1 / largest);
+    }
+    let mut z = root_starts(&c);
+    let n = z.len();
+    if n + 1 != c.len() || !z.iter().all(|x| x.is_finite()) {
+        return Err("polyroots: the coefficients are too different in size".into());
+    }
+    let mut done = vec![false; n];
+    for _ in 0..500 {
         for i in 0..n {
+            if done[i] {
+                continue;
+            }
             crate::stop::check()?;
-            let mut den = Scalar::number(1.0);
-            for j in 0..n {
+            let (ratio, rest) = log_derivative(&c, z[i]);
+            // as close to zero as the polynomial can be evaluated: one more step is the last
+            done[i] = rest <= f64::EPSILON;
+            if rest == 0.0 {
+                continue;
+            }
+            let mut pull = Cx(0.0, 0.0);
+            for (j, other) in z.iter().enumerate() {
                 if i != j {
-                    den = den.mul(z[i].sub(z[j]).expect("unitless"));
+                    pull = pull.add(z[i].sub(*other).recip());
                 }
             }
-            let Ok(step) = eval(z[i]).div(den) else {
+            let step = ratio.sub(pull).recip();
+            // two that met, or a point where the slope is zero: move on a little
+            let step = if step.is_finite() {
+                step
+            } else if done[i] {
                 continue;
+            } else {
+                z[i].mul(Cx(1e-3, 2e-3))
             };
-            z[i] = z[i].sub(step).expect("unitless");
-            change = change.max(step.abs() / z[i].abs().max(1.0));
+            let next = z[i].sub(step);
+            // at a repeated root the last step may be nothing but rounding errors
+            if done[i] && log_derivative(&c, next).1.partial_cmp(&rest) != Some(Ordering::Less) {
+                continue;
+            }
+            z[i] = next;
+            done[i] |= step.abs() <= 0.5 * f64::EPSILON * z[i].abs();
         }
-        if change < 1e-15 {
+        if done.iter().all(|d| *d) {
             break;
         }
     }
-    let mut out: Vec<Scalar> = z
-        .into_iter()
-        .map(|r| {
-            let r = r.cleaned();
-            // snap tiny imaginary parts of real roots
-            if r.im.abs() <= 1e-10 * r.abs().max(1.0) {
-                Scalar::number(r.re)
-            } else {
-                r
-            }
-        })
-        .collect();
+    for x in &z {
+        // the rounding errors of n steps; not a root when it is further off
+        let rest = log_derivative(&c, *x).1;
+        if !x.is_finite() || rest.is_nan() || rest > 8.0 * n as f64 * f64::EPSILON {
+            return Err("polyroots did not find all roots".into());
+        }
+    }
+    // with very many roots this would take long, and they are close together anyway
+    if n <= 200 {
+        join_repeated(&c, &mut z);
+    }
+    for x in &mut z {
+        // snap tiny imaginary parts of real roots
+        let r = Scalar::complex(x.0, x.1).cleaned();
+        let im = if r.im.abs() <= 1e-10 * r.abs() {
+            0.0
+        } else {
+            r.im
+        };
+        *x = Cx(r.re, im);
+    }
+    if c.iter().all(|x| x.1 == 0.0) {
+        pair_conjugates(&mut z);
+    }
+    let mut out = vec![Scalar::number(0.0); zeros];
+    out.extend(z.iter().map(|x| {
+        if x.1 == 0.0 {
+            Scalar::number(x.0)
+        } else {
+            Scalar::complex(x.0, x.1)
+        }
+    }));
     out.sort_by(|p, q| {
         p.im.abs()
             .total_cmp(&q.im.abs())
@@ -289,6 +427,107 @@ pub fn polyroots(coeffs: &[Scalar]) -> Result<Vec<Scalar>, String> {
             .then(p.im.total_cmp(&q.im))
     });
     Ok(out)
+}
+
+/// A root of multiplicity m is found as m roots about it, up to eps^(1/m)
+/// away. Put them together where the coefficients cannot tell the difference.
+fn join_repeated(c: &[Cx], z: &mut [Cx]) {
+    const MOST: usize = 12;
+    let mut joined = vec![false; z.len()];
+    for i in 0..z.len() {
+        if joined[i] {
+            continue;
+        }
+        let mut near: Vec<(f64, usize)> = (0..z.len())
+            .filter(|&j| !joined[j])
+            .map(|j| (z[j].sub(z[i]).abs(), j))
+            .filter(|x| x.0 <= 0.1 * z[i].abs())
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        near.truncate(MOST);
+        for m in (2..=near.len()).rev() {
+            let group = &near[..m];
+            let sum = group.iter().fold(Cx(0.0, 0.0), |s, x| s.add(z[x.1]));
+            let mean = Cx(sum.0 / m as f64, sum.1 / m as f64);
+            if let Some(root) = repeated_root(c, mean, m)
+                && root.sub(mean).abs() <= 2.0 * group[m - 1].0 + 1e-3 * root.abs()
+            {
+                for x in group {
+                    z[x.1] = root;
+                    joined[x.1] = true;
+                }
+                break;
+            }
+        }
+    }
+}
+
+/// The root of multiplicity `m` near `start`: the simple root of the (m−1)th
+/// derivative, if the polynomial and the derivatives below are zero there too.
+fn repeated_root(c: &[Cx], start: Cx, m: usize) -> Option<Cx> {
+    // measure x in a power of two above |start|, which is exact, so that no power overflows
+    let unit = start.abs().log2().floor() as i32 + 1;
+    let exponent = |j: usize, x: &Cx| x.abs().log2() + unit as f64 * j as f64;
+    let top = (c.iter().enumerate())
+        .map(|(j, x)| exponent(j, x))
+        .fold(f64::NEG_INFINITY, f64::max)
+        .ceil();
+    let c: Vec<Cx> = (c.iter().enumerate())
+        .map(|(j, x)| {
+            let shift = (unit as f64 * j as f64 - top) as i32;
+            let (a, b) = (2f64.powi(shift / 2), 2f64.powi(shift - shift / 2));
+            Cx(x.0 * a * b, x.1 * a * b)
+        })
+        .collect();
+    let (a, b) = (2f64.powi(unit / 2), 2f64.powi(unit - unit / 2));
+    let mut x = Cx(start.0 / a / b, start.1 / a / b);
+    // the derivatives 0..=m over k!, and the sums of the sizes of their terms
+    let taylor = |x: Cx| {
+        let mut t = vec![(Cx(0.0, 0.0), 0.0); m + 1];
+        for k in c.iter().rev() {
+            for j in (1..=m).rev() {
+                t[j] = (t[j].0.mul(x).add(t[j - 1].0), t[j].1 * x.abs() + t[j - 1].1);
+            }
+            t[0] = (t[0].0.mul(x).add(*k), t[0].1 * x.abs() + k.abs());
+        }
+        t
+    };
+    for _ in 0..8 {
+        let t = taylor(x);
+        // d/dx of the (m−1)th is m times the mth, both over their factorial
+        let slope = t[m].0.mul(Cx(m as f64, 0.0)).recip();
+        let step = t[m - 1].0.mul(slope);
+        if !step.is_finite() {
+            return None;
+        }
+        x = x.sub(step);
+        if step.abs() <= f64::EPSILON * x.abs() {
+            break;
+        }
+    }
+    let noise = (c.len() - 1) as f64 * f64::EPSILON;
+    let zero = taylor(x)[..m].iter().all(|(p, sum)| p.abs() <= noise * sum);
+    zero.then_some(Cx(x.0 * a * b, x.1 * a * b))
+}
+
+/// The complex roots of a real polynomial come in pairs a ± bi: make the two of
+/// a pair equal to the last digit, so that they stand next to each other.
+fn pair_conjugates(z: &mut [Cx]) {
+    let mut below: Vec<usize> = (0..z.len()).filter(|&i| z[i].1 < 0.0).collect();
+    for i in 0..z.len() {
+        if z[i].1 <= 0.0 {
+            continue;
+        }
+        let mirror = Cx(z[i].0, -z[i].1);
+        let near = (0..below.len())
+            .map(|k| (k, z[below[k]].sub(mirror).abs()))
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((k, off)) = near
+            && off <= 1e-10 * mirror.abs()
+        {
+            z[below.swap_remove(k)] = mirror;
+        }
+    }
 }
 
 /// A vector function that may fail.
@@ -587,6 +826,76 @@ mod tests {
         assert!((derivative(&mut cube, 2.0).unwrap() - 12.0).abs() < 1e-9);
         let mut e = |x: f64| Ok(x.exp());
         assert!((derivative(&mut e, 0.0).unwrap() - 1.0).abs() < 1e-10);
+    }
+
+    /// Roots of all sizes, and many of them: every one makes the polynomial zero.
+    #[test]
+    fn polynomial_roots_of_any_size() {
+        let from_roots = |roots: &[f64]| {
+            let mut c = vec![1.0];
+            for r in roots {
+                c.insert(0, 0.0);
+                for k in 0..c.len() - 1 {
+                    c[k] -= r * c[k + 1];
+                }
+            }
+            c.into_iter().map(Scalar::number).collect::<Vec<_>>()
+        };
+        for scale in [1e-20, 1e-6, 1.0, 1e3, 1e9, 1e30] {
+            let want: Vec<f64> = [-3.0, -1.5, 0.5, 1.0, 2.0, 4.0, 7.0, 8.5]
+                .map(|r| r * scale)
+                .into();
+            let got = polyroots(&from_roots(&want)).unwrap();
+            assert_eq!(got.len(), want.len());
+            for (g, w) in got.iter().zip(&want) {
+                assert!(g.im == 0.0 && (g.re / w - 1.0).abs() < 1e-9, "{g:?} {w}");
+            }
+        }
+        // very different sizes in one polynomial
+        let want = [1e-4, 0.1, 100.0, 1e5, 1e8, 1e11];
+        let got = polyroots(&from_roots(&want)).unwrap();
+        for (g, w) in got.iter().zip(&want) {
+            assert!(g.im == 0.0 && (g.re / w - 1.0).abs() < 1e-12, "{g:?} {w}");
+        }
+        // 1 + 2x + … + 400x³⁹⁹: all complex but one, in pairs, just inside the unit circle
+        let c: Vec<_> = (1..=400).map(|k| Scalar::number(k as f64)).collect();
+        let got = polyroots(&c).unwrap();
+        assert_eq!(got.len(), 399);
+        assert!(got.iter().all(|r| (0.98..1.0).contains(&r.abs())));
+        for pair in got[1..].chunks(2) {
+            assert!(
+                pair[0].re == pair[1].re && pair[0].im == -pair[1].im,
+                "{pair:?}"
+            );
+        }
+        // repeated roots are equal, of every size; roots that only lie close together are not
+        for scale in [1e-9, 1.0, 1e6] {
+            for roots in [
+                &[1.0, 1.0][..],
+                &[2.0; 3],
+                &[1.0; 6],
+                &[1.0, 1.0, 2.0, 2.0, 5.0],
+            ] {
+                let want: Vec<f64> = roots.iter().map(|r| r * scale).collect();
+                for (g, w) in polyroots(&from_roots(&want)).unwrap().iter().zip(&want) {
+                    assert!(g.im == 0.0 && (g.re / w - 1.0).abs() < 1e-14, "{g:?} {w}");
+                }
+            }
+        }
+        let got = polyroots(&from_roots(&[1.0, 1.000001])).unwrap();
+        assert!((got[1].re - got[0].re - 1e-6).abs() < 1e-9);
+        // (x² + 1)²
+        let got = polyroots(&[1.0, 0.0, 2.0, 0.0, 1.0].map(Scalar::number)).unwrap();
+        assert_eq!(
+            got.iter().map(|r| (r.re, r.im)).collect::<Vec<_>>(),
+            [(0.0, -1.0), (0.0, -1.0), (0.0, 1.0), (0.0, 1.0)]
+        );
+        // zeros are exact; small complex roots stay complex
+        let c = [0.0, 0.0, 6.0, -5.0, 1.0].map(Scalar::number);
+        assert_eq!(polyroots(&c).unwrap()[0].re, 0.0);
+        let c = [2e-24, -2e-12, 1.0].map(Scalar::number);
+        assert!((polyroots(&c).unwrap()[1].im / 1e-12 - 1.0).abs() < 1e-9);
+        assert!(polyroots(&[1.0, f64::INFINITY].map(Scalar::number)).is_err());
     }
 
     #[test]

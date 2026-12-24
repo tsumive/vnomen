@@ -103,7 +103,7 @@ mod tests {
             // no evaluation inside
             "det(identity(1000)*2) =",
             "identity(1000)^64 =",
-            "polyroots(1..4000) =",
+            "polyroots(1..20000) =",
             // symbolic
             "[a, b, c, d; b, c, d, a; c, d, a, b; d, a, b, c]^40 ->",
             "@surface sum(sin(k*x*y), k, 1, 900000) | -2, 2, -1, 1",
