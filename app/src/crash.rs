@@ -364,11 +364,14 @@ impl VnomenApp {
     }
 }
 
-/// `VNOMEN_TEST_CRASH`: crash after two seconds, to check the rescue. `paint`:
+/// `VNOMEN_TEST_CRASH`: crash after two seconds, to check the rescue, and not before the keys
+/// of the check are typed: on a busy computer the first frames take longer than that. `paint`:
 /// while the graphics library draws; `device`: by losing the graphics card, as
 /// in a laptop asleep; anything else: in vNomen's own drawing.
 pub(crate) fn test(ui: &egui::Ui, time: f64, frame: &eframe::Frame) {
-    let Some(how) = std::env::var_os("VNOMEN_TEST_CRASH").filter(|_| time > 2.0) else {
+    let Some(how) = std::env::var_os("VNOMEN_TEST_CRASH")
+        .filter(|_| time > 2.0 && ui.ctx().cumulative_frame_nr() > 30)
+    else {
         return;
     };
     struct Panics;

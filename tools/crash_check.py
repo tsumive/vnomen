@@ -40,7 +40,8 @@ def crash(how: str, folder: Path, pictures: Path | None) -> list[str]:
     reports, sheets = list(crashes.glob("crash *.txt")), list(crashes.glob("*recovered*.vnomen"))
     problems = [] if reports else ["no crash report"]
     if len(sheets) != 1 or "4711" not in sheets[0].read_text(encoding="utf-8"):
-        return [*problems, f"what was typed is not in a file ({len(sheets)} found)"]
+        said = [r.read_text(encoding="utf-8")[:1500] for r in reports]
+        return [*problems, f"what was typed is not in a file ({len(sheets)} found)", *said]
     print(f"  {how}: {reports[0].read_text(encoding='utf-8').splitlines()[3][:110] if reports else ''}")
 
     # the next start: first only look, then open it
@@ -70,7 +71,11 @@ def stop(folder: Path, pictures: Path | None) -> list[str]:
     status = folder / "status.txt"
     said = status.read_text(encoding="utf-8") if status.exists() else ""
     ok = ran.returncode == 0 and "Calculation stopped" in said
-    return [] if ok else [f"the calculation did not stop (exit {ran.returncode}, {said!r})"]
+    if ok:
+        return []
+    # it may have crashed for another reason: the report says which
+    reports = [r.read_text(encoding="utf-8") for r in (folder / "vNomen/crashes").glob("crash *.txt")]
+    return [f"the calculation did not stop (exit {ran.returncode}, {said!r})", *reports, ran.stderr[-400:]]
 
 
 def main() -> int:

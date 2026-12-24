@@ -129,6 +129,9 @@ Done when: the function test passes and no changelog entry is without a place.
 - The table in section 7 of the SRS has every *New* and *Changed* entry since 0.2.0 with its place; a new entry without one
   fails a test.
 - Two results in the older guide were not what vNomen shows (`find` with units, and a unit of your own); corrected.
+- `tools/crash_check.py` failed twice on a busy PC. Once its test crash came before the keys were typed; it now waits for
+  them. Once the app crashed after a calculation was stopped, and the check had not kept the report. That did not come back
+  in 33 more runs; the check now shows the report, so look there first if it does.
 - A rule for 1.x that came up: with *Strict names* on, a new built-in function is an error in a worksheet that defines the
   same name. The guide says so; new functions in 1.x should get names that are unlikely in worksheets.
 
