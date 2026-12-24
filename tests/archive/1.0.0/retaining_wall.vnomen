@@ -1,0 +1,1595 @@
+{
+  "app": "vNomen",
+  "file_version": 2,
+  "regions": [
+    {
+      "id": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "kind": {
+        "type": "text",
+        "text": "CANTILEVER RETAINING WALL — IBC and ACI 318-19 (SI units)",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 57,
+              "bold": true,
+              "size": 17.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 1,
+      "x": 0.0,
+      "y": 46.66,
+      "kind": {
+        "type": "text",
+        "text": "Earth pressure with a surcharge, the base width that makes the wall stable, soil pressure, and the reinforcement of the stem.",
+        "format": {
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 2,
+      "x": 0.0,
+      "y": 105.31,
+      "kind": {
+        "type": "text",
+        "text": "Change the inputs in part 1; everything below follows. All forces are for 1 m of wall. A check that fails turns red and is counted in the status bar.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 149,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "x": 0.0,
+      "y": 171.31,
+      "kind": {
+        "type": "text",
+        "text": "1  Wall, soil and materials",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 27,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "x": 0.0,
+      "y": 230.66,
+      "kind": {
+        "type": "math",
+        "source": "h := 4 m"
+      }
+    },
+    {
+      "id": 5,
+      "x": 170.0,
+      "y": 229.62,
+      "kind": {
+        "type": "math",
+        "source": "t_s := 350 mm"
+      }
+    },
+    {
+      "id": 6,
+      "x": 340.0,
+      "y": 229.62,
+      "kind": {
+        "type": "math",
+        "source": "t_b := 450 mm"
+      }
+    },
+    {
+      "id": 7,
+      "x": 480.0,
+      "y": 220.66,
+      "kind": {
+        "type": "text",
+        "text": "height and thickness of the stem, thickness of the base",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 55,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 8,
+      "x": 0.0,
+      "y": 296.46,
+      "kind": {
+        "type": "math",
+        "source": "L_t := 0.8 m"
+      }
+    },
+    {
+      "id": 9,
+      "x": 170.0,
+      "y": 297.5,
+      "kind": {
+        "type": "math",
+        "source": "q := 10 kPa"
+      }
+    },
+    {
+      "id": 10,
+      "x": 340.0,
+      "y": 282.66,
+      "kind": {
+        "type": "math",
+        "source": "γ_c := 24 kN/m^3"
+      }
+    },
+    {
+      "id": 11,
+      "x": 480.0,
+      "y": 287.5,
+      "kind": {
+        "type": "text",
+        "text": "toe, surcharge on the ground, concrete",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 38,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 12,
+      "x": 0.0,
+      "y": 354.34,
+      "kind": {
+        "type": "math",
+        "source": "γ := 18 kN/m^3"
+      }
+    },
+    {
+      "id": 13,
+      "x": 170.0,
+      "y": 368.14,
+      "kind": {
+        "type": "math",
+        "source": "ϕ_s := 32 deg"
+      }
+    },
+    {
+      "id": 14,
+      "x": 340.0,
+      "y": 369.18,
+      "kind": {
+        "type": "math",
+        "source": "μ := 0.5"
+      }
+    },
+    {
+      "id": 15,
+      "x": 480.0,
+      "y": 359.18,
+      "kind": {
+        "type": "text",
+        "text": "soil: weight, friction angle, friction under the base",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 53,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 16,
+      "x": 0.0,
+      "y": 434.98,
+      "kind": {
+        "type": "math",
+        "source": "q_a := 200 kPa"
+      }
+    },
+    {
+      "id": 17,
+      "x": 170.0,
+      "y": 436.02,
+      "kind": {
+        "type": "math",
+        "source": "SF := 1.5"
+      }
+    },
+    {
+      "id": 18,
+      "x": 340.0,
+      "y": 436.02,
+      "kind": {
+        "type": "math",
+        "source": "b := 1 m"
+      }
+    },
+    {
+      "id": 19,
+      "x": 480.0,
+      "y": 426.02,
+      "kind": {
+        "type": "text",
+        "text": "allowed soil pressure, safety (IBC 1807.2.3), strip of wall",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 59,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 20,
+      "x": 0.0,
+      "y": 488.02,
+      "kind": {
+        "type": "math",
+        "source": "f_c := 28 MPa"
+      }
+    },
+    {
+      "id": 21,
+      "x": 170.0,
+      "y": 488.02,
+      "kind": {
+        "type": "math",
+        "source": "f_y := 420 MPa"
+      }
+    },
+    {
+      "id": 22,
+      "x": 340.0,
+      "y": 488.02,
+      "kind": {
+        "type": "math",
+        "source": "c_c := 50 mm"
+      }
+    },
+    {
+      "id": 23,
+      "x": 480.0,
+      "y": 489.06,
+      "kind": {
+        "type": "text",
+        "text": "concrete f'c, steel fy, cover",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 11,
+              "italic": true,
+              "size": 10.5
+            },
+            {
+              "start": 11,
+              "end": 12,
+              "italic": true,
+              "script": "sub",
+              "size": 10.5
+            },
+            {
+              "start": 12,
+              "end": 21,
+              "italic": true,
+              "size": 10.5
+            },
+            {
+              "start": 21,
+              "end": 22,
+              "italic": true,
+              "script": "sub",
+              "size": 10.5
+            },
+            {
+              "start": 22,
+              "end": 29,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 24,
+      "x": 0.0,
+      "y": 541.06,
+      "kind": {
+        "type": "math",
+        "source": "d_b := 16 mm"
+      }
+    },
+    {
+      "id": 25,
+      "x": 170.0,
+      "y": 541.06,
+      "kind": {
+        "type": "math",
+        "source": "s_b := 150 mm"
+      }
+    },
+    {
+      "id": 26,
+      "x": 480.0,
+      "y": 532.1,
+      "kind": {
+        "type": "text",
+        "text": "vertical bars at the back of the stem, spacing",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 46,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 210.0
+        }
+      }
+    },
+    {
+      "id": 27,
+      "x": 0.0,
+      "y": 600.1,
+      "kind": {
+        "type": "text",
+        "text": "Assumptions: level ground, drained soil without water pressure, and a smooth vertical plane at the end of the heel (Rankine). The soil in front of the wall is not counted. The slip of the whole slope, settlement and an earthquake are not included.",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 28,
+      "x": 0.0,
+      "y": 700.1,
+      "kind": {
+        "type": "text",
+        "text": "2  Earth pressure",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 17,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 29,
+      "x": 0.0,
+      "y": 749.44,
+      "kind": {
+        "type": "math",
+        "source": "K_a := tan(45 deg - ϕ_s/2)^2 ="
+      }
+    },
+    {
+      "id": 30,
+      "x": 380.0,
+      "y": 765.61,
+      "kind": {
+        "type": "math",
+        "source": "H := h + t_b = m"
+      }
+    },
+    {
+      "id": 31,
+      "x": 0.0,
+      "y": 825.86,
+      "kind": {
+        "type": "math",
+        "source": "P_a := K_a*γ*H^2/2 = kN/m"
+      }
+    },
+    {
+      "id": 32,
+      "x": 380.0,
+      "y": 830.34,
+      "kind": {
+        "type": "math",
+        "source": "P_q := K_a*q*H = kN/m"
+      }
+    },
+    {
+      "id": 33,
+      "x": 0.0,
+      "y": 900.28,
+      "kind": {
+        "type": "text",
+        "text": "from the soil, acts at H/3",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 26,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 330.0
+        }
+      }
+    },
+    {
+      "id": 34,
+      "x": 380.0,
+      "y": 900.28,
+      "kind": {
+        "type": "text",
+        "text": "from the surcharge, acts at H/2",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 31,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 35,
+      "x": 0.0,
+      "y": 942.28,
+      "kind": {
+        "type": "math",
+        "source": "M_o := P_a*H/3 + P_q*H/2 = kN*m/m"
+      }
+    },
+    {
+      "id": 36,
+      "x": 380.0,
+      "y": 955.37,
+      "kind": {
+        "type": "text",
+        "text": "overturning moment about the toe",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 32,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 37,
+      "x": 0.0,
+      "y": 1122.52,
+      "kind": {
+        "type": "text",
+        "text": "3  Width of the base",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 20,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 38,
+      "x": 0.0,
+      "y": 1171.86,
+      "kind": {
+        "type": "text",
+        "text": "Weight and righting moment as functions of the width B. The surcharge on the heel helps the wall, so it is left out here.",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 39,
+      "x": 0.0,
+      "y": 1240.52,
+      "kind": {
+        "type": "math",
+        "source": "W(B) := γ_c*(t_s*h + B*t_b) + γ*h*(B - L_t - t_s)"
+      }
+    },
+    {
+      "id": 40,
+      "x": 460.0,
+      "y": 1242.56,
+      "kind": {
+        "type": "text",
+        "text": "stem, base, soil on the heel",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 28,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 230.0
+        }
+      }
+    },
+    {
+      "id": 41,
+      "x": 0.0,
+      "y": 1286.6,
+      "kind": {
+        "type": "math",
+        "source": "M_r(B) := γ_c*(t_s*h*(L_t + t_s/2) + B^2*t_b/2) + γ*h*(B - L_t - t_s)*(B + L_t + t_s)/2"
+      }
+    },
+    {
+      "id": 42,
+      "x": 0.0,
+      "y": 1364.02,
+      "kind": {
+        "type": "text",
+        "text": "Three conditions each ask for a width: no sliding, no overturning, and a resultant in the middle third of the base, so that the whole base presses on the soil.",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 43,
+      "x": 0.0,
+      "y": 1432.67,
+      "kind": {
+        "type": "math",
+        "source": "B_1 := solve(μ*W(B) == SF*(P_a + P_q), B, 1.2 m, 12 m) = m"
+      }
+    },
+    {
+      "id": 44,
+      "x": 505.0,
+      "y": 1435.71,
+      "kind": {
+        "type": "text",
+        "text": "sliding",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 7,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 185.0
+        }
+      }
+    },
+    {
+      "id": 45,
+      "x": 0.0,
+      "y": 1480.75,
+      "kind": {
+        "type": "math",
+        "source": "B_2 := solve(M_r(B) == SF*M_o, B, 1.2 m, 12 m) = m"
+      }
+    },
+    {
+      "id": 46,
+      "x": 505.0,
+      "y": 1483.29,
+      "kind": {
+        "type": "text",
+        "text": "overturning",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 11,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 185.0
+        }
+      }
+    },
+    {
+      "id": 47,
+      "x": 0.0,
+      "y": 1527.83,
+      "kind": {
+        "type": "math",
+        "source": "B_3 := solve((M_r(B) - M_o)/W(B) == B/3, B, 1.2 m, 12 m) = m"
+      }
+    },
+    {
+      "id": 48,
+      "x": 505.0,
+      "y": 1543.43,
+      "kind": {
+        "type": "text",
+        "text": "middle third",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 12,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 185.0
+        }
+      }
+    },
+    {
+      "id": 49,
+      "x": 0.0,
+      "y": 1601.02,
+      "kind": {
+        "type": "math",
+        "source": "B := ceil(max(B_1, B_2, B_3)/(50 mm))*50 mm = m"
+      }
+    },
+    {
+      "id": 50,
+      "x": 460.0,
+      "y": 1616.11,
+      "kind": {
+        "type": "text",
+        "text": "the largest, rounded up to 50 mm",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 32,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 230.0
+        }
+      }
+    },
+    {
+      "id": 51,
+      "x": 0.0,
+      "y": 1673.2,
+      "kind": {
+        "type": "math",
+        "source": "L_h := B - L_t - t_s = m"
+      }
+    },
+    {
+      "id": 52,
+      "x": 460.0,
+      "y": 1674.24,
+      "kind": {
+        "type": "text",
+        "text": "heel",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 4,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 230.0
+        }
+      }
+    },
+    {
+      "id": 53,
+      "x": 0.0,
+      "y": 1719.28,
+      "kind": {
+        "type": "math",
+        "source": "F_s := μ*W(B)/(P_a + P_q) ="
+      }
+    },
+    {
+      "id": 54,
+      "x": 380.0,
+      "y": 1732.33,
+      "kind": {
+        "type": "math",
+        "source": "F_s >= SF ="
+      }
+    },
+    {
+      "id": 55,
+      "x": 0.0,
+      "y": 1789.46,
+      "kind": {
+        "type": "math",
+        "source": "F_o := M_r(B)/M_o ="
+      }
+    },
+    {
+      "id": 56,
+      "x": 380.0,
+      "y": 1803.38,
+      "kind": {
+        "type": "math",
+        "source": "F_o >= SF ="
+      }
+    },
+    {
+      "id": 57,
+      "x": 0.0,
+      "y": 1869.38,
+      "kind": {
+        "type": "text",
+        "text": "4  Soil pressure under the base",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 31,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 58,
+      "x": 0.0,
+      "y": 1918.73,
+      "kind": {
+        "type": "text",
+        "text": "Without the surcharge on the heel (k = 0) the resultant lies furthest forward; with it (k = 1) the load is largest.",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 59,
+      "x": 0.0,
+      "y": 2012.99,
+      "kind": {
+        "type": "math",
+        "source": "N(k) := W(B) + k*q*L_h"
+      }
+    },
+    {
+      "id": 60,
+      "x": 250.0,
+      "y": 1987.38,
+      "kind": {
+        "type": "math",
+        "source": "x_N(k) := (M_r(B) + k*q*L_h*(B - L_h/2) - M_o)/N(k)"
+      }
+    },
+    {
+      "id": 61,
+      "x": 0.0,
+      "y": 2083.67,
+      "kind": {
+        "type": "math",
+        "source": "e(k) := B/2 - x_N(k)"
+      }
+    },
+    {
+      "id": 62,
+      "x": 250.0,
+      "y": 2094.72,
+      "kind": {
+        "type": "math",
+        "source": "e(0) = mm"
+      }
+    },
+    {
+      "id": 63,
+      "x": 420.0,
+      "y": 2083.67,
+      "kind": {
+        "type": "math",
+        "source": "e(0) <= B/6 ="
+      }
+    },
+    {
+      "id": 64,
+      "x": 0.0,
+      "y": 2245.04,
+      "kind": {
+        "type": "math",
+        "source": "p_t(k) := N(k)/B*(1 + 6*e(k)/B)"
+      }
+    },
+    {
+      "id": 65,
+      "x": 380.0,
+      "y": 2245.04,
+      "kind": {
+        "type": "math",
+        "source": "p_h(k) := N(k)/B*(1 - 6*e(k)/B)"
+      }
+    },
+    {
+      "id": 66,
+      "x": 0.0,
+      "y": 2304.49,
+      "kind": {
+        "type": "text",
+        "text": "at the toe",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 10,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 330.0
+        }
+      }
+    },
+    {
+      "id": 67,
+      "x": 380.0,
+      "y": 2304.49,
+      "kind": {
+        "type": "text",
+        "text": "at the end of the heel",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 22,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 68,
+      "x": 0.0,
+      "y": 2346.49,
+      "kind": {
+        "type": "math",
+        "source": "p_max := max(p_t(0), p_t(1)) = kPa"
+      }
+    },
+    {
+      "id": 69,
+      "x": 380.0,
+      "y": 2347.99,
+      "kind": {
+        "type": "math",
+        "source": "p_max <= q_a ="
+      }
+    },
+    {
+      "id": 70,
+      "x": 0.0,
+      "y": 2401.57,
+      "kind": {
+        "type": "text",
+        "text": "5  Stem: bending",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 16,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 71,
+      "x": 0.0,
+      "y": 2450.91,
+      "kind": {
+        "type": "text",
+        "text": "The stem is a cantilever slab, fixed in the base. Earth pressure and surcharge both count as H, with the factor 1.6 (ACI 318-19, 5.3).",
+        "format": {
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 72,
+      "x": 0.0,
+      "y": 2519.57,
+      "kind": {
+        "type": "math",
+        "source": "M_u := 1.6*(K_a*γ*h^3/6 + K_a*q*h^2/2)*b = kN*m"
+      }
+    },
+    {
+      "id": 73,
+      "x": 380.0,
+      "y": 2519.57,
+      "kind": {
+        "type": "math",
+        "source": "V_u := 1.6*(K_a*γ*h^2/2 + K_a*q*h)*b = kN"
+      }
+    },
+    {
+      "id": 74,
+      "x": 0.0,
+      "y": 2610.97,
+      "kind": {
+        "type": "math",
+        "source": "d := t_s - c_c - d_b/2 = mm"
+      }
+    },
+    {
+      "id": 75,
+      "x": 380.0,
+      "y": 2595.98,
+      "kind": {
+        "type": "math",
+        "source": "A_s := π*d_b^2/4*b/s_b = mm^2"
+      }
+    },
+    {
+      "id": 76,
+      "x": 0.0,
+      "y": 2694.15,
+      "kind": {
+        "type": "math",
+        "source": "A_min := 0.0018*b*t_s = mm^2"
+      }
+    },
+    {
+      "id": 77,
+      "x": 380.0,
+      "y": 2697.26,
+      "kind": {
+        "type": "math",
+        "source": "A_s >= A_min ="
+      }
+    },
+    {
+      "id": 78,
+      "x": 0.0,
+      "y": 2734.46,
+      "kind": {
+        "type": "text",
+        "text": "least reinforcement of a slab (7.6.1.1)",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 39,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 79,
+      "x": 0.0,
+      "y": 2776.46,
+      "kind": {
+        "type": "math",
+        "source": "a := A_s*f_y/(0.85*f_c*b) = mm"
+      }
+    },
+    {
+      "id": 80,
+      "x": 380.0,
+      "y": 2790.92,
+      "kind": {
+        "type": "text",
+        "text": "depth of the stress block",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 25,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 310.0
+        }
+      }
+    },
+    {
+      "id": 81,
+      "x": 0.0,
+      "y": 2847.38,
+      "kind": {
+        "type": "math",
+        "source": "β_1 := if(f_c <= 28 MPa, 0.85, max(0.85 - 0.05*(f_c - 28 MPa)/(7 MPa), 0.65)) ="
+      }
+    },
+    {
+      "id": 82,
+      "x": 0.0,
+      "y": 2921.57,
+      "kind": {
+        "type": "math",
+        "source": "ε_t := 0.003*(d - a/β_1)/(a/β_1) ="
+      }
+    },
+    {
+      "id": 83,
+      "x": 380.0,
+      "y": 2948.04,
+      "kind": {
+        "type": "math",
+        "source": "ε_t >= f_y/(200 GPa) + 0.003 ="
+      }
+    },
+    {
+      "id": 84,
+      "x": 0.0,
+      "y": 3032.69,
+      "kind": {
+        "type": "text",
+        "text": "steel strain; above the limit φ = 0.90 (Table 21.2.2)",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 53,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 85,
+      "x": 0.0,
+      "y": 3074.69,
+      "kind": {
+        "type": "math",
+        "source": "φM_n := 0.9*A_s*f_y*(d - a/2) = kN*m"
+      }
+    },
+    {
+      "id": 86,
+      "x": 380.0,
+      "y": 3086.38,
+      "kind": {
+        "type": "math",
+        "source": "M_u <= φM_n ="
+      }
+    },
+    {
+      "id": 87,
+      "x": 0.0,
+      "y": 3142.14,
+      "kind": {
+        "type": "math",
+        "source": "s_max := min(380 mm*280 MPa/(2/3*f_y) - 2.5*c_c, 300 mm*280 MPa/(2/3*f_y), 3*t_s, 450 mm) = mm"
+      }
+    },
+    {
+      "id": 88,
+      "x": 0.0,
+      "y": 3225.69,
+      "kind": {
+        "type": "text",
+        "text": "widest spacing, to keep cracks narrow (Table 24.3.2) and for slabs (7.7.2.3)",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 76,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 340.0
+        }
+      }
+    },
+    {
+      "id": 89,
+      "x": 380.0,
+      "y": 3234.65,
+      "kind": {
+        "type": "math",
+        "source": "s_b <= s_max ="
+      }
+    },
+    {
+      "id": 90,
+      "x": 0.0,
+      "y": 3367.56,
+      "kind": {
+        "type": "text",
+        "text": "6  Stem: shear at the base (22.5.5.1)",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 37,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 91,
+      "x": 0.0,
+      "y": 3416.9,
+      "kind": {
+        "type": "text",
+        "text": "Without shear reinforcement the strength depends on the steel ratio ρ, and a size factor λs reduces it for deep sections.",
+        "format": {
+          "runs": [
+            {
+              "start": 90,
+              "end": 91,
+              "script": "sub"
+            }
+          ],
+          "paragraphs": [
+            {
+              "align": "justify"
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 92,
+      "x": 0.0,
+      "y": 3485.56,
+      "kind": {
+        "type": "math",
+        "source": "λ_s := min(sqrt(2/(1 + 0.004*d/mm)), 1) ="
+      }
+    },
+    {
+      "id": 93,
+      "x": 380.0,
+      "y": 3498.77,
+      "kind": {
+        "type": "math",
+        "source": "ρ := A_s/(b*d) ="
+      }
+    },
+    {
+      "id": 94,
+      "x": 0.0,
+      "y": 3580.17,
+      "kind": {
+        "type": "math",
+        "source": "φV_c := 0.75*0.66*λ_s*ρ^(1/3)*sqrt(f_c/MPa)*MPa*b*d = kN"
+      }
+    },
+    {
+      "id": 95,
+      "x": 460.0,
+      "y": 3593.75,
+      "kind": {
+        "type": "math",
+        "source": "V_u <= φV_c ="
+      }
+    },
+    {
+      "id": 96,
+      "x": 0.0,
+      "y": 3659.42,
+      "kind": {
+        "type": "text",
+        "text": "7  Summary",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 10,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 97,
+      "x": 0.0,
+      "y": 3708.76,
+      "kind": {
+        "type": "table",
+        "cells": [
+          [
+            "Check",
+            "Value",
+            "Limit",
+            "Ratio",
+            "Result"
+          ],
+          [
+            "Sliding, safety",
+            "=F_s",
+            "=SF",
+            "=SF/F_s",
+            "=F_s >= SF"
+          ],
+          [
+            "Overturning, safety",
+            "=F_o",
+            "=SF",
+            "=SF/F_o",
+            "=F_o >= SF"
+          ],
+          [
+            "Resultant in the middle third",
+            "=e(0) = mm",
+            "=B/6 = mm",
+            "=e(0)/(B/6)",
+            "=e(0) <= B/6"
+          ],
+          [
+            "Soil pressure",
+            "=p_max = kPa",
+            "=q_a = kPa",
+            "=p_max/q_a",
+            "=p_max <= q_a"
+          ],
+          [
+            "Stem, bending",
+            "=M_u = kN*m",
+            "=φM_n = kN*m",
+            "=M_u/φM_n",
+            "=M_u <= φM_n"
+          ],
+          [
+            "Stem, shear",
+            "=V_u = kN",
+            "=φV_c = kN",
+            "=V_u/φV_c",
+            "=V_u <= φV_c"
+          ]
+        ],
+        "columns": [
+          {
+            "width": 230.0
+          },
+          {
+            "width": 130.0,
+            "align": "right"
+          },
+          {
+            "width": 130.0,
+            "align": "right"
+          },
+          {
+            "width": 90.0,
+            "align": "right"
+          },
+          {
+            "width": 110.0,
+            "align": "center"
+          }
+        ],
+        "header_rows": 1
+      }
+    },
+    {
+      "id": 98,
+      "x": 0.0,
+      "y": 3900.76,
+      "kind": {
+        "type": "text",
+        "text": "The toe and heel slabs, the horizontal bars and the anchorage of the vertical bars are not designed here. The clauses were compared on 2026-12-24 with published ACI 318-19 examples and summaries, not with the code itself: check them against the edition that applies to you.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 273,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 99,
+      "x": 0.0,
+      "y": 3990.76,
+      "kind": {
+        "type": "text",
+        "text": "Outlines for the drawing, in metres. Pressures are drawn 1 m long for 100 kPa.",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 78,
+              "italic": true,
+              "size": 10.5
+            }
+          ],
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 100,
+      "x": 0.0,
+      "y": 4034.13,
+      "kind": {
+        "type": "math",
+        "source": "k_p := 1/(100 kPa)"
+      }
+    },
+    {
+      "id": 101,
+      "x": 200.0,
+      "y": 4034.13,
+      "kind": {
+        "type": "math",
+        "source": "x_h := B/m"
+      }
+    },
+    {
+      "id": 102,
+      "x": 380.0,
+      "y": 4032.76,
+      "kind": {
+        "type": "math",
+        "source": "x_s := (L_t + t_s)/m"
+      }
+    },
+    {
+      "id": 103,
+      "x": 0.0,
+      "y": 4100.94,
+      "kind": {
+        "type": "math",
+        "source": "wall := [0, 0; x_h, 0; x_h, t_b/m; x_s, t_b/m; x_s, H/m; L_t/m, H/m; L_t/m, t_b/m; 0, t_b/m; 0, 0]"
+      }
+    },
+    {
+      "id": 104,
+      "x": 0.0,
+      "y": 4492.0,
+      "kind": {
+        "type": "math",
+        "source": "ground := [x_s, H/m; x_h + 1.6, H/m]"
+      }
+    },
+    {
+      "id": 105,
+      "x": 0.0,
+      "y": 4608.63,
+      "kind": {
+        "type": "math",
+        "source": "earth := [x_h, 0; x_h + K_a*(γ*H + q)*k_p, 0; x_h + K_a*q*k_p, H/m; x_h, H/m]"
+      }
+    },
+    {
+      "id": 106,
+      "x": 0.0,
+      "y": 4777.91,
+      "kind": {
+        "type": "math",
+        "source": "soil := [0, 0; 0, -p_t(0)*k_p; x_h, -p_h(0)*k_p; x_h, 0]"
+      }
+    },
+    {
+      "id": 107,
+      "x": 0.0,
+      "y": 4902.71,
+      "kind": {
+        "type": "math",
+        "source": "bars := [(L_t + t_s - c_c)/m, c_c/m; (L_t + t_s - c_c)/m, (H - c_c)/m]"
+      }
+    },
+    {
+      "id": 108,
+      "x": 0.0,
+      "y": 5024.82,
+      "kind": {
+        "type": "math",
+        "source": "R_N := [x_N(0)/m, -p_t(0)*k_p - 0.35; x_N(0)/m, 0]"
+      }
+    },
+    {
+      "id": 109,
+      "x": 0.0,
+      "y": 5630.25,
+      "kind": {
+        "type": "text",
+        "text": "8  The wall and its pressures, to scale",
+        "format": {
+          "runs": [
+            {
+              "start": 0,
+              "end": 39,
+              "bold": true,
+              "size": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 110,
+      "x": 0.0,
+      "y": 5679.59,
+      "kind": {
+        "type": "text",
+        "text": "Earth pressure on the plane at the end of the heel, soil pressure under the base without surcharge on the heel, and the line of the resultant.",
+        "format": {
+          "width": 690.0
+        }
+      }
+    },
+    {
+      "id": 111,
+      "x": 0.0,
+      "y": 5748.25,
+      "kind": {
+        "type": "plot",
+        "grid": true,
+        "legend": true,
+        "traces": [
+          "wall",
+          "ground",
+          "earth",
+          "soil",
+          "bars",
+          "R_N"
+        ],
+        "x_min": -1.0,
+        "x_max": 6.0,
+        "y_min": -2.0,
+        "y_max": 5.0,
+        "width": 690.0,
+        "height": 655.0,
+        "styles": [
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line"
+        ],
+        "x_title": "m",
+        "y_title": "m"
+      }
+    }
+  ],
+  "next_id": 112,
+  "format": {
+    "decimals": 3,
+    "sci_above": 1000000000000.0,
+    "sci_below": 0.0001
+  },
+  "sections": [
+    {
+      "y": 0,
+      "title": "Input"
+    },
+    {
+      "y": 700.1,
+      "title": "Stability"
+    },
+    {
+      "y": 2401.57,
+      "title": "Stem"
+    },
+    {
+      "y": 3990.76,
+      "title": "Drawing helpers (folded)",
+      "collapsed": true
+    },
+    {
+      "y": 5156.93,
+      "title": "Drawing"
+    }
+  ],
+  "report": {
+    "project": "vNomen examples",
+    "title": "Cantilever retaining wall",
+    "header": [
+      "{project}",
+      "",
+      "{title}"
+    ],
+    "footer": [
+      "{file}",
+      "",
+      "page {page} of {pages}"
+    ]
+  }
+}

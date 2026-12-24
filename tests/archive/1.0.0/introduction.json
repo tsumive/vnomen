@@ -1,0 +1,17 @@
+[
+{"id": 4, "input": "F := 12 kN", "kind": "define", "value": 12000.0, "display": "12000", "unit": "N"},
+{"id": 5, "input": "L := 5 m", "kind": "define", "value": 5.0, "display": "5", "unit": "m"},
+{"id": 6, "input": "M := F*L/4 = kN*m", "kind": "eval", "value": 15.0, "display": "15", "unit": "kN*m"},
+{"id": 12, "input": "table", "kind": "table"},
+{"id": 13, "input": "b := 100 mm", "kind": "define", "value": 0.1, "display": "0.1", "unit": "m"},
+{"id": 14, "input": "h := 200 mm", "kind": "define", "value": 0.2, "display": "0.2", "unit": "m"},
+{"id": 15, "input": "σ_max := M/(b*h^2/6) = MPa", "kind": "eval", "value": 22.499999999999993, "display": "22.5", "unit": "MPa"},
+{"id": 17, "input": "sum(1/k^2, k, 1, 10) =", "kind": "eval", "value": 1.5497677311665408, "display": "1.55"},
+{"id": 16, "input": "sqrt(3^2 + 4^2) =", "kind": "eval", "value": 5.0, "display": "5"},
+{"id": 21, "input": "table", "kind": "table", "table": [{"row": 1, "col": 1, "result": {"id": 21, "input": "M = kN*m", "kind": "eval", "value": 15.0, "display": "15", "unit": "kN*m"}}, {"row": 1, "col": 2, "result": {"id": 21, "input": "20 kN*m = kN*m", "kind": "eval", "value": 20.0, "display": "20", "unit": "kN*m"}}, {"row": 1, "col": 3, "result": {"id": 21, "input": "M <= 20 kN*m", "kind": "eval", "value": 1.0, "display": "OK", "check": true}}, {"row": 2, "col": 1, "result": {"id": 21, "input": "σ_max = MPa", "kind": "eval", "value": 22.499999999999993, "display": "22.5", "unit": "MPa"}}, {"row": 2, "col": 2, "result": {"id": 21, "input": "30 MPa = MPa", "kind": "eval", "value": 30.0, "display": "30", "unit": "MPa"}}, {"row": 2, "col": 3, "result": {"id": 21, "input": "σ_max <= 30 MPa", "kind": "eval", "value": 1.0, "display": "OK", "check": true}}]},
+{"id": 24, "input": "m(x) := if(x < L/2, F*x/2, F*(L - x)/2)", "kind": "function"},
+{"id": 25, "input": "z(x, y) := sin(x)*cos(y)", "kind": "function"},
+{"id": 26, "input": "m(x)", "kind": "plot", "plot": {"x_range": [0.0, 5.0], "y_range": [0.0, 15.9]}},
+{"id": 27, "input": "z", "kind": "plot", "plot": {"x_range": [-3.0, 3.0], "y_range": [-3.0, 3.0]}},
+{"id": 30, "input": "table", "kind": "table"}
+]

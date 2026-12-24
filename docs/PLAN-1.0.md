@@ -183,6 +183,10 @@ What turns up is fixed here. A problem that loses work or gives a wrong number s
 - Formatting, clippy and all tests in CI; the `tools/` checks on the hidden desktop; a trial run of `release.yml`.
 - **Then stop and ask.** You get a trial build; `main` and the release on GitHub change only when you say so.
 
+**Released on 2026-12-24** as `v1.0.0`. The downloads were checked: the installer and the zip hold the same programs, all
+examples run without a failed check, and the downloaded program starts. Its worksheets and results are in
+`tests/archive/1.0.0`.
+
 ## Order
 
 Work happens on a branch `v1.0`, with at least one commit per phase. Phase 1 first, because it protects work today: its

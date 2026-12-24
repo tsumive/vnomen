@@ -1,0 +1,10 @@
+[
+{"id": 1, "input": "q := 20 kN/m", "kind": "define", "value": 20000.0, "display": "20000", "unit": "N/m"},
+{"id": 2, "input": "L := 6 m", "kind": "define", "value": 6.0, "display": "6", "unit": "m"},
+{"id": 3, "input": "M_n := 100 kN*m", "kind": "define", "value": 100000.0, "display": "100000", "unit": "N*m"},
+{"id": 4, "input": "M(x) := q*x*(L - x)/2", "kind": "function"},
+{"id": 5, "input": "M(L/2) <= M_n =", "kind": "eval", "value": 1.0, "display": "OK", "check": true},
+{"id": 6, "input": "M(L/2) <= 0.8*M_n =", "kind": "eval", "value": 0.0, "display": "NOT OK", "check": false},
+{"id": 7, "input": "5 < L/m < 10 =", "kind": "eval", "value": 1.0, "display": "OK", "check": true},
+{"id": 8, "input": "M(x)", "kind": "plot", "plot": {"x_range": [0.0, 6.0], "y_range": [-5.3999999999999995, 95.4]}}
+]

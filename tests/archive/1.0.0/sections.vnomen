@@ -1,0 +1,76 @@
+{
+ "app": "vNomen",
+ "file_version": 2,
+ "regions": [
+  {
+   "id": 1,
+   "x": 0,
+   "y": 0,
+   "kind": {
+    "type": "math",
+    "source": "q := 20 kN/m"
+   }
+  },
+  {
+   "id": 2,
+   "x": 180,
+   "y": 0,
+   "kind": {
+    "type": "math",
+    "source": "L := 6 m"
+   }
+  },
+  {
+   "id": 3,
+   "x": 360,
+   "y": 0,
+   "kind": {
+    "type": "math",
+    "source": "M_n := 100 kN*m"
+   }
+  },
+  {
+   "id": 4,
+   "x": 0,
+   "y": 60,
+   "kind": {
+    "type": "math",
+    "source": "M(x) := q*x*(L - x)/2"
+   }
+  },
+  {
+   "id": 5,
+   "x": 0,
+   "y": 120,
+   "kind": {
+    "type": "math",
+    "source": "M(L/2) <= M_n ="
+   }
+  },
+  {
+   "id": 6,
+   "x": 300,
+   "y": 120,
+   "kind": {
+    "type": "math",
+    "source": "M(L/2) <= 0.8*M_n ="
+   }
+  },
+  {
+   "id": 7,
+   "x": 0,
+   "y": 190,
+   "kind": {
+    "type": "math",
+    "source": "5 < L/m < 10 ="
+   }
+  }
+ ],
+ "sections": [
+  {"y": 0},
+  {
+   "y": 110,
+   "title": "Checks"
+  }
+ ]
+}

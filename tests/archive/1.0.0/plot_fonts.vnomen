@@ -1,0 +1,285 @@
+{
+ "app": "vNomen",
+ "file_version": 2,
+ "regions": [
+  {
+   "id": 1,
+   "x": 0,
+   "y": 0,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "12000*sin(x)",
+     "x/2",
+     "[1,4000;3,9000;5,-6000]"
+    ],
+    "labels": [
+     "",
+     "",
+     "LC1; LC2; LC3"
+    ],
+    "right": [
+     false,
+     true
+    ],
+    "x_min": -6,
+    "x_max": 6,
+    "x_title": "Distance",
+    "x_unit": "",
+    "y_title": "Moment",
+    "y2_title": "Shear",
+    "width": 300,
+    "height": 230
+   }
+  },
+  {
+   "id": 2,
+   "x": 0,
+   "y": 240,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "1000*sin(x)*cos(y)"
+    ],
+    "x_min": -3,
+    "x_max": 3,
+    "y_min": -3,
+    "y_max": 3,
+    "width": 300,
+    "height": 230,
+    "x_title": "Length",
+    "y_title": "Width",
+    "form": "surface",
+    "surface": {
+     "z_title": "Deflection"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "x": 0,
+   "y": 480,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "1000*sin(x)*cos(y)"
+    ],
+    "x_min": -3,
+    "x_max": 3,
+    "y_min": -3,
+    "y_max": 3,
+    "width": 300,
+    "height": 230,
+    "x_title": "Length",
+    "y_title": "Width",
+    "form": "contour",
+    "surface": {
+     "z_title": "Deflection"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "x": 310,
+   "y": 0,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "12000*sin(x)",
+     "x/2",
+     "[1,4000;3,9000;5,-6000]"
+    ],
+    "labels": [
+     "",
+     "",
+     "LC1; LC2; LC3"
+    ],
+    "right": [
+     false,
+     true
+    ],
+    "x_min": -6,
+    "x_max": 6,
+    "x_title": "Distance",
+    "x_unit": "",
+    "y_title": "Moment",
+    "y2_title": "Shear",
+    "width": 300,
+    "height": 230,
+    "title_font": {
+     "font": "Plus Jakarta Sans",
+     "size": 16,
+     "italic": true
+    },
+    "number_font": {
+     "font": "Plus Jakarta Sans",
+     "size": 12,
+     "bold": true
+    }
+   }
+  },
+  {
+   "id": 5,
+   "x": 310,
+   "y": 240,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "1000*sin(x)*cos(y)"
+    ],
+    "x_min": -3,
+    "x_max": 3,
+    "y_min": -3,
+    "y_max": 3,
+    "width": 300,
+    "height": 230,
+    "x_title": "Length",
+    "y_title": "Width",
+    "form": "surface",
+    "surface": {
+     "z_title": "Deflection"
+    },
+    "title_font": {
+     "font": "Plus Jakarta Sans",
+     "size": 16,
+     "italic": true
+    },
+    "number_font": {
+     "font": "Plus Jakarta Sans",
+     "size": 12,
+     "bold": true
+    }
+   }
+  },
+  {
+   "id": 6,
+   "x": 310,
+   "y": 480,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "1000*sin(x)*cos(y)"
+    ],
+    "x_min": -3,
+    "x_max": 3,
+    "y_min": -3,
+    "y_max": 3,
+    "width": 300,
+    "height": 230,
+    "x_title": "Length",
+    "y_title": "Width",
+    "form": "contour",
+    "surface": {
+     "z_title": "Deflection"
+    },
+    "title_font": {
+     "font": "Plus Jakarta Sans",
+     "size": 16,
+     "italic": true
+    },
+    "number_font": {
+     "font": "Plus Jakarta Sans",
+     "size": 12,
+     "bold": true
+    }
+   }
+  },
+  {
+   "id": 7,
+   "x": 0,
+   "y": 720,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "12000*sin(x)",
+     "x/2",
+     "[1,4000;3,9000;5,-6000]"
+    ],
+    "labels": [
+     "",
+     "",
+     "LC1; LC2; LC3"
+    ],
+    "right": [
+     false,
+     true
+    ],
+    "x_min": -6,
+    "x_max": 6,
+    "x_title": "Distance",
+    "x_unit": "",
+    "y_title": "Moment",
+    "y2_title": "Shear",
+    "width": 300,
+    "height": 230,
+    "title_font": {
+     "size": 7,
+     "bold": true
+    },
+    "number_font": {
+     "size": 6
+    }
+   }
+  },
+  {
+   "id": 8,
+   "x": 310,
+   "y": 720,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "1000*sin(x)*cos(y)"
+    ],
+    "x_min": -3,
+    "x_max": 3,
+    "y_min": -3,
+    "y_max": 3,
+    "width": 300,
+    "height": 230,
+    "x_title": "Length",
+    "y_title": "Width",
+    "form": "surface",
+    "surface": {
+     "z_title": "Deflection"
+    },
+    "title_font": {
+     "size": 7,
+     "bold": true
+    },
+    "number_font": {
+     "size": 6
+    }
+   }
+  },
+  {
+   "id": 9,
+   "x": 0,
+   "y": 960,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "1000*sin(x)*cos(y)"
+    ],
+    "x_min": -3,
+    "x_max": 3,
+    "y_min": -3,
+    "y_max": 3,
+    "width": 300,
+    "height": 230,
+    "x_title": "Length",
+    "y_title": "Width",
+    "form": "contour",
+    "surface": {
+     "z_title": "Deflection"
+    },
+    "title_font": {
+     "size": 7,
+     "bold": true
+    },
+    "number_font": {
+     "size": 6
+    }
+   }
+  }
+ ]
+}

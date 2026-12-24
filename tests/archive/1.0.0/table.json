@@ -1,0 +1,7 @@
+[
+{"id": 1, "input": "M_1 := 12.5 kN*m", "kind": "define", "value": 12500.0, "display": "12500", "unit": "N*m"},
+{"id": 2, "input": "M_2 := 18 kN*m", "kind": "define", "value": 18000.0, "display": "18000", "unit": "N*m"},
+{"id": 3, "input": "M_n := 15 kN*m", "kind": "define", "value": 15000.0, "display": "15000", "unit": "N*m"},
+{"id": 4, "input": "table", "kind": "table", "table": [{"row": 1, "col": 1, "result": {"id": 4, "input": "M_1 = kN*m", "kind": "eval", "value": 12.5, "display": "12.5", "unit": "kN*m"}}, {"row": 1, "col": 2, "result": {"id": 4, "input": "M_1/M_n", "kind": "eval", "value": 0.8333333333333334, "display": "0.833333"}}, {"row": 1, "col": 3, "result": {"id": 4, "input": "M_1 <= M_n", "kind": "eval", "value": 1.0, "display": "OK", "check": true}}, {"row": 2, "col": 1, "result": {"id": 4, "input": "M_2 = kN*m", "kind": "eval", "value": 18.0, "display": "18", "unit": "kN*m"}}, {"row": 2, "col": 2, "result": {"id": 4, "input": "M_2/M_n", "kind": "eval", "value": 1.2, "display": "1.2"}}, {"row": 2, "col": 3, "result": {"id": 4, "input": "M_2 <= M_n", "kind": "eval", "value": 0.0, "display": "NOT OK", "check": false}}]},
+{"id": 5, "input": "after := 1", "kind": "define", "value": 1.0, "display": "1"}
+]

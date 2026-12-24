@@ -1,0 +1,1227 @@
+{
+ "app": "vNomen",
+ "file_version": 1,
+ "regions": [
+  {
+   "id": 0,
+   "x": 0.0,
+   "y": 0.0,
+   "kind": {
+    "type": "text",
+    "text": "Every function, operator and way of writing a result, for the archive of old worksheets."
+   }
+  },
+  {
+   "id": 1,
+   "x": 0.0,
+   "y": 30.0,
+   "kind": {
+    "type": "math",
+    "source": "x := 3"
+   }
+  },
+  {
+   "id": 2,
+   "x": 0.0,
+   "y": 60.0,
+   "kind": {
+    "type": "math",
+    "source": "A := [4, 1, 2; 1, 5, 3; 2, 3, 6]"
+   }
+  },
+  {
+   "id": 3,
+   "x": 0.0,
+   "y": 150.0,
+   "kind": {
+    "type": "math",
+    "source": "B := [1, 2; 3, 4]"
+   }
+  },
+  {
+   "id": 4,
+   "x": 0.0,
+   "y": 210.0,
+   "kind": {
+    "type": "math",
+    "source": "v := [3; 1; 4; 1; 5]"
+   }
+  },
+  {
+   "id": 5,
+   "x": 0.0,
+   "y": 360.0,
+   "kind": {
+    "type": "math",
+    "source": "w := [2; 7; 1]"
+   }
+  },
+  {
+   "id": 6,
+   "x": 0.0,
+   "y": 450.0,
+   "kind": {
+    "type": "math",
+    "source": "f(t) := t^2 - 2*t"
+   }
+  },
+  {
+   "id": 7,
+   "x": 0.0,
+   "y": 480.0,
+   "kind": {
+    "type": "math",
+    "source": "F := 12 kN"
+   }
+  },
+  {
+   "id": 8,
+   "x": 0.0,
+   "y": 510.0,
+   "kind": {
+    "type": "math",
+    "source": "L := 5 m"
+   }
+  },
+  {
+   "id": 9,
+   "x": 0.0,
+   "y": 540.0,
+   "kind": {
+    "type": "math",
+    "source": "if(x > 2, 10, 20) ="
+   }
+  },
+  {
+   "id": 10,
+   "x": 0.0,
+   "y": 570.0,
+   "kind": {
+    "type": "math",
+    "source": "sin(0.5) + cos(0.5) + tan(0.5) ="
+   }
+  },
+  {
+   "id": 11,
+   "x": 0.0,
+   "y": 600.0,
+   "kind": {
+    "type": "math",
+    "source": "asin(0.5) ="
+   }
+  },
+  {
+   "id": 12,
+   "x": 0.0,
+   "y": 630.0,
+   "kind": {
+    "type": "math",
+    "source": "acos(0.5) ="
+   }
+  },
+  {
+   "id": 13,
+   "x": 0.0,
+   "y": 660.0,
+   "kind": {
+    "type": "math",
+    "source": "atan(2) ="
+   }
+  },
+  {
+   "id": 14,
+   "x": 0.0,
+   "y": 690.0,
+   "kind": {
+    "type": "math",
+    "source": "atan2(1, -1) ="
+   }
+  },
+  {
+   "id": 15,
+   "x": 0.0,
+   "y": 720.0,
+   "kind": {
+    "type": "math",
+    "source": "sinh(1) ="
+   }
+  },
+  {
+   "id": 16,
+   "x": 0.0,
+   "y": 750.0,
+   "kind": {
+    "type": "math",
+    "source": "cosh(1) ="
+   }
+  },
+  {
+   "id": 17,
+   "x": 0.0,
+   "y": 780.0,
+   "kind": {
+    "type": "math",
+    "source": "tanh(1) ="
+   }
+  },
+  {
+   "id": 18,
+   "x": 0.0,
+   "y": 810.0,
+   "kind": {
+    "type": "math",
+    "source": "sqrt(2) ="
+   }
+  },
+  {
+   "id": 19,
+   "x": 0.0,
+   "y": 840.0,
+   "kind": {
+    "type": "math",
+    "source": "cbrt(27) ="
+   }
+  },
+  {
+   "id": 20,
+   "x": 0.0,
+   "y": 870.0,
+   "kind": {
+    "type": "math",
+    "source": "root(32, 5) ="
+   }
+  },
+  {
+   "id": 21,
+   "x": 0.0,
+   "y": 900.0,
+   "kind": {
+    "type": "math",
+    "source": "exp(1.5) ="
+   }
+  },
+  {
+   "id": 22,
+   "x": 0.0,
+   "y": 930.0,
+   "kind": {
+    "type": "math",
+    "source": "ln(10) ="
+   }
+  },
+  {
+   "id": 23,
+   "x": 0.0,
+   "y": 960.0,
+   "kind": {
+    "type": "math",
+    "source": "log(1000) ="
+   }
+  },
+  {
+   "id": 24,
+   "x": 0.0,
+   "y": 990.0,
+   "kind": {
+    "type": "math",
+    "source": "log(8, 2) ="
+   }
+  },
+  {
+   "id": 25,
+   "x": 0.0,
+   "y": 1020.0,
+   "kind": {
+    "type": "math",
+    "source": "abs(-3.2) ="
+   }
+  },
+  {
+   "id": 26,
+   "x": 0.0,
+   "y": 1050.0,
+   "kind": {
+    "type": "math",
+    "source": "sign(-4) ="
+   }
+  },
+  {
+   "id": 27,
+   "x": 0.0,
+   "y": 1080.0,
+   "kind": {
+    "type": "math",
+    "source": "floor(-2.5) ="
+   }
+  },
+  {
+   "id": 28,
+   "x": 0.0,
+   "y": 1110.0,
+   "kind": {
+    "type": "math",
+    "source": "ceil(-2.5) ="
+   }
+  },
+  {
+   "id": 29,
+   "x": 0.0,
+   "y": 1140.0,
+   "kind": {
+    "type": "math",
+    "source": "round(2.5) ="
+   }
+  },
+  {
+   "id": 30,
+   "x": 0.0,
+   "y": 1170.0,
+   "kind": {
+    "type": "math",
+    "source": "round(3.14159, 3) ="
+   }
+  },
+  {
+   "id": 31,
+   "x": 0.0,
+   "y": 1200.0,
+   "kind": {
+    "type": "math",
+    "source": "trunc(-2.7) ="
+   }
+  },
+  {
+   "id": 32,
+   "x": 0.0,
+   "y": 1230.0,
+   "kind": {
+    "type": "math",
+    "source": "fahrenheit(100) ="
+   }
+  },
+  {
+   "id": 33,
+   "x": 0.0,
+   "y": 1260.0,
+   "kind": {
+    "type": "math",
+    "source": "celsius(212) ="
+   }
+  },
+  {
+   "id": 34,
+   "x": 0.0,
+   "y": 1290.0,
+   "kind": {
+    "type": "math",
+    "source": "mod(-7, 3) ="
+   }
+  },
+  {
+   "id": 35,
+   "x": 0.0,
+   "y": 1320.0,
+   "kind": {
+    "type": "math",
+    "source": "min(3, 1, 2) ="
+   }
+  },
+  {
+   "id": 36,
+   "x": 0.0,
+   "y": 1350.0,
+   "kind": {
+    "type": "math",
+    "source": "max(3, 1, 2) ="
+   }
+  },
+  {
+   "id": 37,
+   "x": 0.0,
+   "y": 1380.0,
+   "kind": {
+    "type": "math",
+    "source": "hypot(3, 4) ="
+   }
+  },
+  {
+   "id": 38,
+   "x": 0.0,
+   "y": 1410.0,
+   "kind": {
+    "type": "math",
+    "source": "deg(1) ="
+   }
+  },
+  {
+   "id": 39,
+   "x": 0.0,
+   "y": 1440.0,
+   "kind": {
+    "type": "math",
+    "source": "rad(180) ="
+   }
+  },
+  {
+   "id": 40,
+   "x": 0.0,
+   "y": 1470.0,
+   "kind": {
+    "type": "math",
+    "source": "z := 3 + 4i"
+   }
+  },
+  {
+   "id": 41,
+   "x": 0.0,
+   "y": 1500.0,
+   "kind": {
+    "type": "math",
+    "source": "re(z) ="
+   }
+  },
+  {
+   "id": 42,
+   "x": 0.0,
+   "y": 1530.0,
+   "kind": {
+    "type": "math",
+    "source": "im(z) ="
+   }
+  },
+  {
+   "id": 43,
+   "x": 0.0,
+   "y": 1560.0,
+   "kind": {
+    "type": "math",
+    "source": "conj(z) ="
+   }
+  },
+  {
+   "id": 44,
+   "x": 0.0,
+   "y": 1590.0,
+   "kind": {
+    "type": "math",
+    "source": "arg(z) ="
+   }
+  },
+  {
+   "id": 45,
+   "x": 0.0,
+   "y": 1620.0,
+   "kind": {
+    "type": "math",
+    "source": "abs(z) ="
+   }
+  },
+  {
+   "id": 46,
+   "x": 0.0,
+   "y": 1650.0,
+   "kind": {
+    "type": "math",
+    "source": "sqrt(-4) ="
+   }
+  },
+  {
+   "id": 47,
+   "x": 0.0,
+   "y": 1680.0,
+   "kind": {
+    "type": "math",
+    "source": "z*(1 - 2i) ="
+   }
+  },
+  {
+   "id": 48,
+   "x": 0.0,
+   "y": 1710.0,
+   "kind": {
+    "type": "math",
+    "source": "line(a := 2, b := a^3, b + 1) ="
+   }
+  },
+  {
+   "id": 49,
+   "x": 0.0,
+   "y": 1740.0,
+   "kind": {
+    "type": "math",
+    "source": "for(k, 1..5, k^2) ="
+   }
+  },
+  {
+   "id": 50,
+   "x": 0.0,
+   "y": 1770.0,
+   "kind": {
+    "type": "math",
+    "source": "solve(t^2 - 5*t + 6, t) ="
+   }
+  },
+  {
+   "id": 51,
+   "x": 0.0,
+   "y": 1800.0,
+   "kind": {
+    "type": "math",
+    "source": "solve(cos(t) - t, t, 0, 1) ="
+   }
+  },
+  {
+   "id": 52,
+   "x": 0.0,
+   "y": 1830.0,
+   "kind": {
+    "type": "math",
+    "source": "solve([p + q == 5; p - q == 1], [p; q]) ->"
+   }
+  },
+  {
+   "id": 53,
+   "x": 0.0,
+   "y": 1890.0,
+   "kind": {
+    "type": "math",
+    "source": "solve(t^2 - 5*t + 6, t) ->"
+   }
+  },
+  {
+   "id": 54,
+   "x": 0.0,
+   "y": 1950.0,
+   "kind": {
+    "type": "math",
+    "source": "find([m^2 + n == 7; m - n == -1], [m; n]) ="
+   }
+  },
+  {
+   "id": 55,
+   "x": 0.0,
+   "y": 2010.0,
+   "kind": {
+    "type": "math",
+    "source": "odesolve(-u, t, u, 1, 0, 1, 4) ="
+   }
+  },
+  {
+   "id": 56,
+   "x": 0.0,
+   "y": 2160.0,
+   "kind": {
+    "type": "math",
+    "source": "rkfixed(-u, t, u, 1, 0, 1, 4) ="
+   }
+  },
+  {
+   "id": 57,
+   "x": 0.0,
+   "y": 2310.0,
+   "kind": {
+    "type": "math",
+    "source": "integral(t^2, t, 0, 3) ="
+   }
+  },
+  {
+   "id": 58,
+   "x": 0.0,
+   "y": 2340.0,
+   "kind": {
+    "type": "math",
+    "source": "diff(t^3, t, 2) ="
+   }
+  },
+  {
+   "id": 59,
+   "x": 0.0,
+   "y": 2370.0,
+   "kind": {
+    "type": "math",
+    "source": "sum(v) ="
+   }
+  },
+  {
+   "id": 60,
+   "x": 0.0,
+   "y": 2400.0,
+   "kind": {
+    "type": "math",
+    "source": "sum(k^2, k, 1, 10) ="
+   }
+  },
+  {
+   "id": 61,
+   "x": 0.0,
+   "y": 2490.0,
+   "kind": {
+    "type": "math",
+    "source": "product(v) ="
+   }
+  },
+  {
+   "id": 62,
+   "x": 0.0,
+   "y": 2520.0,
+   "kind": {
+    "type": "math",
+    "source": "product(k, k, 1, 5) ="
+   }
+  },
+  {
+   "id": 63,
+   "x": 0.0,
+   "y": 2610.0,
+   "kind": {
+    "type": "math",
+    "source": "expand((t + 1)^3) ->"
+   }
+  },
+  {
+   "id": 64,
+   "x": 0.0,
+   "y": 2640.0,
+   "kind": {
+    "type": "math",
+    "source": "factor(t^2 - 5*t + 6) ->"
+   }
+  },
+  {
+   "id": 65,
+   "x": 0.0,
+   "y": 2670.0,
+   "kind": {
+    "type": "math",
+    "source": "simplify((t^2 - 1)/(t - 1)) ->"
+   }
+  },
+  {
+   "id": 66,
+   "x": 0.0,
+   "y": 2730.0,
+   "kind": {
+    "type": "math",
+    "source": "substitute(t^2 + 1, t, y + 1) ->"
+   }
+  },
+  {
+   "id": 67,
+   "x": 0.0,
+   "y": 2760.0,
+   "kind": {
+    "type": "math",
+    "source": "diff(sin(t)*t^2, t) ->"
+   }
+  },
+  {
+   "id": 68,
+   "x": 0.0,
+   "y": 2790.0,
+   "kind": {
+    "type": "math",
+    "source": "integral(t^2 + sin(t), t) ->"
+   }
+  },
+  {
+   "id": 69,
+   "x": 0.0,
+   "y": 2850.0,
+   "kind": {
+    "type": "math",
+    "source": "integral(1/t, t, 1, e) ->"
+   }
+  },
+  {
+   "id": 70,
+   "x": 0.0,
+   "y": 2910.0,
+   "kind": {
+    "type": "math",
+    "source": "polyroots([6; -5; 1]) ="
+   }
+  },
+  {
+   "id": 71,
+   "x": 0.0,
+   "y": 3000.0,
+   "kind": {
+    "type": "math",
+    "source": "range(1, 5) ="
+   }
+  },
+  {
+   "id": 72,
+   "x": 0.0,
+   "y": 3150.0,
+   "kind": {
+    "type": "math",
+    "source": "range(0, 1, 0.25) ="
+   }
+  },
+  {
+   "id": 73,
+   "x": 0.0,
+   "y": 3300.0,
+   "kind": {
+    "type": "math",
+    "source": "1..4 ="
+   }
+  },
+  {
+   "id": 74,
+   "x": 0.0,
+   "y": 3420.0,
+   "kind": {
+    "type": "math",
+    "source": "det(A) ="
+   }
+  },
+  {
+   "id": 75,
+   "x": 0.0,
+   "y": 3450.0,
+   "kind": {
+    "type": "math",
+    "source": "inverse(A) ="
+   }
+  },
+  {
+   "id": 76,
+   "x": 0.0,
+   "y": 3540.0,
+   "kind": {
+    "type": "math",
+    "source": "transpose(A) ="
+   }
+  },
+  {
+   "id": 77,
+   "x": 0.0,
+   "y": 3630.0,
+   "kind": {
+    "type": "math",
+    "source": "A^T ="
+   }
+  },
+  {
+   "id": 78,
+   "x": 0.0,
+   "y": 3720.0,
+   "kind": {
+    "type": "math",
+    "source": "B^-1 ="
+   }
+  },
+  {
+   "id": 79,
+   "x": 0.0,
+   "y": 3780.0,
+   "kind": {
+    "type": "math",
+    "source": "B^2 ="
+   }
+  },
+  {
+   "id": 80,
+   "x": 0.0,
+   "y": 3840.0,
+   "kind": {
+    "type": "math",
+    "source": "lsolve(A, w) ="
+   }
+  },
+  {
+   "id": 81,
+   "x": 0.0,
+   "y": 3930.0,
+   "kind": {
+    "type": "math",
+    "source": "identity(3) ="
+   }
+  },
+  {
+   "id": 82,
+   "x": 0.0,
+   "y": 4020.0,
+   "kind": {
+    "type": "math",
+    "source": "matrix(2, 3) ="
+   }
+  },
+  {
+   "id": 83,
+   "x": 0.0,
+   "y": 4080.0,
+   "kind": {
+    "type": "math",
+    "source": "rows(A) ="
+   }
+  },
+  {
+   "id": 84,
+   "x": 0.0,
+   "y": 4110.0,
+   "kind": {
+    "type": "math",
+    "source": "cols(A) ="
+   }
+  },
+  {
+   "id": 85,
+   "x": 0.0,
+   "y": 4140.0,
+   "kind": {
+    "type": "math",
+    "source": "length(v) ="
+   }
+  },
+  {
+   "id": 86,
+   "x": 0.0,
+   "y": 4170.0,
+   "kind": {
+    "type": "math",
+    "source": "row(A, 2) ="
+   }
+  },
+  {
+   "id": 87,
+   "x": 0.0,
+   "y": 4200.0,
+   "kind": {
+    "type": "math",
+    "source": "col(A, 2) ="
+   }
+  },
+  {
+   "id": 88,
+   "x": 0.0,
+   "y": 4290.0,
+   "kind": {
+    "type": "math",
+    "source": "submatrix(A, 1, 2, 2, 3) ="
+   }
+  },
+  {
+   "id": 89,
+   "x": 0.0,
+   "y": 4350.0,
+   "kind": {
+    "type": "math",
+    "source": "augment(B, [5; 6]) ="
+   }
+  },
+  {
+   "id": 90,
+   "x": 0.0,
+   "y": 4410.0,
+   "kind": {
+    "type": "math",
+    "source": "stack(B, [5, 6]) ="
+   }
+  },
+  {
+   "id": 91,
+   "x": 0.0,
+   "y": 4500.0,
+   "kind": {
+    "type": "math",
+    "source": "trace(A) ="
+   }
+  },
+  {
+   "id": 92,
+   "x": 0.0,
+   "y": 4530.0,
+   "kind": {
+    "type": "math",
+    "source": "norm(w) ="
+   }
+  },
+  {
+   "id": 93,
+   "x": 0.0,
+   "y": 4560.0,
+   "kind": {
+    "type": "math",
+    "source": "cross([1; 2; 3], [4; 5; 6]) ="
+   }
+  },
+  {
+   "id": 94,
+   "x": 0.0,
+   "y": 4650.0,
+   "kind": {
+    "type": "math",
+    "source": "mean(v) ="
+   }
+  },
+  {
+   "id": 95,
+   "x": 0.0,
+   "y": 4680.0,
+   "kind": {
+    "type": "math",
+    "source": "median(v) ="
+   }
+  },
+  {
+   "id": 96,
+   "x": 0.0,
+   "y": 4710.0,
+   "kind": {
+    "type": "math",
+    "source": "stdev(v) ="
+   }
+  },
+  {
+   "id": 97,
+   "x": 0.0,
+   "y": 4740.0,
+   "kind": {
+    "type": "math",
+    "source": "var(v) ="
+   }
+  },
+  {
+   "id": 98,
+   "x": 0.0,
+   "y": 4770.0,
+   "kind": {
+    "type": "math",
+    "source": "percentile(v, 30) ="
+   }
+  },
+  {
+   "id": 99,
+   "x": 0.0,
+   "y": 4800.0,
+   "kind": {
+    "type": "math",
+    "source": "count(v) ="
+   }
+  },
+  {
+   "id": 100,
+   "x": 0.0,
+   "y": 4830.0,
+   "kind": {
+    "type": "math",
+    "source": "linterp([1; 2; 3], [10; 20; 40], 2.5) ="
+   }
+  },
+  {
+   "id": 101,
+   "x": 0.0,
+   "y": 4920.0,
+   "kind": {
+    "type": "math",
+    "source": "cspline([1; 2; 3; 4], [1; 4; 9; 16], 2.5) ="
+   }
+  },
+  {
+   "id": 102,
+   "x": 0.0,
+   "y": 5040.0,
+   "kind": {
+    "type": "math",
+    "source": "linterp2([1; 2], [1; 2], B, 1.5, 1.5) ="
+   }
+  },
+  {
+   "id": 103,
+   "x": 0.0,
+   "y": 5100.0,
+   "kind": {
+    "type": "math",
+    "source": "lookup(2.5, [1; 2; 3], [10; 20; 30]) ="
+   }
+  },
+  {
+   "id": 104,
+   "x": 0.0,
+   "y": 5190.0,
+   "kind": {
+    "type": "math",
+    "source": "vlookup(2.5, [1, 10; 2, 20; 3, 30], 2) ="
+   }
+  },
+  {
+   "id": 105,
+   "x": 0.0,
+   "y": 5280.0,
+   "kind": {
+    "type": "math",
+    "source": "sort(v) ="
+   }
+  },
+  {
+   "id": 106,
+   "x": 0.0,
+   "y": 5430.0,
+   "kind": {
+    "type": "math",
+    "source": "reverse(v) ="
+   }
+  },
+  {
+   "id": 107,
+   "x": 0.0,
+   "y": 5580.0,
+   "kind": {
+    "type": "math",
+    "source": "A[2, 3] ="
+   }
+  },
+  {
+   "id": 108,
+   "x": 0.0,
+   "y": 5610.0,
+   "kind": {
+    "type": "math",
+    "source": "v[3] ="
+   }
+  },
+  {
+   "id": 109,
+   "x": 0.0,
+   "y": 5640.0,
+   "kind": {
+    "type": "math",
+    "source": "f(x) ="
+   }
+  },
+  {
+   "id": 110,
+   "x": 0.0,
+   "y": 5670.0,
+   "kind": {
+    "type": "math",
+    "source": "f(5) ="
+   }
+  },
+  {
+   "id": 111,
+   "x": 0.0,
+   "y": 5700.0,
+   "kind": {
+    "type": "math",
+    "source": "F*L/4 ="
+   }
+  },
+  {
+   "id": 112,
+   "x": 0.0,
+   "y": 5760.0,
+   "kind": {
+    "type": "math",
+    "source": "F*L/4 = kN*m"
+   }
+  },
+  {
+   "id": 113,
+   "x": 0.0,
+   "y": 5820.0,
+   "kind": {
+    "type": "math",
+    "source": "F/(300 mm*500 mm) = MPa"
+   }
+  },
+  {
+   "id": 114,
+   "x": 0.0,
+   "y": 5880.0,
+   "kind": {
+    "type": "math",
+    "source": "F = kip"
+   }
+  },
+  {
+   "id": 115,
+   "x": 0.0,
+   "y": 5910.0,
+   "kind": {
+    "type": "math",
+    "source": "[F, 2*F] ="
+   }
+  },
+  {
+   "id": 116,
+   "x": 0.0,
+   "y": 5940.0,
+   "kind": {
+    "type": "math",
+    "source": "[F; L] ="
+   }
+  },
+  {
+   "id": 117,
+   "x": 0.0,
+   "y": 6000.0,
+   "kind": {
+    "type": "math",
+    "source": "90 deg = rad"
+   }
+  },
+  {
+   "id": 118,
+   "x": 0.0,
+   "y": 6030.0,
+   "kind": {
+    "type": "math",
+    "source": "sqrt(F*L/(2 kN*m)) ="
+   }
+  },
+  {
+   "id": 119,
+   "x": 0.0,
+   "y": 6090.0,
+   "kind": {
+    "type": "math",
+    "source": "F + L ="
+   }
+  },
+  {
+   "id": 120,
+   "x": 0.0,
+   "y": 6150.0,
+   "kind": {
+    "type": "math",
+    "source": "1/0 ="
+   }
+  },
+  {
+   "id": 121,
+   "x": 0.0,
+   "y": 6240.0,
+   "kind": {
+    "type": "math",
+    "source": "nothing ="
+   }
+  },
+  {
+   "id": 122,
+   "x": 0.0,
+   "y": 6300.0,
+   "kind": {
+    "type": "math",
+    "source": "5! ="
+   }
+  },
+  {
+   "id": 123,
+   "x": 0.0,
+   "y": 6330.0,
+   "kind": {
+    "type": "math",
+    "source": "2^0.5 ="
+   }
+  },
+  {
+   "id": 124,
+   "x": 0.0,
+   "y": 6360.0,
+   "kind": {
+    "type": "math",
+    "source": "1.5e20 ="
+   }
+  },
+  {
+   "id": 125,
+   "x": 0.0,
+   "y": 6390.0,
+   "kind": {
+    "type": "math",
+    "source": "0.00001234 ="
+   }
+  },
+  {
+   "id": 126,
+   "x": 0.0,
+   "y": 6420.0,
+   "kind": {
+    "type": "math",
+    "source": "1/3 ="
+   }
+  },
+  {
+   "id": 127,
+   "x": 0.0,
+   "y": 6480.0,
+   "kind": {
+    "type": "math",
+    "source": "x > 2 ="
+   }
+  },
+  {
+   "id": 128,
+   "x": 0.0,
+   "y": 6510.0,
+   "kind": {
+    "type": "math",
+    "source": "x <= 2 ="
+   }
+  },
+  {
+   "id": 129,
+   "x": 0.0,
+   "y": 6540.0,
+   "kind": {
+    "type": "math",
+    "source": "F >= 10 kN ="
+   }
+  },
+  {
+   "id": 130,
+   "x": 0.0,
+   "y": 6570.0,
+   "kind": {
+    "type": "math",
+    "source": "x == 3 ="
+   }
+  },
+  {
+   "id": 131,
+   "x": 0.0,
+   "y": 6600.0,
+   "kind": {
+    "type": "math",
+    "source": "(x > 2)*(x < 4) ="
+   }
+  },
+  {
+   "id": 132,
+   "x": 0.0,
+   "y": 6630.0,
+   "kind": {
+    "type": "math",
+    "source": "-2^2 ="
+   }
+  },
+  {
+   "id": 133,
+   "x": 0.0,
+   "y": 6660.0,
+   "kind": {
+    "type": "plot",
+    "traces": [
+     "sin(x)",
+     "x^2/10"
+    ],
+    "x_min": -3.0,
+    "x_max": 3.0,
+    "width": 360.0,
+    "height": 240.0,
+    "grid": true,
+    "legend": true
+   }
+  }
+ ],
+ "format": {
+  "decimals": 6,
+  "sci_above": 1000000000000.0,
+  "sci_below": 0.0001,
+  "units": "kip_in"
+ }
+}
