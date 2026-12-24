@@ -1,0 +1,11 @@
+[
+{"id": 1, "input": "12000*sin(x); x/2; [1,4000;3,9000;5,-6000]", "kind": "plot", "plot": {"x_range": [-6.0, 6.0], "y_range": [-13438.968581661515, 13438.968581661515], "y2_range": [-3.36, 3.36]}},
+{"id": 4, "input": "12000*sin(x); x/2; [1,4000;3,9000;5,-6000]", "kind": "plot", "plot": {"x_range": [-6.0, 6.0], "y_range": [-13438.968581661515, 13438.968581661515], "y2_range": [-3.36, 3.36]}},
+{"id": 2, "input": "1000*sin(x)*cos(y)", "kind": "plot", "plot": {"x_range": [-3.0, 3.0], "y_range": [-3.0, 3.0]}},
+{"id": 5, "input": "1000*sin(x)*cos(y)", "kind": "plot", "plot": {"x_range": [-3.0, 3.0], "y_range": [-3.0, 3.0]}},
+{"id": 3, "input": "1000*sin(x)*cos(y)", "kind": "plot", "plot": {"x_range": [-3.0, 3.0], "y_range": [-3.0, 3.0]}},
+{"id": 6, "input": "1000*sin(x)*cos(y)", "kind": "plot", "plot": {"x_range": [-3.0, 3.0], "y_range": [-3.0, 3.0]}},
+{"id": 7, "input": "12000*sin(x); x/2; [1,4000;3,9000;5,-6000]", "kind": "plot", "plot": {"x_range": [-6.0, 6.0], "y_range": [-13438.968581661515, 13438.968581661515], "y2_range": [-3.36, 3.36]}},
+{"id": 8, "input": "1000*sin(x)*cos(y)", "kind": "plot", "plot": {"x_range": [-3.0, 3.0], "y_range": [-3.0, 3.0]}},
+{"id": 9, "input": "1000*sin(x)*cos(y)", "kind": "plot", "plot": {"x_range": [-3.0, 3.0], "y_range": [-3.0, 3.0]}}
+]

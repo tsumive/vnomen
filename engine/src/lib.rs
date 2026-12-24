@@ -34,6 +34,7 @@ pub mod symbolic;
 pub mod table;
 pub mod tables;
 pub mod units;
+pub mod unknown;
 pub mod value;
 pub mod worksheet;
 

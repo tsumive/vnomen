@@ -104,13 +104,20 @@ fn load(path: &str) -> Result<Worksheet, String> {
     engine::document::load(std::path::Path::new(path)).map_err(|e| format!("{FILE_ERROR}{e}"))
 }
 
-/// Say so when regions of a file had to get new ids: a script that made the
-/// file may look for them by id.
-fn note_renumbered(ws: &Worksheet) {
+/// Say so when regions of a file had to get new ids (a script that made the
+/// file may look for them by id), and when it holds something unknown.
+fn note_about(ws: &Worksheet) {
     if ws.renumbered > 0 {
         eprintln!(
             "note: {} region(s) had the id of another region and got a new one",
             ws.renumbered
+        );
+    }
+    let unknown = ws.unknown_fields();
+    if !unknown.is_empty() {
+        eprintln!(
+            "note: fields this version does not know (kept on saving): {}",
+            unknown.join(", ")
         );
     }
 }
@@ -240,7 +247,7 @@ fn command(cmd: &str, positional: &[String], opts: &Opts) -> Result<ExitCode, St
         "run" => {
             let path = positional.get(1).ok_or("run needs a file path")?;
             let ws = load(path)?;
-            note_renumbered(&ws);
+            note_about(&ws);
             Ok(report(&ws, opts))
         }
         "export" => {
@@ -252,7 +259,7 @@ fn command(cmd: &str, positional: &[String], opts: &Opts) -> Result<ExitCode, St
             } else {
                 load(input)?
             };
-            note_renumbered(&ws);
+            note_about(&ws);
             // the worksheet's own number format, except what the flags say
             if let Some(n) = opts.decimals {
                 ws.format.decimals = n;

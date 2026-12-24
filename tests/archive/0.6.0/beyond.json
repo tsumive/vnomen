@@ -1,0 +1,8 @@
+[
+{"id": 1, "input": "a := 5 m", "kind": "define", "value": 5.0, "display": "5", "unit": "m"},
+{"id": 2, "input": "b := 3 m", "kind": "define", "value": 3.0, "display": "3", "unit": "m"},
+{"id": 3, "input": "a*b =", "kind": "eval", "value": 15.0, "display": "15", "unit": "m^2"},
+{"id": 4, "input": "c := a + b", "kind": "define", "value": 8.0, "display": "8", "unit": "m"},
+{"id": 6, "input": "c^2 =", "kind": "eval", "value": 64.0, "display": "64", "unit": "m^2"},
+{"id": 5, "input": "c =", "kind": "eval", "value": 8.0, "display": "8", "unit": "m"}
+]

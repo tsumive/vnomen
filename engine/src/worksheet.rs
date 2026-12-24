@@ -75,6 +75,9 @@ pub struct Region {
     /// other (`M := F·L/4`, `= 12 kN·5 m/4`, `= 15 kN·m`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fsa: bool,
+    /// Fields of the file this version does not know, see [`crate::unknown`].
+    #[serde(skip)]
+    pub unknown: Option<std::sync::Arc<crate::unknown::Unknown>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -249,16 +252,22 @@ pub struct Section {
     /// Left out of the calculation.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub excluded: bool,
+    #[serde(skip)]
+    pub unknown: Option<std::sync::Arc<crate::unknown::Unknown>>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Worksheet {
-    #[serde(default)]
+    #[serde(default, with = "crate::unknown::list")]
     pub regions: Vec<Region>,
     #[serde(default)]
     pub format: FormatOptions,
     /// Section lines, sorted by `y`; empty = one section, no lines.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        with = "crate::unknown::list"
+    )]
     pub sections: Vec<Section>,
     /// Paper, orientation and margins (page view and printing).
     #[serde(default, skip_serializing_if = "crate::page::PageSetup::is_default")]
@@ -273,7 +282,7 @@ pub struct Worksheet {
     )]
     pub text_default: crate::richtext::TextDefaults,
     #[serde(default, skip_serializing)]
-    next_id: u64,
+    pub(crate) next_id: u64,
     /// Strict naming (a program setting, not saved): redefining a name is an error.
     #[serde(skip)]
     pub strict_names: bool,
@@ -287,6 +296,12 @@ pub struct Worksheet {
     /// [`Worksheet::renumber_doubles`].
     #[serde(skip)]
     pub renumbered: usize,
+    /// Fields of the file this version does not know, see [`crate::unknown`].
+    #[serde(skip)]
+    pub unknown: Option<std::sync::Arc<crate::unknown::Unknown>>,
+    /// The version of the file it was read from (0: none).
+    #[serde(skip)]
+    pub(crate) file_version: u32,
 }
 
 /// The largest id a region may have: programs that read a file as JavaScript
@@ -309,6 +324,7 @@ impl Worksheet {
             && self.page == other.page
             && self.report == other.report
             && self.text_default == other.text_default
+            && self.unknown == other.unknown
     }
 
     /// Results belong to a region by its id, so a second region with the same id
@@ -354,6 +370,7 @@ impl Worksheet {
                 source: source.into(),
             },
             fsa: false,
+            unknown: None,
         });
         id
     }
@@ -370,6 +387,7 @@ impl Worksheet {
                 text,
             },
             fsa: false,
+            unknown: None,
         });
         id
     }
@@ -382,6 +400,7 @@ impl Worksheet {
             y,
             kind: RegionKind::Plot(Box::new(spec)),
             fsa: false,
+            unknown: None,
         });
         id
     }
@@ -394,6 +413,7 @@ impl Worksheet {
             y,
             kind: RegionKind::Table(table),
             fsa: false,
+            unknown: None,
         });
         id
     }
@@ -406,6 +426,7 @@ impl Worksheet {
             y,
             kind: RegionKind::Image(picture),
             fsa: false,
+            unknown: None,
         });
         id
     }

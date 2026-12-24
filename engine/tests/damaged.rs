@@ -117,7 +117,11 @@ fn change_json(r: &mut Random, v: &mut Value) {
         Value::Object(o) if !o.is_empty() => {
             let i = r.below(o.len());
             let key = o.keys().nth(i).cloned().unwrap();
-            o.remove(&key);
+            let value = o.remove(&key).unwrap();
+            // sometimes under a name nobody knows
+            if r.below(3) == 0 {
+                o.insert(change_text(r, &key), value);
+            }
         }
         _ => *v = Value::Null,
     }
@@ -133,6 +137,7 @@ fn use_sheet(ws: &Worksheet) {
     // what can be opened can be saved and opened again
     let again = again.unwrap_or_else(|e| panic!("saved, but not readable: {e}"));
     assert_eq!(again.regions.len(), ws.regions.len());
+    assert_eq!(again.unknown_fields(), ws.unknown_fields());
     let _ = ws.names_before(u64::MAX);
 }
 

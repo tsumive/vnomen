@@ -6,8 +6,10 @@
 //! on load, so a file is always consistent with the engine that opens it.
 //! Plain-text scripts (one statement per line, as `vnomen-cli run` takes) load too.
 
+use crate::unknown;
 use crate::worksheet::Worksheet;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::path::Path;
 
 /// The newest file version this program reads. Bumped when a change would make
@@ -44,12 +46,35 @@ pub fn version_of(ws: &Worksheet) -> u32 {
     if new { 2 } else { 1 }
 }
 
-#[derive(Serialize)]
-struct FileOut<'a> {
-    app: &'static str,
-    file_version: u32,
-    #[serde(flatten)]
-    sheet: &'a Worksheet,
+/// A step that brings the JSON of a worksheet from file version `.0` to `.0 + 1`.
+type Step = (u32, fn(&mut Value));
+
+/// What changed between file versions. An old file goes through all steps from
+/// its version on before it is read, so that only this list knows old formats.
+/// Empty so far: version 2 only added to version 1.
+const STEPS: &[Step] = &[];
+
+/// Bring `sheet` from version `from` up to date.
+fn migrate(sheet: &mut Value, from: u32, steps: &[Step]) {
+    for (version, step) in steps {
+        if *version >= from {
+            step(sheet);
+        }
+    }
+}
+
+struct FileOut<'a>(&'a Worksheet);
+
+impl Serialize for FileOut<'_> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let mut version = version_of(self.0);
+        if !self.0.unknown_fields().is_empty() {
+            // what is not known here may need the version it came with
+            version = version.max(self.0.file_version);
+        }
+        let header = [("app", "vNomen".into()), ("file_version", version.into())];
+        unknown::write_sheet(self.0, &header, s)
+    }
 }
 
 #[derive(Deserialize)]
@@ -65,19 +90,18 @@ pub fn to_json(ws: &Worksheet) -> String {
     // a position that is not a number would make a file nothing can read
     let mut ws = ws.clone();
     ws.repair_numbers();
-    let ws = &ws;
-    let out = FileOut {
-        app: "vNomen",
-        file_version: version_of(ws),
-        sheet: ws,
-    };
-    serde_json::to_string_pretty(&out).expect("a worksheet always serializes")
+    serde_json::to_string_pretty(&FileOut(&ws)).expect("a worksheet always serializes")
 }
 
 /// Read `.vnomen` JSON.
 pub fn from_json(text: &str) -> Result<Worksheet, String> {
-    let header: Header =
+    read(text, STEPS)
+}
+
+fn read(text: &str, steps: &[Step]) -> Result<Worksheet, String> {
+    let mut sheet: Value =
         serde_json::from_str(text).map_err(|e| format!("not a vNomen file: {e}"))?;
+    let header = Header::deserialize(&sheet).map_err(|e| format!("not a vNomen file: {e}"))?;
     if let Some(app) = &header.app
         && app != "vNomen"
         && app != OLD_APP
@@ -91,8 +115,20 @@ pub fn from_json(text: &str) -> Result<Worksheet, String> {
             "this file needs a newer vNomen (file version {v}, this one reads {FILE_VERSION})"
         ));
     }
-    let mut ws: Worksheet =
-        serde_json::from_str(text).map_err(|e| format!("the file is damaged: {e}"))?;
+    // files made by hand may leave the version out: they follow the newest description
+    let version = header.file_version.unwrap_or(FILE_VERSION);
+    migrate(&mut sheet, version, steps);
+    let unknown = unknown::of_sheet(&sheet);
+    let mut ws: Worksheet = serde_json::from_value(sheet).map_err(|e| {
+        let e = e.to_string();
+        if unknown::is_from_newer(&e) {
+            format!("this file needs a newer vNomen: {e}")
+        } else {
+            format!("the file is damaged: {e}")
+        }
+    })?;
+    ws.unknown = unknown;
+    ws.file_version = header.file_version.unwrap_or(0);
     ws.renumber_doubles();
     ws.repair_numbers();
     Ok(ws)
@@ -208,6 +244,180 @@ mod tests {
         // a plain script is a worksheet too; a minimal JSON file needs only regions
         assert_eq!(parse("x := 1\nx =").unwrap().regions.len(), 2);
         assert_eq!(parse("{\"regions\": []}").unwrap().regions.len(), 0);
+    }
+
+    /// A file with something unknown in every place that can hold fields.
+    const NEWER: &str = r#"{
+      "app": "vNomen", "file_version": 2, "glow": {"a": [1, null]},
+      "format": {"decimals": 3, "sci_above": 1e12, "sci_below": 1e-4, "glow": 1},
+      "page": {"glow": 2}, "report": {"title": "T", "glow": 3}, "text_default": {"glow": 4},
+      "sections": [{"y": 0, "title": "A"}, {"y": 500, "glow": 5}],
+      "regions": [
+        {"id": 1, "x": 0.1, "y": 0, "glow": 6, "kind": {"type": "math", "source": "a := 2", "glow": 7}},
+        {"id": 2, "x": 0, "y": 30, "kind": {"type": "text", "text": "ab\ncd", "format": {"glow": 8,
+          "runs": [{"start": 0, "end": 1, "bold": true, "glow": 9}, {"start": 3, "end": 4, "italic": true}],
+          "paragraphs": [{}, {"align": "right", "glow": 10}]}}},
+        {"id": 3, "x": 0, "y": 60, "kind": {"type": "plot", "traces": ["x"], "x_min": 0, "x_max": 1,
+          "glow": 11, "surface": {"glow": 12}, "number_font": {"glow": 13}}},
+        {"id": 4, "x": 0, "y": 90, "kind": {"type": "table", "cells": [["1", "2"]], "glow": 14,
+          "columns": [{"width": 50}, {"width": 60, "glow": 15}]}},
+        {"id": 5, "x": 0, "y": 600, "kind": {"type": "image", "format": "png", "data": "", "width": 9,
+          "height": 9, "glow": 16}}]}"#;
+
+    /// Every value of a field `glow`, wherever it is.
+    fn glows(v: &Value) -> Vec<String> {
+        let mut out = Vec::new();
+        match v {
+            Value::Object(o) => {
+                for (k, v) in o {
+                    if k == "glow" {
+                        out.push(v.to_string());
+                    } else {
+                        out.extend(glows(v));
+                    }
+                }
+            }
+            Value::Array(a) => out.extend(a.iter().flat_map(glows)),
+            _ => {}
+        }
+        out.sort();
+        out
+    }
+
+    fn saved_glows(ws: &Worksheet) -> Vec<String> {
+        glows(&serde_json::from_str(&to_json(ws)).unwrap())
+    }
+
+    #[test]
+    fn what_is_not_known_is_kept() {
+        let ws = from_json(NEWER).unwrap();
+        let all = glows(&serde_json::from_str(NEWER).unwrap());
+        assert_eq!(all.len(), 17);
+        assert_eq!(saved_glows(&ws), all);
+        let json = to_json(&ws);
+        assert!(json.contains("\"x\": 0.1,"), "{json}");
+        let back = from_json(&json).unwrap();
+        assert!(back.same_content(&ws));
+        assert_eq!(to_json(&back), json);
+        let names = ws.unknown_fields();
+        assert_eq!(names.len(), 14, "{names:?}");
+        assert!(names.contains(&"glow".into()));
+        assert!(names.contains(&"regions.kind.format.runs.glow".into()));
+
+        // a file without anything unknown has none, whatever it leaves out
+        let plain = r#"{"regions": [{"id": 0, "x": 0, "y": 0, "fsa": false,
+            "kind": {"type": "text", "text": "a", "format": {"runs": []}}}], "next_id": 7}"#;
+        assert!(from_json(plain).unwrap().unknown_fields().is_empty());
+    }
+
+    #[test]
+    fn unknown_fields_go_where_their_thing_goes() {
+        let start = from_json(NEWER).unwrap();
+        let gone = |ws: &Worksheet, want: &[&str]| {
+            let left = saved_glows(ws);
+            let mut gone = saved_glows(&start);
+            gone.retain(|g| !left.contains(g));
+            assert_eq!(gone, want);
+        };
+        // moving and editing keep them, deleting takes them along
+        let mut ws = start.clone();
+        ws.regions[0].y = 77.0;
+        ws.sections[1].y = 510.0;
+        if let crate::RegionKind::Math { source } = &mut ws.regions[0].kind {
+            *source = "b := 3".into();
+        }
+        gone(&ws, &[]);
+        ws.remove(1);
+        gone(&ws, &["6", "7"]);
+        // a copy has them too
+        let mut ws = start.clone();
+        let copy = ws.regions[0].clone();
+        ws.add_copy(&copy);
+        assert_eq!(saved_glows(&ws).len(), 19);
+        // of another kind of region: only those of the region itself
+        let mut ws = start.clone();
+        ws.regions[0].kind = crate::RegionKind::Text {
+            text: "a".into(),
+            format: Default::default(),
+        };
+        gone(&ws, &["7"]);
+        // an entry of a list is found again after a move, not after a change
+        let mut ws = start.clone();
+        let crate::RegionKind::Table(t) = &mut ws.regions[3].kind else {
+            panic!()
+        };
+        t.columns.swap(0, 1);
+        let json = to_json(&ws);
+        gone(&ws, &[]);
+        let v: Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(v["regions"][3]["kind"]["columns"][0]["glow"], 15);
+        let crate::RegionKind::Table(t) = &mut ws.regions[3].kind else {
+            panic!()
+        };
+        t.columns[0].width = 61.0;
+        gone(&ws, &["15"]);
+    }
+
+    #[test]
+    fn what_cannot_be_kept_needs_a_newer_version() {
+        let region =
+            |kind: &str| format!(r#"{{"regions": [{{"id": 0, "x": 0, "y": 0, "kind": {kind}}}]}}"#);
+        for (kind, what) in [
+            (r#"{"type": "video", "url": "x"}"#, "region `video`"),
+            (
+                r#"{"type": "plot", "traces": ["x"], "x_min": 0, "x_max": 1, "form": "globe"}"#,
+                "globe",
+            ),
+        ] {
+            let e = from_json(&region(kind)).unwrap_err();
+            assert!(
+                e.contains("needs a newer vNomen") && e.contains(what),
+                "{e}"
+            );
+        }
+        let e = from_json(&region(r#"{"type": "math"}"#)).unwrap_err();
+        assert!(e.contains("damaged: region 1: missing field"), "{e}");
+    }
+
+    #[test]
+    fn an_unknown_part_keeps_the_version_of_its_file() {
+        let text = |more: &str| format!(r#"{{"file_version": 2, "regions": []{more}}}"#);
+        assert!(to_json(&from_json(&text("")).unwrap()).contains("\"file_version\": 1"));
+        let kept = to_json(&from_json(&text(", \"glow\": 1")).unwrap());
+        assert!(kept.contains("\"file_version\": 2"));
+    }
+
+    #[test]
+    fn old_files_are_brought_up_to_date() {
+        // as if version 1 had written "source" as "formula", and version 2 "deg" for "°"
+        let steps: &[Step] = &[
+            (1, |v| {
+                for r in v["regions"].as_array_mut().into_iter().flatten() {
+                    let formula = r["kind"]["formula"].take();
+                    r["kind"] = serde_json::json!({ "type": "math", "source": formula });
+                }
+            }),
+            (2, |v| {
+                for r in v["regions"].as_array_mut().into_iter().flatten() {
+                    let s = r["kind"]["source"].as_str().unwrap_or_default();
+                    r["kind"]["source"] = s.replace("deg", "°").into();
+                }
+            }),
+        ];
+        let file = |version: u32, field: &str| {
+            format!(
+                r#"{{"file_version": {version}, "regions": [
+                {{"id": 0, "x": 0, "y": 0, "kind": {{"type": "math", "{field}": "90 deg ="}}}}]}}"#
+            )
+        };
+        for text in [file(1, "formula"), file(2, "source")] {
+            let ws = read(&text, steps).unwrap();
+            assert!(to_json(&ws).contains("90 ° ="), "{text}");
+            assert!(ws.unknown_fields().is_empty());
+        }
+        // the real steps are in order and end at the version now written
+        assert!(STEPS.is_sorted_by_key(|s| s.0));
+        assert!(STEPS.iter().all(|s| (1..FILE_VERSION).contains(&s.0)));
     }
 
     #[test]

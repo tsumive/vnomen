@@ -1,0 +1,6 @@
+[
+{"id": 0, "input": "I_max := 16 A", "kind": "define", "value": 16.0, "display": "16", "unit": "A"},
+{"id": 1, "input": "A =", "kind": "error", "error": "'A' is not defined (A is the ampere unit; since 0.2.0, write 1 A = to see it)"},
+{"id": 2, "input": "kN = lbf", "kind": "error", "error": "'kN' is not defined (kN is the kilonewton unit; since 0.2.0, write 1 kN = to see it)"},
+{"id": 3, "input": "I_max = mA", "kind": "eval", "value": 16000.0, "display": "16000", "unit": "mA"}
+]

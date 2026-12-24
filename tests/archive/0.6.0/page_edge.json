@@ -1,0 +1,4 @@
+[
+{"id": 1, "input": "L := 6 m", "kind": "define", "value": 6.0, "display": "6", "unit": "m"},
+{"id": 2, "input": "L*2 =", "kind": "eval", "value": 12.0, "display": "12", "unit": "m"}
+]

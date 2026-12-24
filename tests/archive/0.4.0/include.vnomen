@@ -1,0 +1,33 @@
+{
+ "app": "vNomen",
+ "file_version": 1,
+ "regions": [
+  {
+   "id": 1,
+   "x": 0,
+   "y": 0,
+   "kind": {
+    "type": "math",
+    "source": "include \"include_materials.vnomen\""
+   }
+  },
+  {
+   "id": 2,
+   "x": 0,
+   "y": 40,
+   "kind": {
+    "type": "math",
+    "source": "E_c(f_c) = GPa"
+   }
+  },
+  {
+   "id": 3,
+   "x": 0,
+   "y": 90,
+   "kind": {
+    "type": "math",
+    "source": "N := f_c*0.1 m^2 = tonf"
+   }
+  }
+ ]
+}

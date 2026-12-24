@@ -1,0 +1,24 @@
+{
+ "app": "vNomen",
+ "file_version": 2,
+ "regions": [
+  {
+   "id": 1,
+   "x": 0,
+   "y": 0,
+   "kind": {
+    "type": "math",
+    "source": "L := 6 m"
+   }
+  },
+  {
+   "id": 2,
+   "x": 610,
+   "y": 60,
+   "kind": {
+    "type": "math",
+    "source": "L*2 ="
+   }
+  }
+ ]
+}

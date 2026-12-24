@@ -1,0 +1,5 @@
+[
+{"id": 1, "input": "include \"include_materials.vnomen\"", "kind": "include"},
+{"id": 2, "input": "E_c(f_c) = GPa", "kind": "eval", "value": 29.725410005582766, "display": "29.72541", "unit": "GPa"},
+{"id": 3, "input": "N := f_c*0.1 m^2 = tonf", "kind": "eval", "value": 407.8864851911713, "display": "407.886485", "unit": "tonf"}
+]

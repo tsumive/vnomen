@@ -1,0 +1,47 @@
+{
+  "app": "vNomen",
+  "file_version": 1,
+  "regions": [
+    {
+      "id": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "kind": {
+        "type": "math",
+        "source": "I_max := 16 A"
+      }
+    },
+    {
+      "id": 1,
+      "x": 0.0,
+      "y": 30.0,
+      "kind": {
+        "type": "math",
+        "source": "A ="
+      }
+    },
+    {
+      "id": 2,
+      "x": 0.0,
+      "y": 90.0,
+      "kind": {
+        "type": "math",
+        "source": "kN = lbf"
+      }
+    },
+    {
+      "id": 3,
+      "x": 0.0,
+      "y": 150.0,
+      "kind": {
+        "type": "math",
+        "source": "I_max = mA"
+      }
+    }
+  ],
+  "format": {
+    "decimals": 6,
+    "sci_above": 1000000000000.0,
+    "sci_below": 0.0001
+  }
+}

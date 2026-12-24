@@ -380,6 +380,10 @@ impl Session {
                 if self.ws.renumbered > 0 {
                     body["renumbered"] = json!(self.ws.renumbered);
                 }
+                let unknown = self.ws.unknown_fields();
+                if !unknown.is_empty() {
+                    body["unknown"] = json!(unknown);
+                }
                 Ok(obj(body))
             }
             "save" => {

@@ -1,0 +1,128 @@
+{
+  "app": "vNomen",
+  "file_version": 1,
+  "regions": [
+    {
+      "id": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "kind": {
+        "type": "math",
+        "source": "F := 12 kN"
+      }
+    },
+    {
+      "id": 1,
+      "x": 0.0,
+      "y": 30.0,
+      "kind": {
+        "type": "math",
+        "source": "L := 5 m"
+      }
+    },
+    {
+      "id": 2,
+      "x": 0.0,
+      "y": 60.0,
+      "kind": {
+        "type": "math",
+        "source": "M := F*L/4"
+      }
+    },
+    {
+      "id": 3,
+      "x": 0.0,
+      "y": 120.0,
+      "kind": {
+        "type": "math",
+        "source": "M = kN*m"
+      }
+    },
+    {
+      "id": 4,
+      "x": 0.0,
+      "y": 150.0,
+      "kind": {
+        "type": "text",
+        "text": "Quadratic"
+      }
+    },
+    {
+      "id": 5,
+      "x": 0.0,
+      "y": 180.0,
+      "kind": {
+        "type": "math",
+        "source": "f(x) := x^2 - 2*x - 1"
+      }
+    },
+    {
+      "id": 6,
+      "x": 0.0,
+      "y": 210.0,
+      "kind": {
+        "type": "math",
+        "source": "solve(f(x), x) ->"
+      }
+    },
+    {
+      "id": 7,
+      "x": 0.0,
+      "y": 270.0,
+      "kind": {
+        "type": "math",
+        "source": "A := [4, 7; 2, 6]"
+      }
+    },
+    {
+      "id": 8,
+      "x": 0.0,
+      "y": 330.0,
+      "kind": {
+        "type": "math",
+        "source": "A^-1 ="
+      }
+    },
+    {
+      "id": 9,
+      "x": 0.0,
+      "y": 390.0,
+      "kind": {
+        "type": "plot",
+        "traces": [
+          "f",
+          "sin(x)"
+        ],
+        "x_min": -3.0,
+        "x_max": 4.0,
+        "width": 360.0,
+        "height": 240.0,
+        "grid": true,
+        "legend": true
+      }
+    },
+    {
+      "id": 10,
+      "x": 0.0,
+      "y": 650.0,
+      "kind": {
+        "type": "math",
+        "source": "z := sqrt(-4) + 1/3"
+      }
+    },
+    {
+      "id": 11,
+      "x": 0.0,
+      "y": 710.0,
+      "kind": {
+        "type": "math",
+        "source": "z ="
+      }
+    }
+  ],
+  "format": {
+    "decimals": 6,
+    "sci_above": 1000000000000.0,
+    "sci_below": 0.0001
+  }
+}

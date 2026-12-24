@@ -80,6 +80,16 @@ Done when: a test crash in the painting step leaves a worksheet that opens; a ne
 
 Done when: the archive test runs in CI on Windows and Linux.
 
+**Built on 2026-12-24.** What came out of it:
+
+- `tests/archive/` holds 75 worksheets of the nine releases from 0.1.1 to 0.6.0, with 3981 results, each made by the
+  `vnomen-cli` of that release. All open. One thing differs, as announced in 0.4.0: a comparison shows OK or NOT OK
+  instead of 1 or 0.
+- `docs/FILE-FORMAT.md` is compared with the program by a test: every field, and every default.
+- No migration was needed yet. The place for them is `STEPS` in `engine/src/document.rs`.
+- An unknown field of a run, paragraph or column is dropped when that entry is changed; the document says so.
+- **At each release from now on:** `python tools/archive.py <version> <its vnomen-cli>`, and commit what it makes.
+
 ## Phase 3: CLI, JSON lines and MCP are frozen (M)
 
 - **`--version`**, and a protocol number (`"protocol": 1`) in the answer to `commands` and in the MCP server's details.

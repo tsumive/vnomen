@@ -79,7 +79,7 @@ pub struct TableSpec {
 
 /// A table as read: rows of any length, columns may be left out.
 #[derive(Deserialize)]
-struct TableFile {
+pub(crate) struct TableFile {
     cells: Vec<Vec<String>>,
     #[serde(default)]
     columns: Vec<Column>,

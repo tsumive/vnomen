@@ -1,0 +1,13 @@
+[
+{"id": 1, "input": "n := 4", "kind": "define", "value": 4.0, "display": "4"},
+{"id": 2, "input": "sum(k^2, k, 1, n) =", "kind": "eval", "value": 30.0, "display": "30"},
+{"id": 3, "input": "2*sum(k/(k + 1), k, 1, n)*3 =", "kind": "eval", "value": 16.3, "display": "16.3"},
+{"id": 4, "input": "sum(k + 1, k, 1, n)^2 =", "kind": "eval", "value": 196.0, "display": "196"},
+{"id": 5, "input": "product(1 + 1/k, k, 1, 5) =", "kind": "eval", "value": 6.0, "display": "6"},
+{"id": 6, "input": "S := sum(sum(j*k, j, 1, k), k, 1, 3)", "kind": "define", "value": 25.0, "display": "25"},
+{"id": 7, "input": "F := [1; 2; 3; 4] kN", "kind": "define", "display": "[1000; 2000; 3000; 4000]", "unit": "N", "matrix": [[1000.0], [2000.0], [3000.0], [4000.0]], "cells": [["1000"], ["2000"], ["3000"], ["4000"]]},
+{"id": 8, "input": "M := sum(F[i]*i*2 m, i, 1, n) = kN*m", "kind": "eval", "value": 60.0, "display": "60", "unit": "kN*m"},
+{"id": 9, "input": "y(x) := sum((-1)^k*x^(2*k + 1)/(2*k + 1)!, k, 0, 5)", "kind": "function"},
+{"id": 10, "input": "sum(k, k, 1, n)/n + 1 =", "kind": "eval", "value": 3.5, "display": "3.5"},
+{"id": 11, "input": "sum(F) =", "kind": "eval", "value": 10000.0, "display": "10000", "unit": "N"}
+]

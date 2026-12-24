@@ -39,6 +39,7 @@ pub(crate) struct RegionClip {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct OnClipboard {
+    #[serde(with = "engine::unknown::regions")]
     regions: Vec<Region>,
     width: f32,
     height: f32,
@@ -510,6 +511,7 @@ mod tests {
                 format: Default::default(),
             },
             fsa: false,
+            unknown: None,
         });
         let (html, text) = clipboard_views(&ws.regions, &res, false);
         // one paragraph per region, each formula a MathML <math> Word turns into an equation

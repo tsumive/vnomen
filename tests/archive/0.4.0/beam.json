@@ -1,0 +1,13 @@
+[
+{"id": 0, "input": "F := 12 kN", "kind": "define", "value": 12000.0, "display": "12000", "unit": "N"},
+{"id": 1, "input": "L := 5 m", "kind": "define", "value": 5.0, "display": "5", "unit": "m"},
+{"id": 2, "input": "M := F*L/4", "kind": "define", "value": 15000.0, "display": "15000", "unit": "N*m"},
+{"id": 3, "input": "M = kN*m", "kind": "eval", "value": 15.0, "display": "15", "unit": "kN*m"},
+{"id": 5, "input": "f(x) := x^2 - 2*x - 1", "kind": "function"},
+{"id": 6, "input": "solve(f(x), x) ->", "kind": "symbolic", "symbolic": "[1 - sqrt(2); 1 + sqrt(2)]"},
+{"id": 7, "input": "A := [4, 7; 2, 6]", "kind": "define", "display": "[4, 7; 2, 6]", "matrix": [[4.0, 7.0], [2.0, 6.0]], "cells": [["4", "7"], ["2", "6"]]},
+{"id": 8, "input": "A^-1 =", "kind": "eval", "display": "[0.6, -0.7; -0.2, 0.4]", "matrix": [[0.6000000000000001, -0.7000000000000001], [-0.2, 0.4]], "cells": [["0.6", "-0.7"], ["-0.2", "0.4"]]},
+{"id": 9, "input": "f; sin(x)", "kind": "plot", "plot": {"x_range": [-3.0, 4.0], "y_range": [-2.9599815972222223, 14.959998958333333]}},
+{"id": 10, "input": "z := sqrt(-4) + 1/3", "kind": "define", "value": 0.3333333333333333, "imag": 2.0, "display": "0.333333 + 2i"},
+{"id": 11, "input": "z =", "kind": "eval", "value": 0.3333333333333333, "imag": 2.0, "display": "0.333333 + 2i"}
+]

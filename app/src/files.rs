@@ -359,6 +359,15 @@ impl VnomenApp {
                     self.status +=
                         &format!(" — {n} had the id of another region and got a new one");
                 }
+                let unknown = self.ws.unknown_fields();
+                if !unknown.is_empty() {
+                    let some = unknown.len().min(3);
+                    let more = if unknown.len() > some { ", …" } else { "" };
+                    self.status += &format!(
+                        " — it holds parts this version does not know, which are kept: {}{more}",
+                        unknown[..some].join(", ")
+                    );
+                }
             }
             Err(e) => {
                 self.prefs.recent.retain(|p| p != path || path.exists());

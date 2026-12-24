@@ -1,0 +1,33 @@
+{
+ "app": "vNomen",
+ "file_version": 1,
+ "regions": [
+  {
+   "id": 1,
+   "x": 0,
+   "y": 0,
+   "kind": {
+    "type": "math",
+    "source": "f_c := 40 MPa"
+   }
+  },
+  {
+   "id": 2,
+   "x": 0,
+   "y": 40,
+   "kind": {
+    "type": "math",
+    "source": "E_c(f) := 4700*sqrt(f/MPa)*MPa"
+   }
+  },
+  {
+   "id": 3,
+   "x": 0,
+   "y": 100,
+   "kind": {
+    "type": "math",
+    "source": "unit tonf := 9.80665 kN"
+   }
+  }
+ ]
+}

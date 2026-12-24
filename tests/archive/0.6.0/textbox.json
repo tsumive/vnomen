@@ -1,0 +1,6 @@
+[
+{"id": 1, "input": "a := 1", "kind": "define", "value": 1.0, "display": "1"},
+{"id": 2, "input": "b := 2", "kind": "define", "value": 2.0, "display": "2"},
+{"id": 3, "input": "c := 3", "kind": "define", "value": 3.0, "display": "3"},
+{"id": 5, "input": "d := 4", "kind": "define", "value": 4.0, "display": "4"}
+]

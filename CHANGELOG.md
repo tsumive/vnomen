@@ -5,15 +5,22 @@ All notable changes to vNomen. Downloads for each version are on the
 
 ## 1.0.0 (not released yet)
 
+The worksheet file is now a promise: see [FILE-FORMAT.md](docs/FILE-FORMAT.md).
+
 ### New
 - **Stop a calculation** that takes longer than a second: *Stop* in the status bar, or Esc. What was calculated by then
   stays; the other regions say that they were stopped. A change to the worksheet also ends the calculation before it,
   which used to go on in the background.
+- **Worksheets of newer versions lose nothing.** Fields this version does not know are kept when it saves the file, and
+  named when it opens it.
 - `vnomen-cli --timeout SECONDS` stops a calculation; with `serve`, each request.
 
 ### Changed
 - **After a crash** vNomen can start again with the worksheet, and otherwise offers it at the next start. It opens as the
   changed state of its own file, so that Save puts it where it belongs.
+
+- An unknown kind of region, paper or plot is reported as "needs a newer vNomen" instead of as damage. A damaged file
+  names the region.
 
 ### Fixed
 - A crash while the window was painted lost the changes that were not saved. It happened when Windows took the

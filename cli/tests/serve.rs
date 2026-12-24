@@ -228,3 +228,27 @@ fn a_request_that_takes_too_long_is_stopped() {
     assert!(replies[0]["error"].as_str().unwrap().contains("stopped"));
     assert_eq!(replies[1]["result"], "2");
 }
+
+#[test]
+fn load_names_what_it_does_not_know_and_save_keeps_it() {
+    let sheet = r#"{"glow": 1, "regions": [{"id": 0, "x": 0, "y": 0, "tint": "red",
+        "kind": {"type": "math", "source": "1 + 1 ="}}]}"#;
+    let path = std::env::temp_dir().join(format!("vnomen-unknown-{}.vnomen", std::process::id()));
+    let r = serve(
+        "--stdio",
+        &[
+            json!({"cmd": "load", "text": sheet}),
+            json!({"cmd": "update_region", "region_id": 0, "source": "1 + 2 ="}),
+            json!({"cmd": "save", "path": path}),
+            json!({"cmd": "load", "text": "1 ="}),
+        ],
+    );
+    assert_eq!(r[0]["unknown"], json!(["glow", "regions.tint"]));
+    assert!(r[2]["ok"] == true && r[3].get("unknown").is_none(), "{r:?}");
+    let saved: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(
+        (&saved["glow"], &saved["regions"][0]["tint"]),
+        (&json!(1), &json!("red"))
+    );
+}

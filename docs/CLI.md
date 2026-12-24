@@ -294,59 +294,10 @@ defined above it; a comparison shows OK or NOT OK. `columns` sets `width` (point
 
 ## Worksheet files (`.vnomen`)
 
-A `.vnomen` file is the worksheet the app saves: pretty-printed JSON, safe to read and write from
-scripts. Regions are evaluated top-to-bottom, then left-to-right, by their `y`/`x` position (points).
-
-```json
-{
-  "app": "vNomen",
-  "file_version": 1,
-  "regions": [
-    { "id": 0, "x": 0.0, "y": 0.0,  "kind": { "type": "math", "source": "F := 12 kN" } },
-    { "id": 1, "x": 0.0, "y": 30.0, "kind": { "type": "text", "text": "Beam check" } },
-    { "id": 2, "x": 0.0, "y": 60.0, "kind": { "type": "plot", "traces": ["sin(x)"], "x_min": -3.0, "x_max": 3.0,
-                                              "y_min": -1.5, "y_max": 1.5, "width": 360.0, "height": 240.0,
-                                              "grid": true, "legend": true } }
-  ],
-  "format": { "decimals": 6, "sci_above": 1e12, "sci_below": 1e-4, "units": "kn_m" }
-}
-```
-
-`format` and every plot field except `traces`, `x_min`, `x_max` may be left out (no `y_min`/`y_max`
-means the y range fits the curves). `format.units` is left out for SI; older versions of vNomen ignore
-it and show results in SI.
-
-`file_version` is 2 for a worksheet with a table, or a surface or contour plot, or a plot with axis units or a second y-axis; vNomen
-0.3 and older refuse it. All others stay at 1.
-
-A plot may also have `x_title`, `y_title`, `y2_title`, `x_unit`, `y_unit`, `y2_unit`, `x_log`, `y_log`,
-`y2_log`, `y2_min`, `y2_max`, `right` (for each trace: `true` reads it on the second y-axis) and `labels`
-(for each trace, the names of its points: `"LC1; LC2"`).
-
-`"form": "surface"` or `"contour"` draws the first trace, a function of `x` and `y`, over `x_min` … `y_max`.
-`"surface"` then holds, all optional: `z_title`, `z_unit`, `z_min`, `z_max`, `turn`, `tilt`, `zoom`, `mesh`,
-`floor`, `fineness` (pieces along each axis), `level_count`, `levels` (`[0, 5, 10]`), `filled`, `labels`,
-`scale`. Its result has `"mesh"` instead of segments: `z_range`, and `cells` as lists of corners `[x, y, z]`
-(with `serve`, only when it was started with `--plot-points`).
-vNomen 0.5 and older show an error in such a plot.
-
-Optional `"report"` is the header and footer:
-`{"project": "Bridge 4", "title": "Pier cap", "author": "…", "date": "2026-12-23", "header": ["{project}", "{title}", "{date}"], "footer": ["{author}", "{file}", "page {page} of {pages}"]}`.
-Without `date` it is today. `"header_off": true` or `"footer_off": true` keeps the texts without showing
-them.
-
-Each region needs an `id` of its own; a second one with the same id gets a new one when the file is read.
-
-Optional `"sections"` split the page with lines at page heights `y` (sorted; the first is at 0):
-`[{"y": 0, "title": "Input"}, {"y": 580, "title": "Design", "excluded": true}, {"y": 3850, "collapsed": true}]`.
-A region belongs to the last section whose `y` is at or above its own `y`. Regions in an `excluded`
-section are not calculated (no results); `collapsed` only folds the section away in the app.
-
-In plot point lists (N×2 matrices) a row `[NaN, NaN]` breaks the line, so one trace can hold several
-separate shapes; `examples/rc_beam_smf.vnomen` draws a beam section and its rebar this way. A file with another
-`app` or a newer `file_version` is refused with a clear message. The easiest way to make one is
-`vnomen-cli export script.txt sheet.vnomen` — script lines are laid out one under another, each as tall
-as its math needs.
+A `.vnomen` file is JSON that scripts can read and write; every field is described in
+[FILE-FORMAT.md](FILE-FORMAT.md). Fields this version does not know are kept when it saves the file, and named in a
+note on stderr: a typing mistake in a file made by a script shows up there. The easiest way to make one is
+`vnomen-cli export script.txt sheet.vnomen`.
 
 ## HTML export
 
@@ -412,7 +363,7 @@ statement as text: `"15 kN*m"`, `"3*x^2"`, `"[1, 2; 3, 4]"`.
 | `remove_region` | `region_id` | Delete a region; returns all results |
 | `list_regions` | — | Every region in evaluation order: `id`, `x`, `y`, `kind` |
 | `results` | `region_id?` | Results of the whole worksheet, or of one region |
-| `load` | `path` or `text` | Open a `.vnomen` file or script, or parse `text` (script or `.vnomen` JSON). `renumbered` in the reply: how many regions had the id of another one and got a new one |
+| `load` | `path` or `text` | Open a `.vnomen` file or script, or parse `text` (script or `.vnomen` JSON). `renumbered` in the reply: how many regions had the id of another one and got a new one; `unknown`: names of the fields this version does not know, which are kept |
 | `save` | `path?` | Write `.vnomen` (default: the file last loaded or saved) |
 | `export` | `path` | Write `.html` (2-D math and plots), `.docx` (Word, editable equations) or `.vnomen` |
 | `set_format` | `decimals?`, `sci_above?`, `sci_below?`, `units?` | Number format of results; `units` is `si`, `kn_m`, `n_mm`, `kip_ft` or `kip_in` |

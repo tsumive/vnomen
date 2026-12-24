@@ -1,0 +1,134 @@
+# Every function, operator and way of writing a result, for the archive of old worksheets.
+x := 3
+A := [4, 1, 2; 1, 5, 3; 2, 3, 6]
+B := [1, 2; 3, 4]
+v := [3; 1; 4; 1; 5]
+w := [2; 7; 1]
+f(t) := t^2 - 2*t
+F := 12 kN
+L := 5 m
+if(x > 2, 10, 20) =
+sin(0.5) + cos(0.5) + tan(0.5) =
+asin(0.5) =
+acos(0.5) =
+atan(2) =
+atan2(1, -1) =
+sinh(1) =
+cosh(1) =
+tanh(1) =
+sqrt(2) =
+cbrt(27) =
+root(32, 5) =
+exp(1.5) =
+ln(10) =
+log(1000) =
+log(8, 2) =
+abs(-3.2) =
+sign(-4) =
+floor(-2.5) =
+ceil(-2.5) =
+round(2.5) =
+round(3.14159, 3) =
+trunc(-2.7) =
+fahrenheit(100) =
+celsius(212) =
+mod(-7, 3) =
+min(3, 1, 2) =
+max(3, 1, 2) =
+hypot(3, 4) =
+deg(1) =
+rad(180) =
+z := 3 + 4i
+re(z) =
+im(z) =
+conj(z) =
+arg(z) =
+abs(z) =
+sqrt(-4) =
+z*(1 - 2i) =
+line(a := 2, b := a^3, b + 1) =
+for(k, 1..5, k^2) =
+solve(t^2 - 5*t + 6, t) =
+solve(cos(t) - t, t, 0, 1) =
+solve([p + q == 5; p - q == 1], [p; q]) ->
+solve(t^2 - 5*t + 6, t) ->
+find([m^2 + n == 7; m - n == -1], [m; n]) =
+odesolve(-u, t, u, 1, 0, 1, 4) =
+rkfixed(-u, t, u, 1, 0, 1, 4) =
+integral(t^2, t, 0, 3) =
+diff(t^3, t, 2) =
+sum(v) =
+sum(k^2, k, 1, 10) =
+product(v) =
+product(k, k, 1, 5) =
+expand((t + 1)^3) ->
+factor(t^2 - 5*t + 6) ->
+simplify((t^2 - 1)/(t - 1)) ->
+substitute(t^2 + 1, t, y + 1) ->
+diff(sin(t)*t^2, t) ->
+integral(t^2 + sin(t), t) ->
+integral(1/t, t, 1, e) ->
+polyroots([6; -5; 1]) =
+range(1, 5) =
+range(0, 1, 0.25) =
+1..4 =
+det(A) =
+inverse(A) =
+transpose(A) =
+A^T =
+B^-1 =
+B^2 =
+lsolve(A, w) =
+identity(3) =
+matrix(2, 3) =
+rows(A) =
+cols(A) =
+length(v) =
+row(A, 2) =
+col(A, 2) =
+submatrix(A, 1, 2, 2, 3) =
+augment(B, [5; 6]) =
+stack(B, [5, 6]) =
+trace(A) =
+norm(w) =
+cross([1; 2; 3], [4; 5; 6]) =
+mean(v) =
+median(v) =
+stdev(v) =
+var(v) =
+percentile(v, 30) =
+count(v) =
+linterp([1; 2; 3], [10; 20; 40], 2.5) =
+cspline([1; 2; 3; 4], [1; 4; 9; 16], 2.5) =
+linterp2([1; 2], [1; 2], B, 1.5, 1.5) =
+lookup(2.5, [1; 2; 3], [10; 20; 30]) =
+vlookup(2.5, [1, 10; 2, 20; 3, 30], 2) =
+sort(v) =
+reverse(v) =
+A[2, 3] =
+v[3] =
+f(x) =
+f(5) =
+F*L/4 =
+F*L/4 = kN*m
+F/(300 mm*500 mm) = MPa
+F = kip
+[F, 2*F] =
+[F; L] =
+90 deg = rad
+sqrt(F*L/(2 kN*m)) =
+F + L =
+1/0 =
+nothing =
+5! =
+2^0.5 =
+1.5e20 =
+0.00001234 =
+1/3 =
+x > 2 =
+x <= 2 =
+F >= 10 kN =
+x == 3 =
+(x > 2)*(x < 4) =
+-2^2 =
+@plot sin(x); x^2/10 | -3, 3

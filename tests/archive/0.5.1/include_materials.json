@@ -1,0 +1,5 @@
+[
+{"id": 1, "input": "f_c := 40 MPa", "kind": "define", "value": 40000000.0, "display": "40000000", "unit": "Pa"},
+{"id": 2, "input": "E_c(f) := 4700*sqrt(f/MPa)*MPa", "kind": "function"},
+{"id": 3, "input": "unit tonf := 9.80665 kN", "kind": "define", "value": 9806.65, "display": "9806.65", "unit": "N"}
+]
