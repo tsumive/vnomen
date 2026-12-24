@@ -255,7 +255,7 @@ systems or differential equations. Two worksheets in the same style show these, 
       ACI 318-19 (not the standards themselves; the worksheets say so), the main results compared
       with a calculation made outside vNomen, and both worksheets run in CI with `vnomen-cli run --checks`.
 
-## v1.0: stable
+## v1.0.0: stable — shipped 2026-12-24
 
 Build plan: [PLAN-1.0.md](PLAN-1.0.md).
 
