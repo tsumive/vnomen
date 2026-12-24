@@ -44,7 +44,7 @@ step number, and a picture if it is about how something looks.
 
 | Part | Date | Result |
 |---|---|---|
-| 1 Word | | |
-| 2 Installer | | |
-| 3 Real project | | |
-| 4 LibreOffice | | |
+| 1 Word | 2026-12-24 | OK |
+| 2 Installer | 2026-12-24 | OK |
+| 3 Real project | 2026-12-24 | OK |
+| 4 LibreOffice | | to be tried later; the README says untested |
