@@ -167,7 +167,12 @@ What turns up is fixed here. A problem that loses work or gives a wrong number s
   the reference pictures are the same.
 - **The long run stopped early because of the check itself.** Its script was too short, and two quick clicks on the Home
   tab folded the ribbon now and then, so that later clicks hit something else and more undos were needed than it made.
-  Both are repaired; the four hours start again with the program as it will be released.
+  Both are repaired.
+- **The last long run passed**, with the program as it will be released: two hours instead of four, as the user chose, in
+  three windows at the same time. No lost card, no crash report. In the two windows that undo everything, none of 23,804
+  saves was wrong; the third made 4,175 saves. Memory grew by 1 to 2 % between the second and the last quarter (520 to 527,
+  495 to 504 and 565 to 569 MB). Before it, one window had edited for four hours on DirectX 12 without a lost card, with a
+  build from before the `polyroots` change.
 - **`polyroots` gave `NaN`** for large coefficients or many roots (0.6.0 did too); a stop test that ended too early
   led to it. The new root finder was checked with 92 polynomials of all sizes and 400 with repeated roots.
 - Checklists for the other rows: [HAND-CHECKS-1.0.md](HAND-CHECKS-1.0.md).
