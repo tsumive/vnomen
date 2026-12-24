@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 /// The chapters, in order (file names in docs/manual without `.md`).
-const CHAPTERS: [&str; 11] = [
+const CHAPTERS: [&str; 13] = [
     "index",
     "getting-started",
     "writing-math",
@@ -20,6 +20,8 @@ const CHAPTERS: [&str; 11] = [
     "shortcuts",
     "settings",
     "agents",
+    "functions",
+    "promises",
 ];
 
 pub fn build(manual: &Path, out: &Path, version: &str) -> std::io::Result<()> {

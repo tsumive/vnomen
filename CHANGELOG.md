@@ -14,6 +14,9 @@ every 1.x. See [FILE-FORMAT.md](docs/FILE-FORMAT.md) and [CLI.md](docs/CLI.md).
   which used to go on in the background.
 - **Worksheets of newer versions lose nothing.** Fields this version does not know are kept when it saves the file, and
   named when it opens it.
+- **The user guide is complete:** a [function reference](docs/manual/functions.md) has every built-in function with an
+  example, and what was added since 0.2 has its place. [What 1.0 promises](docs/manual/promises.md) says what stays the
+  same. For contributors, [docs/SRS.md](docs/SRS.md) lists what vNomen has to do and the test that shows it.
 - `vnomen-cli --timeout SECONDS` stops a calculation; with `serve`, each request.
 - `vnomen-cli --version`. The answer to `commands` and the MCP server's details have a protocol number, 1.
 

@@ -75,6 +75,7 @@ Sections split a long worksheet into parts such as Input, Design and Drawings. T
 blank margin left of the page and click **Add section** at the height where it should start.
 View → **Sections** shows or hides the section lines.
 
+- Click the **name** in the margin to change it, or for the other choices of a section.
 - Click the arrow in the margin to **fold a section away**. Its regions are hidden and the page below moves up. They are still calculated: the RC examples keep their drawing helpers in a folded section.
 - Right-click the margin or the triangle for the section menu: **leave it out of the calculation** (for example while trying an alternative) or remove the line.
 
@@ -83,6 +84,12 @@ View → **Sections** shows or hides the section lines.
 - **Page view** (View tab, or the button beside the zoom at the bottom) shows the worksheet as sheets of paper. Regions stay inside the margins, and you see where the pages break.
 - The **Page** tab sets the paper size (A4, A3, Letter, …), the orientation and the margins. **Page setup…** has a
   margin for each side.
+
+**Regions beside the page.** With page view off, the page grows to the right to hold regions that are past its edge. They
+calculate like the others, but a PDF cuts off what is past the edge of the sheet. The status bar counts them: click the count to select them, then drag them
+back, or right-click → **Move onto the page**.
+
+**Empty space.** Right-click the page to remove the blank space at that height, or every gap below it.
 
 ## Header and footer
 

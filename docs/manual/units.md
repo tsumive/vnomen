@@ -65,7 +65,8 @@ I := 2 A               after a number, A is the ampere
 - **The name that starts a region is always a variable.** Typing `A=` makes `A :=`, a new
   variable, even though `A` is also a unit.
 - **A unit on its own is not a value.** A region `A =` with no variable `A` above says
-  `'A' is not defined`; write `1 A =` to see the unit itself.
+  `'A' is not defined`; write `1 A =` to see the unit itself. In a worksheet from before 0.2 the status bar offers
+  **Fix N units shown alone**, which writes all of them that way.
 - **After a number** (`5 A`, `2 m`) and **after the `=` of a result** (`I = A`) a name is always the unit.
 - **Anywhere else** a name means the variable when one is defined above, and the unit otherwise,
   as in `sqrt(f_c/MPa)`.
@@ -78,7 +79,8 @@ Define a unit with the word `unit` in front of the definition:
 
 ```
 unit tonf := 9.80665 kN
-P := 12 tonf          →  P = 117.6798 kN
+P := 12 tonf
+P = kN                →  P = 117.6798 kN
 P = tonf              →  P = 12 tonf
 unit kips := 1 kip
 ```

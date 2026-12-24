@@ -15,6 +15,7 @@ You type in a line, as on a calculator, and vNomen builds the 2-D formula as you
 | `[` | a matrix, or an index after a name (`A[2]`) |
 | `_` in a name | a subscript: `F_max` shows as F<sub>max</sub> |
 | `\pi`, `\alpha`, `\Delta`, … | the Greek letter π, α, Δ, … |
+| `\sum`, `\prod` | Σ, Π with their bounds: Space goes to the next place |
 | `->` or **Ctrl+.** | the symbolic arrow → |
 | **Space** or **→** | leaves the fraction, power or root you are in |
 | **←** **→** **↑** **↓** **Home** **End** | move the cursor through the formula |
@@ -80,6 +81,7 @@ A comparison shown as a result is a **check**. Type `M_u <= φM_n =` and vNomen 
 - Use `<`, `<=`, `>`, `>=`, `==` (equal) or `!=` (not equal). A chain such as `0.01 <= ρ <= 0.08 =`
   checks both sides.
 - The status bar counts the checks that fail. Click the count to go through them.
+- When both sides look the same after rounding (`1 ≤ 1` and NOT OK), the check shows the digits that differ.
 - In a formula a comparison is still 1 (true) or 0 (false), as in `if(x > 0, 1, 2)`.
 - Checks print and export with the page, and work in [tables](text-and-layout.md#tables).
 

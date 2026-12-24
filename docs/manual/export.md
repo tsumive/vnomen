@@ -10,7 +10,7 @@ The pages exactly as they print, with searchable text. The print window lets you
 - grey or colour;
 - booklet layouts (two pages a side, saddle stitch).
 
-It also warns about errors and overlapping regions before you print.
+It also warns about errors, overlapping regions and regions wider than the sheet before you print.
 
 A region that would be cut by the end of a page moves to the next page. A [header and
 footer](text-and-layout.md#header-and-footer) print on every page.

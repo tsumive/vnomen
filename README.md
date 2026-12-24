@@ -107,6 +107,8 @@ vNomen also builds and starts on macOS, but as a **preview**: nobody has tried i
 not checked there automatically. There is no download yet; to try it, build it from source (below). Please
 [report](https://github.com/tsumive/vnomen/issues) what does not work.
 
+**[What 1.0 promises](docs/manual/promises.md):** worksheets keep opening and keep their results, and scripts keep working.
+
 What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Build from source
@@ -132,7 +134,8 @@ On Fedora, install the build tools first:
 | `app` | The desktop app (egui): page canvas, structured math editor, ribbon, PDF output, clipboard. |
 | `cli` | `vnomen-cli`: the engine from the command line, as a JSON-lines server and as an MCP server. |
 
-Worksheets are saved as `.vnomen` files (JSON), which are easy to diff, script and generate.
+Worksheets are saved as `.vnomen` files (JSON), which are easy to diff, script and generate:
+[docs/FILE-FORMAT.md](docs/FILE-FORMAT.md). What vNomen has to do, and which test shows it: [docs/SRS.md](docs/SRS.md).
 
 ## Licence
 

@@ -31,6 +31,8 @@ Functions can have several arguments and call each other. They can also recurse:
 | `stack(A, B)` | A on top of B |
 | `READCSV("loads.csv")` | a matrix from a CSV file (see below) |
 
+Elements may have different units; each is then shown with its own.
+
 While editing a matrix, the Matrix tab adds or removes the row or column at the cursor.
 
 ## Programming
@@ -121,7 +123,7 @@ Units work in all of them: `solve(M_n(c) - M_u, c, 10 mm, 500 mm)` gives a depth
 
 ```
 x := 1 m       N := 100 kN
-find([N*x == 30 kN*m; N + 200 kN/m*x == 160 kN], [N; x]) =   →  [100 kN; 0.3 m]
+find([N*x == 30 kN*m; N + 200 kN/m*x == 160 kN], [N; x]) =   →  [100000 N; 0.3 m]
 ```
 
 Each equation is `lhs == rhs`, or an expression that should be 0. A different start can lead to a
@@ -188,6 +190,6 @@ integral(x^2, x) →       x³/3
 
 The **Solve** tab has buttons for these.
 
-The full list of built-in functions is in Help → **Syntax** (Shift+F1).
+Every built-in function, with an example: [Function reference](functions.md). In the app: Help → **Syntax** (Shift+F1).
 
-Next: [Text, pictures, sections and pages](text-and-layout.md).
+Next: [Text, tables, sections and pages](text-and-layout.md).

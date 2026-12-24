@@ -23,6 +23,8 @@ Open the **File** tab and choose **Settings**.
     Visual effects), the same setting in GNOME, and **Reduce motion** on a Mac.
   - On or Off: whatever the system says.
 
+  A changed result is marked for a moment, and a check that turns NOT OK gets a red outline.
+
   With animation off everything still works, and changes show at once. A PDF or a printout never contains a
   half-finished movement.
 
@@ -58,3 +60,6 @@ These settings are on the ribbon, and vNomen remembers them between sessions:
 | Paper, margins, header and footer (saved in the worksheet) | Page |
 | Interface size | View → Interface |
 | Light or dark theme | View → Theme |
+
+**Graphics card:** vNomen draws on the card the screen is connected to. To choose another one, set the environment
+variable `WGPU_POWER_PREF` to `low` or `high` before starting it.

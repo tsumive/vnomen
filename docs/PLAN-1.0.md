@@ -120,6 +120,18 @@ Done when: those tests pass, and `CLI.md` states the promise of decision 3.
 
 Done when: the function test passes and no changelog entry is without a place.
 
+**Built on 2026-12-24.** What came out of it:
+
+- `docs/manual/functions.md`: every built-in function with an example. A test calculates each example and compares it with
+  the result printed there.
+- `docs/SRS.md` keeps the numbers of the 0.2.0 document. A test checks that each requirement names an existing test or
+  tool, or says that a person looked. What only a person has looked at is marked *Demonstration*: phase 5 can start there.
+- The table in section 7 of the SRS has every *New* and *Changed* entry since 0.2.0 with its place; a new entry without one
+  fails a test.
+- Two results in the older guide were not what vNomen shows (`find` with units, and a unit of your own); corrected.
+- A rule for 1.x that came up: with *Strict names* on, a new built-in function is an error in a worksheet that defines the
+  same name. The guide says so; new functions in 1.x should get names that are unlikely in worksheets.
+
 ## Phase 5: tried by hand (M)
 
 Never tried so far. **You** means it needs your hands or programs; each gets a short checklist.

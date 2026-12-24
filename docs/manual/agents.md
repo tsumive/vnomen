@@ -31,6 +31,9 @@ fails and 2 when `vnomen-cli` is called wrongly, for example with a mistyped fla
 
 Scripts written for 1.0 keep working through every 1.x.
 
+- Results have the worksheet's own decimal places and units; `--decimals N` and `--units SYSTEM` change them for one run.
+- `--timeout SECONDS` stops a calculation that takes too long; with `serve`, each request.
+
 ## AI assistants (MCP)
 
 `vnomen-cli serve --mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. An AI
@@ -76,6 +79,8 @@ programs in any language:
 {"id": 1, "cmd": "eval", "expr": "F := 12 kN; F*2 = kN"}
 {"id": 1, "ok": true, "results": [ … ], "result": "24 kN"}
 ```
+
+A request with a mistyped parameter gets an error that names it. `{"cmd": "commands"}` lists all commands.
 
 The full protocol, worksheet file format and examples are in
 [docs/CLI.md](https://github.com/tsumive/vnomen/blob/main/docs/CLI.md).

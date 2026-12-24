@@ -16,7 +16,8 @@
   - **Help:** the introduction, this guide, the syntax reference, and **About** (what vNomen is, and the licences).
   - **Plot** and **Table** appear at the end, in blue, while a plot or a table is selected.
 
-  Double-click a tab to fold the ribbon away, and again to bring it back.
+  Double-click a tab to fold the ribbon away, and again to bring it back. In a narrow window, scroll a tab with the mouse
+  wheel or the arrows at its ends.
 - **File (blue tab):** New, Open, Save, Save as, Save as template. It also has four pages: **Recent**, **New from template**, **Export** (PDF, Word, web page) and **Settings**.
 - **The page:** a sheet with a dot grid, where your regions sit.
 - **Status bar:** messages, the number of regions, errors and overlaps (click them to jump there), calculation time and page zoom.
@@ -60,6 +61,11 @@ Now change `F` to `20 kN`: `M` follows at once. **F9** recalculates by hand when
 
 - **Save:** Ctrl+S saves to a `.vnomen` file, and Ctrl+Shift+S saves under a new name.
 - **What's in the file:** the regions, their positions and the page settings. It's plain JSON, which is easy to keep in version control.
+- **Opening:** Ctrl+O, a double-click on the file, or drop it on the window.
+- **Changed elsewhere:** when another program or window has changed the file since you opened it, Save asks
+  whether to replace it or to use another name, and auto-save leaves it alone.
+- **From a newer version:** what this version does not know is kept when you save, and named when you open the file. A file
+  it cannot keep whole does not open: "needs a newer vNomen".
 - **Auto-save:** with auto-save on (File → Settings), your work is saved every few minutes. An untitled worksheet is kept as a copy listed under File → Recent.
 - **After a crash:** changes that were not saved are kept. vNomen offers to open them, at once or at the next start.
 - **Long calculations:** after a second, *Stop* in the status bar (or Esc) ends one. What is done stays; F9 calculates again.
@@ -78,6 +84,10 @@ saved next to them.
 ## If something goes wrong
 
 - **A region shows an error:** it's underlined in red, with the message below it, such as `'L' is not defined`. Regions after it are still calculated.
-- **The app hits an unexpected error:** it keeps the worksheet, saves a rescue copy and says where it is.
+- **A file does not open:** the message says why and what you can do. In a damaged file it names the region.
+- **The app hits an unexpected error:** it keeps the worksheet, saves a rescue copy and says where it is. A report is
+  written beside it, in `%APPDATA%\vNomen\crashes` on Windows.
+- **Tell us:** Help → **About** has *Report a problem* and *Suggest a feature*. They open a form on GitHub with your
+  version and system filled in. Nothing is sent until you submit it there.
 
 Next: [Writing math](writing-math.md).

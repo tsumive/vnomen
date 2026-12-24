@@ -18,6 +18,8 @@ recalculated. The page you work on is the report you hand in.
 8. [Keyboard shortcuts](shortcuts.md): every key in one table.
 9. [Settings](settings.md): auto-save, decimal places, units of results, strict names, animation, appearance.
 10. [Scripts and AI agents](agents.md): `vnomen-cli`, JSON output, and the MCP server for AI assistants.
+11. [Function reference](functions.md): every built-in function, with an example.
+12. [What 1.0 promises](promises.md): what stays the same in every 1.x.
 
 ## Ideas in one minute
 
@@ -27,5 +29,5 @@ recalculated. The page you work on is the report you hand in.
 - **Text regions** hold words, and nothing in them is calculated.
 - **Sections** group the page, and can be folded away or left out of the calculation.
 
-The examples folder next to the program holds finished worksheets: a simple beam, a reinforced-concrete
-beam and a reinforced-concrete column with its P–M interaction diagram.
+The examples folder next to the program holds finished worksheets: a simple beam, a reinforced-concrete beam, a
+reinforced-concrete column with its P–M interaction diagram, a 3-storey frame in an earthquake and a retaining wall.

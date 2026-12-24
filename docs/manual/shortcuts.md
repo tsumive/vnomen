@@ -50,6 +50,25 @@
 | Ctrl+A (in a formula) | select the whole formula |
 | drag / double-click / triple-click (in a formula) | select / a name or number / everything |
 
+## Formatting text
+
+In a text region:
+
+| Keys | Action |
+|---|---|
+| Ctrl+B / Ctrl+I / Ctrl+U | bold / italic / underline |
+| Ctrl+Shift+Plus / Ctrl+Shift+Minus | superscript / subscript |
+| Ctrl+L / Ctrl+E / Ctrl+R / Ctrl+J | left / centred / right / justified |
+| Ctrl+1 / Ctrl+5 / Ctrl+2 | line spacing 1 / 1.5 / 2 |
+
+## Dialogs and long calculations
+
+| Keys | Action |
+|---|---|
+| Enter / Esc (in a dialog) | accept / close |
+| Esc (Variables & units, Unit conversion, Plot options) | close the window |
+| Esc (while a long calculation runs) | stop it |
+
 ## Find bar
 
 | Keys | Action |
